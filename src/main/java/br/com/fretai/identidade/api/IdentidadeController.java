@@ -1,7 +1,11 @@
 package br.com.fretai.identidade.api;
 
+import br.com.fretai.identidade.application.ConferenciaSaidaService;
 import br.com.fretai.identidade.application.IdentidadeService;
+import br.com.fretai.identidade.application.dto.ConferenciaSaidaResponse;
 import br.com.fretai.identidade.application.dto.SituacaoIdentidadeResponse;
+import br.com.fretai.identidade.application.dto.SituacaoSaidaResponse;
+import br.com.fretai.shared.seguranca.UsuarioLogado;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,6 +13,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,9 +26,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class IdentidadeController {
 
     private final IdentidadeService identidadeService;
+    private final ConferenciaSaidaService conferenciaSaidaService;
 
-    public IdentidadeController(IdentidadeService identidadeService) {
+    public IdentidadeController(IdentidadeService identidadeService, ConferenciaSaidaService conferenciaSaidaService) {
         this.identidadeService = identidadeService;
+        this.conferenciaSaidaService = conferenciaSaidaService;
     }
 
     /** multipart/form-data: "cnh" (foto da CNH) e três "quadros" da selfie, JPEG ou PNG. */
@@ -32,16 +39,32 @@ public class IdentidadeController {
     @ResponseStatus(HttpStatus.CREATED)
     public SituacaoIdentidadeResponse enviar(@PathVariable UUID id, @RequestPart MultipartFile cnh,
                                              @RequestPart List<MultipartFile> quadros) throws IOException {
-        List<byte[]> bytes = new ArrayList<>();
-        for (MultipartFile quadro : quadros) {
-            bytes.add(quadro.getBytes());
-        }
-        return identidadeService.enviar(id, cnh.getBytes(), bytes);
+        return identidadeService.enviar(id, cnh.getBytes(), bytes(quadros));
     }
 
     @GetMapping("/api/motoristas/{id}/identidade")
     @PreAuthorize("principal.ehOuAdmin(#id)")
     public SituacaoIdentidadeResponse situacao(@PathVariable UUID id) {
         return identidadeService.situacao(id);
+    }
+
+    /** Selfie da saída, nos fretes marcados: três "quadros", JPEG ou PNG. */
+    @PostMapping(value = "/api/fretes/{id}/conferencia-facial", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ConferenciaSaidaResponse conferirSaida(@PathVariable UUID id, @RequestPart List<MultipartFile> quadros,
+                                                  @AuthenticationPrincipal UsuarioLogado quem) throws IOException {
+        return conferenciaSaidaService.conferir(id, bytes(quadros), quem);
+    }
+
+    @GetMapping("/api/fretes/{id}/conferencia-facial")
+    public SituacaoSaidaResponse situacaoSaida(@PathVariable UUID id, @AuthenticationPrincipal UsuarioLogado quem) {
+        return conferenciaSaidaService.situacao(id, quem);
+    }
+
+    private static List<byte[]> bytes(List<MultipartFile> arquivos) throws IOException {
+        List<byte[]> bytes = new ArrayList<>();
+        for (MultipartFile arquivo : arquivos) {
+            bytes.add(arquivo.getBytes());
+        }
+        return bytes;
     }
 }

@@ -493,9 +493,14 @@ public class Frete {
     }
 
     public void iniciarTransporte(Autor autor) {
+        iniciarTransporte(autor, null);
+    }
+
+    /** @param observacao ex.: "Rosto conferido na saída." */
+    public void iniciarTransporte(Autor autor, String observacao) {
         MaquinaEstadosFrete.exigir(status, StatusFrete.EM_TRANSITO,
                 "Para iniciar o transporte, o frete deve estar aceito por um motorista.");
-        transicionar(StatusFrete.EM_TRANSITO, autor, null);
+        transicionar(StatusFrete.EM_TRANSITO, autor, observacao);
     }
 
     public void concluir(Autor autor) {

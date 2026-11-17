@@ -165,7 +165,16 @@ public class FreteService {
     public FreteResponse iniciarTransporte(UUID freteId, UsuarioLogado quem) {
         return transicionar(freteId, frete -> {
             exigir(quem.isAdmin() || frete.ehMotoristaDoFrete(quem), "Só o motorista do frete inicia o transporte.");
-            frete.iniciarTransporte(Autor.de(quem));
+            String observacao = null;
+            // Fora de ACEITO quem responde é a máquina de estados, logo abaixo.
+            if (frete.isExigirRostoNaSaida() && !quem.isAdmin() && frete.getStatus() == StatusFrete.ACEITO) {
+                if (!identidade.saidaConferida(freteId, quem.id())) {
+                    throw new RegraNegocioException("Este frete pede a conferência do rosto na saída. "
+                            + "Tire a selfie antes de iniciar.");
+                }
+                observacao = "Rosto conferido na saída.";
+            }
+            frete.iniciarTransporte(Autor.de(quem), observacao);
             eventos.publishEvent(new EventosFrete.TransporteIniciado(freteId));
         });
     }

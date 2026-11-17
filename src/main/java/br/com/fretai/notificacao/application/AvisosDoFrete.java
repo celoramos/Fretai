@@ -7,6 +7,7 @@ import br.com.fretai.frete.domain.EventosFrete;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.PropostaRepository;
+import br.com.fretai.identidade.domain.EventosIdentidade;
 import br.com.fretai.notificacao.domain.Notificador;
 import br.com.fretai.notificacao.domain.TipoNotificacao;
 import br.com.fretai.pagamento.domain.EventosPagamento;
@@ -136,6 +137,17 @@ class AvisosDoFrete {
     }
 
     /** Quem recebeu a carga ganha o código para contestar, se algo estiver errado. */
+    /** A selfie da saída não bateu: o contratante, que está no pátio, confere a CNH e libera se for a pessoa certa. */
+    @TransactionalEventListener
+    public void saidaNaoConferida(EventosIdentidade.SaidaNaoConferida evento) {
+        semDerrubar("saída não conferida", () -> frete(evento.freteId()).ifPresent(frete -> {
+            String motorista = frete.getMotorista().getNome();
+            enviar(telefoneDoContratante(frete), TipoNotificacao.SAIDA_NAO_CONFERIDA, "A conferência do rosto de "
+                    + motorista + " na saída de " + rota(frete) + " não bateu. Confira a CNH no app e libere a saída "
+                    + "se for a mesma pessoa.", motorista, rota(frete));
+        }));
+    }
+
     @TransactionalEventListener
     public void entregaRegistrada(EventosEntrega.CanhotoRegistrado evento) {
         semDerrubar("entrega registrada", () -> frete(evento.freteId()).ifPresent(frete -> {

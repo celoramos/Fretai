@@ -27,9 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class IdentidadeService {
 
-    /** O front tira três quadros seguidos da selfie: a prova de vida olha todos. */
-    static final int QUADROS = 3;
-
     private final VerificacaoIdentidadeRepository verificacoes;
     private final MotoristaRepository motoristas;
     private final VerificadorFacial verificador;
@@ -65,12 +62,8 @@ public class IdentidadeService {
                             ? "Seu rosto já foi conferido."
                             : "Seu cadastro facial já está em revisão. Espere a resposta.");
                 });
-        if (quadros.size() != QUADROS) {
-            throw new RegraNegocioException("Envie os " + QUADROS + " quadros da selfie.");
-        }
-        TipoArquivo formatoCnh = imagem(cnh, "A foto da CNH");
-        TipoArquivo formatoSelfie = imagem(quadros.getFirst(), "A selfie");
-        quadros.forEach(q -> imagem(q, "A selfie"));
+        TipoArquivo formatoSelfie = FotosDoRosto.exigirQuadros(quadros, tamanhoMaximo);
+        TipoArquivo formatoCnh = FotosDoRosto.exigirImagem(cnh, "A foto da CNH", tamanhoMaximo);
 
         // Serviço fora do ar estoura aqui (503), antes de gravar qualquer coisa.
         ResultadoRosto medida = verificador.conferirComImagem(quadros, cnh);
@@ -82,7 +75,7 @@ public class IdentidadeService {
         armazenamento.salvar(chaveCnh, cnh, formatoCnh.getContentType());
         String rosto = cofre.cifrar(medida.embedding());
         VerificacaoIdentidade verificacao;
-        if (aprovada(medida)) {
+        if (FotosDoRosto.bate(medida, limiarCadastro, limiarVida)) {
             verificacao = VerificacaoIdentidade.aprovada(motoristaId, medida.similaridade(), medida.confiancaVida(),
                     verificador.provedor(), chaveCnh, rosto);
         } else {
@@ -99,21 +92,6 @@ public class IdentidadeService {
         return verificacoes.findFirstByMotoristaIdOrderByCriadoEmDesc(motoristaId)
                 .map(SituacaoIdentidadeResponse::de)
                 .orElse(SituacaoIdentidadeResponse.NENHUMA);
-    }
-
-    private boolean aprovada(ResultadoRosto medida) {
-        return medida.rostoEncontrado() && medida.vivo() && medida.confiancaVida() >= limiarVida
-                && medida.similaridade() != null && medida.similaridade() >= limiarCadastro;
-    }
-
-    /** Só JPEG ou PNG, reconhecidos pelos primeiros bytes. */
-    private TipoArquivo imagem(byte[] conteudo, String oQue) {
-        if (conteudo.length == 0 || conteudo.length > tamanhoMaximo) {
-            throw new RegraNegocioException(oQue + " deve ter até " + tamanhoMaximo / (1024 * 1024) + " MB.");
-        }
-        return TipoArquivo.detectar(conteudo)
-                .filter(t -> t == TipoArquivo.JPEG || t == TipoArquivo.PNG)
-                .orElseThrow(() -> new RegraNegocioException(oQue + " precisa ser uma foto JPEG ou PNG."));
     }
 
     /** Nada que vem do usuário vira caminho. */
