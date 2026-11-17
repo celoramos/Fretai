@@ -4,6 +4,7 @@ import br.com.fretai.shared.exception.AcessoNegadoException;
 import br.com.fretai.shared.exception.CadastroNecessarioException;
 import br.com.fretai.shared.exception.ConflitoException;
 import br.com.fretai.shared.exception.CredenciaisInvalidasException;
+import br.com.fretai.shared.exception.IdentidadeNecessariaException;
 import br.com.fretai.shared.exception.MuitasTentativasException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
@@ -53,6 +54,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problema.setProperty("codigo", "CADASTRO_NECESSARIO");
         problema.setProperty("email", e.getEmail());
         problema.setProperty("nome", e.getNome());
+        return problema;
+    }
+
+    @ExceptionHandler(IdentidadeNecessariaException.class)
+    ProblemDetail identidadeNecessaria(IdentidadeNecessariaException e) {
+        ProblemDetail problema = problema(HttpStatus.UNPROCESSABLE_CONTENT, "Rosto não conferido", e.getMessage());
+        problema.setProperty("codigo", "IDENTIDADE_NECESSARIA");
         return problema;
     }
 

@@ -11,9 +11,11 @@ import br.com.fretai.frete.domain.EventosFrete;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.GarantiaDoFrete;
+import br.com.fretai.frete.domain.IdentidadeDoMotorista;
 import br.com.fretai.frete.domain.PropostaRepository;
 import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.shared.exception.AcessoNegadoException;
+import br.com.fretai.shared.exception.IdentidadeNecessariaException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
@@ -47,12 +49,14 @@ public class FreteService {
     private final PropostaRepository propostaRepository;
     private final PreparacaoFrete preparacao;
     private final GarantiaDoFrete garantia;
+    private final IdentidadeDoMotorista identidade;
     private final ApplicationEventPublisher eventos;
 
     public FreteService(FreteRepository freteRepository, ClienteRepository clienteRepository,
                         MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
                         PropostaRepository propostaRepository, PreparacaoFrete preparacao,
-                        GarantiaDoFrete garantia, ApplicationEventPublisher eventos) {
+                        GarantiaDoFrete garantia, IdentidadeDoMotorista identidade,
+                        ApplicationEventPublisher eventos) {
         this.freteRepository = freteRepository;
         this.clienteRepository = clienteRepository;
         this.motoristaRepository = motoristaRepository;
@@ -60,6 +64,7 @@ public class FreteService {
         this.propostaRepository = propostaRepository;
         this.preparacao = preparacao;
         this.garantia = garantia;
+        this.identidade = identidade;
         this.eventos = eventos;
     }
 
@@ -141,6 +146,9 @@ public class FreteService {
         Motorista motorista = motoristaRepository.findById(motoristaId)
                 .filter(Motorista::isAtivo)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Motorista não encontrado."));
+        if (!identidade.podeNegociar(motoristaId)) {
+            throw new IdentidadeNecessariaException(IdentidadeNecessariaException.PARA_O_MOTORISTA);
+        }
         Veiculo veiculo = veiculoId == null ? null : veiculoRepository.findById(veiculoId)
                 .filter(v -> v.pertenceA(motoristaId))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Veículo não encontrado."));
