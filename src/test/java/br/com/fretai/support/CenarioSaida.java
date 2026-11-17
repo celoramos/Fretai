@@ -50,23 +50,39 @@ public final class CenarioSaida {
                                  "exigirRostoNaSaida": %s}""".formatted(clienteId, exigirRosto)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
 
-        String nomeMotorista = "Motorista Saída " + n;
-        String emailMotorista = "saida.motorista" + n + "@email.com";
-        String motoristaId = JsonPath.read(mvc.perform(post("/api/motoristas").contentType(MediaType.APPLICATION_JSON)
+        Motorista m = motorista(mvc, n);
+        mvc.perform(cadastroFacial(m.id()).with(m.login())).andExpect(jsonPath("$.status").value("APROVADA"));
+        mvc.perform(post("/api/fretes/{id}/aceite", freteId).with(m.login()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motoristaId\": \"%s\"}".formatted(m.id())))
+                .andExpect(jsonPath("$.status").value("ACEITO"));
+        return new FreteAceito(freteId, clienteId, cliente, m.id(), m.nome(), m.login());
+    }
+
+    public record Motorista(String id, String nome, RequestPostProcessor login) {
+    }
+
+    /** Um motorista novo, ainda sem cadastro facial. */
+    public static Motorista motorista(MockMvc mvc) throws Exception {
+        return motorista(mvc, SEQUENCIA.incrementAndGet());
+    }
+
+    private static Motorista motorista(MockMvc mvc, int n) throws Exception {
+        String nome = "Motorista Saída " + n;
+        String email = "saida.motorista" + n + "@email.com";
+        String id = JsonPath.read(mvc.perform(post("/api/motoristas").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"cpf": "%s", "nome": "%s", "email": "%s", "senha": "senhaForte1",
                                  "telefone": "11988887777", "tipoVeiculo": "CAMINHAO", "placa": "%s"}"""
-                                .formatted(cpf(2 * n + 1), nomeMotorista, emailMotorista, placa(n))))
+                                .formatted(cpf(2 * n + 1), nome, email, placa(n))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
-        RequestPostProcessor motorista = Login.como(mvc, emailMotorista);
-        mvc.perform(multipart("/api/motoristas/{id}/identidade", motoristaId)
-                        .file(new MockMultipartFile("cnh", "cnh.jpg", "image/jpeg", JPEG))
-                        .file(quadro()).file(quadro()).file(quadro()).with(motorista))
-                .andExpect(jsonPath("$.status").value("APROVADA"));
-        mvc.perform(post("/api/fretes/{id}/aceite", freteId).with(motorista).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"motoristaId\": \"%s\"}".formatted(motoristaId)))
-                .andExpect(jsonPath("$.status").value("ACEITO"));
-        return new FreteAceito(freteId, clienteId, cliente, motoristaId, nomeMotorista, motorista);
+        return new Motorista(id, nome, Login.como(mvc, email));
+    }
+
+    /** O cadastro facial: a foto da CNH e três quadros da selfie. */
+    public static MockMultipartHttpServletRequestBuilder cadastroFacial(String motoristaId) {
+        return multipart("/api/motoristas/{id}/identidade", motoristaId)
+                .file(new MockMultipartFile("cnh", "cnh.jpg", "image/jpeg", JPEG))
+                .file(quadro()).file(quadro()).file(quadro());
     }
 
     /** A selfie da saída: três quadros. */

@@ -84,6 +84,11 @@ class S3ArmazenamentoArquivos implements ArmazenamentoArquivos {
     }
 
     @Override
+    public void apagar(String chave) {
+        s3.deleteObject(b -> b.bucket(bucket).key(chave));
+    }
+
+    @Override
     public URI urlAssinada(String chave, Duration validade) {
         GetObjectRequest get = GetObjectRequest.builder().bucket(bucket).key(chave).build();
         return URI.create(presigner.presignGetObject(p -> p.signatureDuration(validade).getObjectRequest(get))

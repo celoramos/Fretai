@@ -55,6 +55,15 @@ public class LocalArmazenamentoArquivos implements ArmazenamentoArquivos {
         return URI.create(urlBase + "/api/arquivos/" + assinador.assinar(chave, validade));
     }
 
+    @Override
+    public void apagar(String chave) {
+        try {
+            Files.deleteIfExists(caminho(chave));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Falha ao apagar arquivo " + chave, e);
+        }
+    }
+
     /** @return o arquivo, se o token é válido, não expirou e o arquivo existe */
     Optional<Path> abrir(String token) {
         return assinador.validar(token).map(this::caminho).filter(Files::isRegularFile);

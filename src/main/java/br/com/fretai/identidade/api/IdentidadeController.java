@@ -3,11 +3,14 @@ package br.com.fretai.identidade.api;
 import br.com.fretai.identidade.application.ConferenciaSaidaService;
 import br.com.fretai.identidade.application.IdentidadeService;
 import br.com.fretai.identidade.application.dto.ConferenciaSaidaResponse;
+import br.com.fretai.identidade.application.dto.IdentidadePendenteResponse;
 import br.com.fretai.identidade.application.dto.LinkResponse;
+import br.com.fretai.identidade.application.dto.RecusaIdentidadeRequest;
 import br.com.fretai.identidade.application.dto.SituacaoIdentidadeResponse;
 import br.com.fretai.identidade.application.dto.SituacaoSaidaResponse;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -55,6 +59,34 @@ public class IdentidadeController {
     public LinkResponse linkCnh(@PathVariable UUID id, @AuthenticationPrincipal UsuarioLogado quem,
                                 HttpServletRequest http) {
         return identidadeService.linkCnh(id, quem, http.getRemoteAddr());
+    }
+
+    /** Fila do administrador: cadastros faciais em que o rosto não bateu com a CNH. */
+    @GetMapping("/api/identidades/pendentes")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<IdentidadePendenteResponse> pendentes() {
+        return identidadeService.pendentes();
+    }
+
+    @PostMapping("/api/identidades/{id}/aprovacao")
+    @PreAuthorize("hasRole('ADMIN')")
+    public SituacaoIdentidadeResponse aprovar(@PathVariable UUID id, @AuthenticationPrincipal UsuarioLogado quem) {
+        return identidadeService.aprovar(id, quem);
+    }
+
+    @PostMapping("/api/identidades/{id}/recusa")
+    @PreAuthorize("hasRole('ADMIN')")
+    public SituacaoIdentidadeResponse recusar(@PathVariable UUID id, @Valid @RequestBody RecusaIdentidadeRequest request,
+                                              @AuthenticationPrincipal UsuarioLogado quem) {
+        return identidadeService.recusar(id, request.motivo(), quem);
+    }
+
+    /** A selfie em revisão. POST, e não GET, porque cada chamada grava um acesso. */
+    @PostMapping("/api/identidades/{id}/selfie/link")
+    @PreAuthorize("hasRole('ADMIN')")
+    public LinkResponse linkSelfie(@PathVariable UUID id, @AuthenticationPrincipal UsuarioLogado quem,
+                                   HttpServletRequest http) {
+        return identidadeService.linkSelfie(id, quem, http.getRemoteAddr());
     }
 
     /** Selfie da saída, nos fretes marcados: três "quadros", JPEG ou PNG. */

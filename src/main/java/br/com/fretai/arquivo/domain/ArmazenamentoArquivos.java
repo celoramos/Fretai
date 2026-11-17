@@ -19,4 +19,7 @@ public interface ArmazenamentoArquivos {
 
     /** URL que qualquer um com o link abre, até {@code validade} passar. */
     URI urlAssinada(String chave, Duration validade);
+
+    /** Some de vez (ex.: a selfie do cadastro facial depois da revisão). Chave que não existe não é erro. */
+    void apagar(String chave);
 }

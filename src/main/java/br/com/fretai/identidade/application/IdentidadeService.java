@@ -4,6 +4,7 @@ import br.com.fretai.arquivo.domain.ArmazenamentoArquivos;
 import br.com.fretai.arquivo.domain.TipoArquivo;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.StatusFrete;
+import br.com.fretai.identidade.application.dto.IdentidadePendenteResponse;
 import br.com.fretai.identidade.application.dto.LinkResponse;
 import br.com.fretai.identidade.application.dto.SituacaoIdentidadeResponse;
 import br.com.fretai.identidade.domain.AcessoIdentidade;
@@ -25,8 +26,11 @@ import br.com.fretai.usuario.domain.MotoristaRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +52,7 @@ public class IdentidadeService {
     private final ArmazenamentoArquivos armazenamento;
     private final AcessoIdentidadeRepository acessos;
     private final FreteRepository fretes;
+    private final ArquivosDoRosto arquivos;
     private final double limiarCadastro;
     private final double limiarVida;
     private final long tamanhoMaximo;
@@ -55,7 +60,7 @@ public class IdentidadeService {
 
     public IdentidadeService(VerificacaoIdentidadeRepository verificacoes, MotoristaRepository motoristas,
                              VerificadorFacial verificador, CofreBiometria cofre, ArmazenamentoArquivos armazenamento,
-                             AcessoIdentidadeRepository acessos, FreteRepository fretes,
+                             AcessoIdentidadeRepository acessos, FreteRepository fretes, ArquivosDoRosto arquivos,
                              @Value("${fretai.rosto.limiar-cadastro}") double limiarCadastro,
                              @Value("${fretai.rosto.limiar-vida}") double limiarVida,
                              @Value("${fretai.arquivos.tamanho-maximo-bytes}") long tamanhoMaximo,
@@ -67,6 +72,7 @@ public class IdentidadeService {
         this.armazenamento = armazenamento;
         this.acessos = acessos;
         this.fretes = fretes;
+        this.arquivos = arquivos;
         this.limiarCadastro = limiarCadastro;
         this.limiarVida = limiarVida;
         this.tamanhoMaximo = tamanhoMaximo;
@@ -134,6 +140,53 @@ public class IdentidadeService {
         acessos.save(new AcessoIdentidade(verificacao.getId(), ArquivoIdentidade.CNH, quem, origem));
         return new LinkResponse(armazenamento.urlAssinada(verificacao.getChaveCnh(), validadeLink),
                 Instant.now().plus(validadeLink));
+    }
+
+    /** Fila do administrador, do mais antigo para o mais novo. Conta desativada sai da fila: não há o que decidir. */
+    @Transactional(readOnly = true)
+    public List<IdentidadePendenteResponse> pendentes() {
+        List<VerificacaoIdentidade> fila = verificacoes.findByStatusOrderByCriadoEm(StatusIdentidade.EM_REVISAO);
+        Map<UUID, String> ativos = motoristas.findAllById(fila.stream().map(VerificacaoIdentidade::getMotoristaId).toList())
+                .stream().filter(Motorista::isAtivo)
+                .collect(Collectors.toMap(Motorista::getId, Motorista::getNome));
+        return fila.stream()
+                .filter(v -> ativos.containsKey(v.getMotoristaId()))
+                .map(v -> new IdentidadePendenteResponse(v.getId(), v.getMotoristaId(), ativos.get(v.getMotoristaId()),
+                        v.getSimilaridade(), v.getConfiancaVida(), v.getCriadoEm()))
+                .toList();
+    }
+
+    /** O rosto é da CNH: o motorista passa a negociar, e a selfie sai do armazenamento. */
+    @Transactional
+    public SituacaoIdentidadeResponse aprovar(UUID verificacaoId, UsuarioLogado admin) {
+        VerificacaoIdentidade verificacao = carregar(verificacaoId);
+        arquivos.apagarDepoisDoCommit(Stream.ofNullable(verificacao.aprovar(admin.id())).toList());
+        return SituacaoIdentidadeResponse.de(verificacao);
+    }
+
+    /** O motorista lê o motivo e pode enviar de novo. Selfie e rosto saem. */
+    @Transactional
+    public SituacaoIdentidadeResponse recusar(UUID verificacaoId, String motivo, UsuarioLogado admin) {
+        VerificacaoIdentidade verificacao = carregar(verificacaoId);
+        arquivos.apagarDepoisDoCommit(Stream.ofNullable(verificacao.recusar(admin.id(), motivo.trim())).toList());
+        return SituacaoIdentidadeResponse.de(verificacao);
+    }
+
+    /** A selfie em revisão, para o administrador comparar com a CNH. Cada link vira um registro de acesso. */
+    @Transactional
+    public LinkResponse linkSelfie(UUID verificacaoId, UsuarioLogado admin, String origem) {
+        VerificacaoIdentidade verificacao = carregar(verificacaoId);
+        if (verificacao.getChaveSelfie() == null) {
+            throw new RegraNegocioException("A selfie só fica guardada durante a revisão.");
+        }
+        acessos.save(new AcessoIdentidade(verificacao.getId(), ArquivoIdentidade.SELFIE, admin, origem));
+        return new LinkResponse(armazenamento.urlAssinada(verificacao.getChaveSelfie(), validadeLink),
+                Instant.now().plus(validadeLink));
+    }
+
+    private VerificacaoIdentidade carregar(UUID verificacaoId) {
+        return verificacoes.findById(verificacaoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cadastro facial não encontrado."));
     }
 
     /** Nada que vem do usuário vira caminho. */

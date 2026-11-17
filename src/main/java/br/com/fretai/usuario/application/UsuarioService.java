@@ -21,6 +21,7 @@ import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.ClienteRepository;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.usuario.domain.MotoristaCadastrado;
+import br.com.fretai.usuario.domain.MotoristaDesativado;
 import br.com.fretai.usuario.domain.MotoristaRepository;
 import br.com.fretai.usuario.domain.UsuarioRepository;
 import java.util.Locale;
@@ -143,6 +144,7 @@ public class UsuarioService {
     @Transactional
     public void desativarMotorista(UUID motoristaId) {
         carregarMotorista(motoristaId).desativar();
+        eventos.publishEvent(new MotoristaDesativado(motoristaId));
     }
 
     @Transactional
