@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, comoProblema, ErroApi } from '../../api/cliente'
+import { ehIdentidadeNecessaria } from '../../rosto'
 import type { Contato, EventoFrete, FotoCarga, Frete, Pagamento, Pagina, PerfilEmpresa, Proposta, Veiculo } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { Avaliar } from '../../components/Avaliar'
@@ -418,6 +419,7 @@ function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void }) {
   const [enviando, setEnviando] = useState<'aceite' | 'proposta' | null>(null)
   const travado = useRef(false)
   const [falha, setFalha] = useState<string | null>(null)
+  const [semRosto, setSemRosto] = useState(false)
 
   const lista = veiculos.fase === 'pronto' ? veiculos.dados : null
   const leva = lista?.find((v) => porQueNaoLeva(frete, v) == null) ?? null
@@ -430,12 +432,14 @@ function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void }) {
     travado.current = true
     setEnviando(acao)
     setFalha(null)
+    setSemRosto(false)
     try {
       if (acao === 'aceite') await api('POST', `/api/fretes/${frete.id}/aceite`, { motoristaId: tokens?.usuarioId, veiculoId: leva?.id ?? null })
       else await api('POST', `/api/fretes/${frete.id}/propostas`, { motoristaId: tokens?.usuarioId, veiculoId: leva?.id ?? null, valor: numero, adiantamentoPercentual: adiantamento })
       aoMudar()
     } catch (erro) {
       setFalha(comoProblema(erro).detail)
+      setSemRosto(ehIdentidadeNecessaria(erro))
       travado.current = false
       setEnviando(null)
     }
@@ -472,13 +476,13 @@ function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void }) {
               )}
             </div>
           )}
-          {falha && <Aviso tom="perigo" titulo="Não deu certo.">{falha}</Aviso>}
+          {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
           <button type="submit" className="botao botao--primario botao--largo" disabled={!valido || semVeiculo || enviando != null}>{enviando === 'proposta' ? 'Enviando…' : 'Enviar proposta'}</button>
           <button type="button" className="botao botao--fantasma botao--largo" onClick={() => setPropondo(false)}>Voltar</button>
         </form>
       ) : (
         <>
-          {falha && <Aviso tom="perigo" titulo="Não deu certo.">{falha}</Aviso>}
+          {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
           {valor != null && !frete.valorACombinar && (
             <button type="button" className="botao botao--primario botao--largo" disabled={lista == null || semVeiculo || enviando != null} onClick={() => executar('aceite')}>
               {enviando === 'aceite' ? 'Aceitando…' : `Aceitar por ${brl(valor)}`}
@@ -488,5 +492,15 @@ function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void }) {
         </>
       )}
     </div>
+  )
+}
+
+/** Sem rosto conferido a API recusa a proposta: em vez de só o erro, o caminho para resolver. */
+function FalhaNegociacao({ texto, semRosto }: { texto: string; semRosto: boolean }) {
+  if (!semRosto) return <Aviso tom="perigo" titulo="Não deu certo.">{texto}</Aviso>
+  return (
+    <Aviso tom="alerta" titulo="Falta conferir seu rosto." acao={<Link to="/motorista/perfil#rosto" className="botao botao--primario">Conferir meu rosto</Link>}>
+      {texto}
+    </Aviso>
   )
 }

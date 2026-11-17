@@ -21,3 +21,19 @@ export function ehIdentidadeNecessaria(falha: unknown): boolean {
   const problema = (falha as { problema?: { codigo?: string } }).problema
   return problema?.codigo === 'IDENTIDADE_NECESSARIA'
 }
+
+/** O nome do erro do navegador vira o que o motorista pode fazer. */
+export function mensagemErroCamera(nome: string): string {
+  switch (nome) {
+    case 'NotAllowedError':
+      return 'Libere a câmera nas configurações do navegador para tirar a selfie.'
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return 'Este aparelho não tem câmera frontal disponível. Use outro celular.'
+    case 'NotSupportedError':
+    case 'SecurityError':
+      return 'O navegador só abre a câmera no endereço seguro do Fretaí (https). Abra o app por ele.'
+    default:
+      return 'Não deu para abrir a câmera. Tente de novo.'
+  }
+}

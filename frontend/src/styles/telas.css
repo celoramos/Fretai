@@ -1026,3 +1026,13 @@ a.meus-m__cartao:hover .card-m__titulo, .meus-m__cartao a.card-m__titulo:hover {
   .entrega-m .pedido__topo .titulo-pagina { font-size: var(--tam-display); }
   .entrega-m__fim { position: static; padding: 0; background: none; box-shadow: none; }
 }
+
+/* Conferência do rosto: o vídeo num quadro 3:4 (o retrato de um rosto), espelhado como um espelho, e a
+   moldura oval por cima. A moldura é papel com um contorno de tinta, para aparecer sobre qualquer fundo.
+   Platform fact: num celular baixo o 3:4 inteiro empurraria o "Tirar selfie" para fora da folha; acima de
+   metade da tela o quadro corta as laterais do vídeo (object-fit: cover), e a moldura acompanha em %. */
+.selfie { display: grid; gap: var(--esp-3); }
+.selfie__quadro { position: relative; aspect-ratio: 3 / 4; max-height: 50dvh; overflow: hidden; border-radius: var(--raio-cartao); background: var(--cor-linha); }
+.selfie__video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.selfie__guia { position: absolute; inset: 12% 18% 18%; border: var(--borda-forte) solid var(--cor-papel); border-radius: var(--raio-oval); box-shadow: 0 0 0 var(--borda) var(--cor-tinta), inset 0 0 0 var(--borda) var(--cor-tinta); }
+.rosto__passo { font-size: var(--tam-bloco); }

@@ -5,6 +5,7 @@ import type { CategoriaVeiculo, Motorista, NovoVeiculo, PerfilMotorista, Veiculo
 import { useRecurso } from '../../api/useRecurso'
 import { Avatar } from '../../components/Avatar'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
+import { ConferirRosto } from '../../components/ConferirRosto'
 import { BotaoTema } from '../../components/Layouts'
 import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
 import { CARROCERIAS, CATEGORIAS, ORDEM_CATEGORIAS, TIPOS_CAMINHAO, telefone as comMascara } from '../../formato'
@@ -79,6 +80,7 @@ export function Perfil() {
         <ChavePix motorista={motorista} />
         <Veiculos motoristaId={motorista.id} veiculos={veiculos} aoMudar={recarregar} />
         <Avisos motorista={motorista} />
+        <ConferirRosto motoristaId={motorista.id} />
         <Bloco id="t-docs" titulo="Documentos">
           <ul className="perfil-m__lista">
             {['CNH', 'CRLV'].map((d) => (
