@@ -34,13 +34,24 @@ services:
     volumes:
       - fretai-minio:/data
 
-  # A API. Para desenvolver no IDE, suba só os serviços: docker compose up -d postgres minio
+  # Conferência facial (uniface). Não guarda nada; só a API fala com ele.
+  # A porta fica só em localhost, para a API rodando no IDE alcançar.
+  rosto:
+    build: servicos/rosto
+    environment:
+      FRETAI_ROSTO_TOKEN: ${FRETAI_ROSTO_TOKEN:-rosto-dev}
+    ports:
+      - "127.0.0.1:8090:8090"
+
+  # A API. Para desenvolver no IDE, suba só os serviços: docker compose up -d postgres minio rosto
   app:
     build: .
     depends_on:
       postgres:
         condition: service_healthy
       minio:
+        condition: service_started
+      rosto:
         condition: service_started
     ports:
       - "8080:8080"
@@ -54,6 +65,11 @@ services:
       S3_ENDPOINT_PUBLICO: http://localhost:9000
       S3_ACCESS_KEY: ${MINIO_ROOT_USER:-fretai}
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-fretai-minio}
+      FRETAI_ROSTO_PROVEDOR: uniface
+      FRETAI_ROSTO_URL: http://rosto:8090
+      FRETAI_ROSTO_TOKEN: ${FRETAI_ROSTO_TOKEN:-rosto-dev}
+      # Cifra o rosto do cadastro. Sem ela, uma chave nova a cada subida: todo mundo refaz o cadastro facial.
+      FRETAI_ROSTO_CHAVE: ${FRETAI_ROSTO_CHAVE:-}
       # Opcionais: sem eles, segredos aleatórios a cada subida e nenhum administrador.
       FRETAI_JWT_SEGREDO: ${FRETAI_JWT_SEGREDO:-}
       FRETAI_ADMIN_EMAIL: ${FRETAI_ADMIN_EMAIL:-}

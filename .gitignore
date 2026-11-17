@@ -20,3 +20,8 @@ Thumbs.db
 
 # Arquivos enviados no armazenamento local (documentos, canhotos)
 /dados/
+
+# Python (servicos/rosto)
+__pycache__/
+.venv/
+.pytest_cache/
