@@ -3,9 +3,11 @@ package br.com.fretai.identidade.api;
 import br.com.fretai.identidade.application.ConferenciaSaidaService;
 import br.com.fretai.identidade.application.IdentidadeService;
 import br.com.fretai.identidade.application.dto.ConferenciaSaidaResponse;
+import br.com.fretai.identidade.application.dto.LinkResponse;
 import br.com.fretai.identidade.application.dto.SituacaoIdentidadeResponse;
 import br.com.fretai.identidade.application.dto.SituacaoSaidaResponse;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +48,13 @@ public class IdentidadeController {
     @PreAuthorize("principal.ehOuAdmin(#id)")
     public SituacaoIdentidadeResponse situacao(@PathVariable UUID id) {
         return identidadeService.situacao(id);
+    }
+
+    /** Link temporário da CNH do cadastro facial. POST, e não GET, porque cada chamada grava um acesso. */
+    @PostMapping("/api/motoristas/{id}/identidade/cnh/link")
+    public LinkResponse linkCnh(@PathVariable UUID id, @AuthenticationPrincipal UsuarioLogado quem,
+                                HttpServletRequest http) {
+        return identidadeService.linkCnh(id, quem, http.getRemoteAddr());
     }
 
     /** Selfie da saída, nos fretes marcados: três "quadros", JPEG ou PNG. */

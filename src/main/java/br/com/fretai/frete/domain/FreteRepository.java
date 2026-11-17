@@ -41,4 +41,11 @@ public interface FreteRepository extends JpaRepository<Frete, UUID> {
               AND f.id <> :ignorar""")
     MediaPrecoRota mediaDaRota(String ufOrigem, String ufDestino, BigDecimal kmMinimo, BigDecimal kmMaximo,
                                Instant desde, UUID ignorar);
+
+    /** Quem pergunta é o contratante (cliente ou empresa) de um frete deste motorista num destes status. */
+    @Query("""
+            SELECT COUNT(f) > 0 FROM Frete f LEFT JOIN f.cliente c LEFT JOIN f.empresa e
+            WHERE f.motorista.id = :motoristaId AND f.status IN :status
+              AND (c.id = :usuarioId OR e.id = :empresaId)""")
+    boolean contratanteFechouCom(UUID motoristaId, UUID usuarioId, UUID empresaId, Collection<StatusFrete> status);
 }

@@ -179,6 +179,26 @@ public class FreteService {
         });
     }
 
+    /**
+     * A selfie da saída não bateu (ou o serviço caiu) e o contratante, que está vendo o motorista, libera na mão.
+     * A viagem começa em nome dele, e o adiantamento sai pelo mesmo evento de sempre.
+     */
+    @Transactional
+    public FreteResponse liberarSaida(UUID freteId, UsuarioLogado quem) {
+        return transicionar(freteId, frete -> {
+            exigir(frete.ehContratante(quem), "Só quem contratou o frete libera a saída.");
+            if (!frete.isExigirRostoNaSaida()) {
+                throw new RegraNegocioException("Este frete não pede a conferência do rosto na saída.");
+            }
+            // Fora de ACEITO quem responde é a máquina de estados, logo abaixo.
+            if (frete.getStatus() == StatusFrete.ACEITO && !identidade.saidaNaoConferida(freteId)) {
+                throw new RegraNegocioException("Só dá para liberar a saída depois de uma conferência do rosto que falhou.");
+            }
+            frete.iniciarTransporte(Autor.de(quem), "Saída liberada pelo contratante, sem conferência facial.");
+            eventos.publishEvent(new EventosFrete.TransporteIniciado(freteId));
+        });
+    }
+
     @Transactional
     public FreteResponse concluirEntrega(UUID freteId, UsuarioLogado quem) {
         return transicionar(freteId, frete -> {

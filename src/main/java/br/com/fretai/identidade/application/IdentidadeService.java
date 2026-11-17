@@ -2,19 +2,30 @@ package br.com.fretai.identidade.application;
 
 import br.com.fretai.arquivo.domain.ArmazenamentoArquivos;
 import br.com.fretai.arquivo.domain.TipoArquivo;
+import br.com.fretai.frete.domain.FreteRepository;
+import br.com.fretai.frete.domain.StatusFrete;
+import br.com.fretai.identidade.application.dto.LinkResponse;
 import br.com.fretai.identidade.application.dto.SituacaoIdentidadeResponse;
+import br.com.fretai.identidade.domain.AcessoIdentidade;
+import br.com.fretai.identidade.domain.AcessoIdentidadeRepository;
+import br.com.fretai.identidade.domain.ArquivoIdentidade;
 import br.com.fretai.identidade.domain.CofreBiometria;
 import br.com.fretai.identidade.domain.ResultadoRosto;
 import br.com.fretai.identidade.domain.StatusIdentidade;
 import br.com.fretai.identidade.domain.VerificacaoIdentidade;
 import br.com.fretai.identidade.domain.VerificacaoIdentidadeRepository;
 import br.com.fretai.identidade.domain.VerificadorFacial;
+import br.com.fretai.shared.exception.AcessoNegadoException;
 import br.com.fretai.shared.exception.ConflitoException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
+import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.usuario.domain.MotoristaRepository;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -27,28 +38,39 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class IdentidadeService {
 
+    /** Frete fechado e ainda andando: é aí que o contratante precisa comparar o rosto com a CNH. */
+    private static final Set<StatusFrete> CONTRATANTE_VE_A_CNH = Set.of(StatusFrete.ACEITO, StatusFrete.EM_TRANSITO);
+
     private final VerificacaoIdentidadeRepository verificacoes;
     private final MotoristaRepository motoristas;
     private final VerificadorFacial verificador;
     private final CofreBiometria cofre;
     private final ArmazenamentoArquivos armazenamento;
+    private final AcessoIdentidadeRepository acessos;
+    private final FreteRepository fretes;
     private final double limiarCadastro;
     private final double limiarVida;
     private final long tamanhoMaximo;
+    private final Duration validadeLink;
 
     public IdentidadeService(VerificacaoIdentidadeRepository verificacoes, MotoristaRepository motoristas,
                              VerificadorFacial verificador, CofreBiometria cofre, ArmazenamentoArquivos armazenamento,
+                             AcessoIdentidadeRepository acessos, FreteRepository fretes,
                              @Value("${fretai.rosto.limiar-cadastro}") double limiarCadastro,
                              @Value("${fretai.rosto.limiar-vida}") double limiarVida,
-                             @Value("${fretai.arquivos.tamanho-maximo-bytes}") long tamanhoMaximo) {
+                             @Value("${fretai.arquivos.tamanho-maximo-bytes}") long tamanhoMaximo,
+                             @Value("${fretai.arquivos.validade-link}") Duration validadeLink) {
         this.verificacoes = verificacoes;
         this.motoristas = motoristas;
         this.verificador = verificador;
         this.cofre = cofre;
         this.armazenamento = armazenamento;
+        this.acessos = acessos;
+        this.fretes = fretes;
         this.limiarCadastro = limiarCadastro;
         this.limiarVida = limiarVida;
         this.tamanhoMaximo = tamanhoMaximo;
+        this.validadeLink = validadeLink;
     }
 
     @Transactional
@@ -92,6 +114,26 @@ public class IdentidadeService {
         return verificacoes.findFirstByMotoristaIdOrderByCriadoEmDesc(motoristaId)
                 .map(SituacaoIdentidadeResponse::de)
                 .orElse(SituacaoIdentidadeResponse.NENHUMA);
+    }
+
+    /**
+     * A CNH do cadastro facial, por um link que expira. Vê o próprio motorista, o administrador e o contratante
+     * de um frete fechado com ele, que precisa comparar o rosto no pátio. Cada link vira um registro de acesso.
+     *
+     * @param origem IP de quem pediu, para o registro de acesso
+     */
+    @Transactional
+    public LinkResponse linkCnh(UUID motoristaId, UsuarioLogado quem, String origem) {
+        boolean pode = quem.isAdmin() || quem.id().equals(motoristaId)
+                || fretes.contratanteFechouCom(motoristaId, quem.id(), quem.empresaId(), CONTRATANTE_VE_A_CNH);
+        if (!pode) {
+            throw new AcessoNegadoException("Só quem fechou frete com este motorista vê a CNH dele.");
+        }
+        VerificacaoIdentidade verificacao = verificacoes.findFirstByMotoristaIdOrderByCriadoEmDesc(motoristaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Este motorista ainda não fez o cadastro facial."));
+        acessos.save(new AcessoIdentidade(verificacao.getId(), ArquivoIdentidade.CNH, quem, origem));
+        return new LinkResponse(armazenamento.urlAssinada(verificacao.getChaveCnh(), validadeLink),
+                Instant.now().plus(validadeLink));
     }
 
     /** Nada que vem do usuário vira caminho. */
