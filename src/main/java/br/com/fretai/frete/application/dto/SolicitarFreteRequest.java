@@ -53,5 +53,8 @@ public record SolicitarFreteRequest(
         CategoriaVeiculo categoriaVeiculo,
 
         @NotNull(message = "Escolha o que vai levar.")
-        TipoCarga tipoCarga) {
+        TipoCarga tipoCarga,
+
+        /* Selfie do motorista na saída. Omitido = false. */
+        boolean exigirRostoNaSaida) {
 }

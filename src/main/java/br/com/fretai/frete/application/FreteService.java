@@ -75,6 +75,7 @@ public class FreteService {
                 request.nomeDestinatario(), request.telefoneDestinatario(),
                 request.descricaoCarga(), request.pesoKg(), request.valor(), request.dataColeta(),
                 request.categoriaVeiculo(), request.tipoCarga());
+        frete.definirExigenciaDeRosto(request.exigirRostoNaSaida());
         preparacao.completar(frete, request.dataColeta());
         Frete salvo = freteRepository.save(frete);
         eventos.publishEvent(new EventosFrete.FretePublicado(salvo.getId()));

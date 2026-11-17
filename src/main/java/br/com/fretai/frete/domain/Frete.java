@@ -154,6 +154,13 @@ public class Frete {
     @Column(nullable = false)
     private boolean publicadoPorAgenciador;
 
+    /**
+     * O contratante pede a selfie do motorista na hora da saída. Escolhido ao publicar ou pedir; depois da
+     * primeira proposta não muda mais, porque o motorista propôs sabendo dela.
+     */
+    @Column(name = "exigir_rosto_saida", nullable = false)
+    private boolean exigirRostoNaSaida;
+
     @Column(nullable = false)
     private LocalDate dataColeta;
 
@@ -405,6 +412,17 @@ public class Frete {
         this.distanciaEstimada = rota.estimada();
     }
 
+    /** Liga ou desliga a selfie na saída. Repetir o valor atual nunca é mudança, em qualquer status. */
+    public void definirExigenciaDeRosto(boolean exigir) {
+        if (exigir == exigirRostoNaSaida) {
+            return;
+        }
+        if (status != StatusFrete.PUBLICADO) {
+            throw new RegraNegocioException("A exigência do rosto na saída não muda depois da primeira proposta.");
+        }
+        this.exigirRostoNaSaida = exigir;
+    }
+
     // ---------- Transições de estado ----------
 
     /** Primeira proposta tira o frete de PUBLICADO; as seguintes não mudam o status. */
@@ -555,6 +573,7 @@ public class Frete {
     public boolean isExigeRastreador() {return exigeRastreador;}
     public boolean isComplemento() {return complemento;}
     public boolean isPublicadoPorAgenciador() {return publicadoPorAgenciador;}
+    public boolean isExigirRostoNaSaida() {return exigirRostoNaSaida;}
     public List<EventoFrete> getEventos() {return Collections.unmodifiableList(eventos);}
     public EnderecoFrete getPontoColeta() {return pontoColeta;}
     public EnderecoFrete getPontoEntrega() {return pontoEntrega;}

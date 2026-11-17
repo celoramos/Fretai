@@ -60,7 +60,9 @@ public record PublicarFreteRequest(
         Set<TipoVeiculo> veiculosAceitos,
         Set<TipoCarroceria> carroceriasAceitas,
         boolean exigeRastreador,
-        boolean complemento) {
+        boolean complemento,
+        /* Selfie do motorista na saída. Omitido = false. */
+        boolean exigirRostoNaSaida) {
 
     @JsonIgnore
     @AssertTrue(message = "Informe o valor ou marque como \"a combinar\" (um dos dois, nunca ambos).")

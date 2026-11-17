@@ -87,7 +87,7 @@ class FreteServiceTest {
                 new EnderecoRequest(cepOrigem, "100", "Sala 3", "Próximo à Catedral"),
                 new EnderecoRequest(cepDestino, "50", null, null),
                 "Ana Pereira", "21977776666", "Caixa de peças", new BigDecimal("12"), valor, dataColeta,
-                CategoriaVeiculo.UTILITARIO, TipoCarga.CAIXAS);
+                CategoriaVeiculo.UTILITARIO, TipoCarga.CAIXAS, false);
     }
 
     private void diaComum() {
