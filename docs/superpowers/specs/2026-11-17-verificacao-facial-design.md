@@ -10,20 +10,27 @@ está do outro lado. O usuário quer barrar **dois golpes**:
 1. **Conta com CNH de outra pessoa**: conferir uma vez, no cadastro.
 2. **Outra pessoa pega a carga** (conta emprestada, vendida ou roubada): conferir de novo na saída da
    carga, que é quando o motorista aperta "Carreguei, iniciar viagem" (`FreteService.iniciarTransporte`)
-   e o adiantamento é liberado (`TransporteIniciado`).
+   e o adiantamento é liberado (`TransporteIniciado`). **Isso só acontece nos fretes em que o
+   contratante pede**, porque uma selfie em todo frete atrapalha o trabalho do motorista.
 
-Sucesso: a empresa e o cliente veem "rosto conferido" no perfil do motorista e "rosto conferido na saída"
-no frete, e nenhum motorista honesto fica preso no pátio sem saída.
+Sucesso: a empresa e o cliente veem "rosto conferido" no perfil do motorista e, nos fretes em que
+pediram, "rosto conferido na saída". Nenhum motorista honesto fica preso no pátio sem saída, e quem não
+foi chamado sai direto, sem selfie.
 
 ## Objetivos, fora de escopo, anti-objetivos
 
 - **Objetivos**: selfie com prova de vida comparada com a CNH no cadastro; selfie comparada com o rosto do
-  cadastro na saída; revisão manual para quem for reprovado; selo no perfil e na trilha do frete.
+  cadastro na saída, nos fretes em que o contratante pede; revisão manual para quem for reprovado; selo no
+  perfil e na trilha do frete.
 - **Fora de escopo agora**: Datavalid/Serpro (a interface fica pronta para ele entrar depois só no
   cadastro); mudar o envio de documentos por frete; conferência na entrega (canhoto); achar o mesmo rosto
-  em várias contas (o uniface tem busca vetorial, fica para depois).
+  em várias contas (o uniface tem busca vetorial, fica para depois); filtro "pede rosto na saída" na
+  busca de fretes.
 - **Anti-objetivos** (seria fracasso mesmo funcionando): motorista honesto travado no pátio sem saída;
-  selfie guardada para sempre; rosto saindo do nosso servidor; usar pesos de modelo de uso não comercial.
+  selfie em todo frete; motorista descobrindo no pátio que precisa de selfie; selfie guardada para sempre;
+  rosto saindo do nosso servidor; usar pesos de modelo de uso não comercial.
+- **Limite aceito**: um frete sem a marcação fica sem proteção contra conta emprestada. Essa troca foi
+  escolhida pelo usuário.
 
 ## Abordagens consideradas
 
@@ -34,9 +41,19 @@ no frete, e nenhum motorista honesto fica preso no pátio sem saída.
 | AWS Rekognition | dá para contratar sozinho; compara com a CNH enviada e processa fora do Brasil (sem Face Liveness em sa-east-1) | descartada |
 | **uniface (self-hosted)** | sem custo por consulta, nada sai do servidor, testa hoje; compara com a CNH **enviada** (CNH falsificada com o rosto do golpista passa, por isso o admin continua conferindo a CNH), prova de vida de um quadro só, e precisa guardar a referência do rosto | **escolhida pelo usuário, nos dois momentos** |
 
+Quando pedir a selfie na saída:
+
+| Opção | Troca | Decisão |
+|---|---|---|
+| Em todo frete | o mais seguro e previsível, com o maior atrito | descartada: atrapalha o trabalho do motorista |
+| Só quando há motivo (pedido do contratante, login novo, sorteio) | mantém a ameaça sobre a conta emprestada com pouco atrito; mais regras | descartada pelo usuário |
+| **O contratante decide, por frete** | o mais simples; quem conhece o valor da carga decide, e o motorista sabe antes; o frete sem marcação fica sem proteção | **escolhida pelo usuário** |
+| Só no cadastro | nenhum atrito; deixa aberto o golpe da conta emprestada | descartada |
+
 ## Decidido pelo usuário
 
-- Conferir nos **dois momentos**: cadastro e saída.
+- Conferir no **cadastro**, sempre, e na **saída só quando o contratante marcar "exigir rosto na saída"
+  naquele frete**.
 - Se a conferência da saída falhar (rosto não bate, luz ruim, serviço fora do ar): **a saída trava e o
   contratante libera na mão**, porque é ele quem está no pátio vendo o motorista. Fica registrado quem
   liberou.
@@ -73,16 +90,24 @@ no frete, e nenhum motorista honesto fica preso no pátio sem saída.
   sem identidade aprovada com 422 e o código `IDENTIDADE_NECESSARIA`, no mesmo padrão do
   `CADASTRO_NECESSARIO`. Criar a conta e buscar fretes continuam livres. Quem já é motorista confere antes
   da próxima proposta.
-- **Saída**: `POST /api/fretes/{id}/conferencia-facial` (multipart: 3 quadros), comparada com o embedding
-  do cadastro (`fretai.rosto.limiar-saida`, mais alto que o do cadastro, porque é selfie contra selfie).
-  Grava uma `ConferenciaSaida`. Depois `POST /api/fretes/{id}/inicio` só passa se houver uma conferência
-  aprovada desse motorista nesse frete nos últimos 15 minutos.
+- **Marcação no frete**: o `Frete` ganha `exigirRostoNaSaida` (boolean, começa **desmarcado**). O
+  contratante escolhe ao publicar (`POST /api/fretes/empresa/{empresaId}`) ou pedir (`POST /api/fretes`)
+  e pode mudar pela edição que já existe (`PUT /api/fretes/{id}`, que só vale antes de propostas). Depois
+  da primeira proposta a marcação não muda mais, porque o motorista já mandou proposta sabendo dela. O
+  campo vai no `FreteResponse` e aparece para o motorista na busca e no detalhe, antes de ele mandar
+  proposta.
+- **Saída, só nos fretes marcados**: `POST /api/fretes/{id}/conferencia-facial` (multipart: 3 quadros),
+  comparada com o embedding do cadastro (`fretai.rosto.limiar-saida`, mais alto que o do cadastro, porque é
+  selfie contra selfie). Grava uma `ConferenciaSaida`. Num frete marcado, `POST /api/fretes/{id}/inicio`
+  só passa se houver uma conferência aprovada desse motorista nesse frete nos últimos 15 minutos. Num
+  frete sem marcação, `/inicio` segue como hoje, e `/conferencia-facial` responde 422.
   - O frete não recebe imagens: ele pergunta por uma porta no `frete/domain` (ex.:
     `ConferenciaDaSaida.aprovada(freteId, motoristaId)`), implementada em `identidade/application`, no
     mesmo padrão de `DocumentosVerificados`. A dependência vai só de `identidade` para `frete`, sem ciclo
     (o `ArquiteturaTest` confere).
-  - Motorista com frete já aceito e sem identidade: precisa fazer o cadastro facial primeiro, porque sem
-    ele não existe referência.
+  - Motorista sem identidade aprovada não chega a um frete marcado, porque a exigência do cadastro barra a
+    proposta e o aceite. Os fretes aceitos antes desta versão nascem desmarcados (o default da coluna é
+    `FALSE`), então ninguém fica preso.
 - **Falha na saída e contratante libera**: na primeira falha do frete, o contratante (empresa ou cliente)
   é avisado (`TipoNotificacao` nova, por log ou WhatsApp, fora da transação, no padrão de `AvisosDoFrete`).
   O motorista pode tentar de novo até 3 vezes em 10 minutos. `POST /api/fretes/{id}/saida/liberacao`, só
@@ -103,15 +128,20 @@ no frete, e nenhum motorista honesto fica preso no pátio sem saída.
 - **Banco**: `V19__identidade_facial.sql`, com as tabelas `verificacao_identidade` (status
   APROVADA/EM_REVISAO/RECUSADA, similaridade, confiança de vida, provedor, chave da CNH, chave da selfie
   só durante a revisão, embedding cifrado, decisão) e `conferencia_saida` (frete, motorista, aprovada,
-  notas, falha técnica, quando).
+  notas, falha técnica, quando), mais a coluna `frete.exigir_rosto_saida BOOLEAN NOT NULL DEFAULT FALSE`.
 
 ### Front
 - **Perfil do motorista** (`pages/motorista/Perfil.tsx`): cartão "Conferir meu rosto", com os passos
   aviso LGPD → foto da CNH (reusa `prepararFoto` de `foto.ts`) → selfie pela câmera frontal **dentro da
   página** (`getUserMedia`, 3 quadros, sem abrir a galeria) → resultado. O erro `IDENTIDADE_NECESSARIA`
   na proposta leva a esse fluxo.
-- **"Carreguei, iniciar viagem"** (`FreteMotorista.tsx`): abre a selfie, depois a conferência e depois o
-  `/inicio`. Se falhar: "Não bateu. Tente de novo ou peça para {contratante} liberar a saída."
+- **Publicar e pedir frete** (`empresa/PublicarFrete.tsx`, `cliente/PedirFrete.tsx`): caixa "Exigir
+  conferência do rosto do motorista na saída", desmarcada, com uma linha explicando para que serve. A
+  mesma caixa aparece na edição do frete da empresa, enquanto não há proposta.
+- **Motorista vê antes**: o selo "Pede rosto na saída" no `CardFrete.tsx` da busca e no detalhe do frete.
+- **"Carreguei, iniciar viagem"** (`FreteMotorista.tsx`): num frete marcado, abre a selfie, depois a
+  conferência e depois o `/inicio`. Se falhar: "Não bateu. Tente de novo ou peça para {contratante}
+  liberar a saída." Num frete sem marcação, o botão continua como hoje.
 - **Contratante** (`contratante/DetalheFrete.tsx` / `PainelEntrega.tsx`): aviso "a conferência do rosto
   falhou", link para a CNH e o botão "Liberar saída", que pede para confirmar "Conferi o motorista
   pessoalmente com a CNH".
@@ -124,12 +154,14 @@ no frete, e nenhum motorista honesto fica preso no pátio sem saída.
 - Número de quadros (3) e intervalo entre eles. Tentativas (3 em 10 min). Validade da conferência (15 min).
 - Sem `FRETAI_ROSTO_CHAVE`: chave aleatória com aviso no log, como os outros segredos. Em produção ela é
   obrigatória, senão todo mundo refaz o cadastro facial a cada reinício.
-- Testes de integração que chamam `/inicio` passam a fazer a conferência com o verificador falso.
+- A marcação começa desmarcada. Os testes de integração que já chamam `/inicio` continuam valendo, porque
+  usam fretes sem marcação. Os fluxos com marcação ganham testes próprios, com o verificador falso.
 
 ## Verificação
 - `.\mvnw.cmd verify`: testes de domínio (máquina de exigência, limiares, liberação só depois de falha,
-  só do contratante), de service (fake reprovando e serviço fora do ar), de integração (cadastro facial →
-  proposta → conferência → início; falha → aviso → liberação; desativação apaga o embedding) e o
+  só do contratante, marcação que não muda depois da primeira proposta), de service (fake reprovando e
+  serviço fora do ar), de integração (cadastro facial → proposta → frete marcado → conferência → início;
+  frete sem marcação → início direto; falha → aviso → liberação; desativação apaga o embedding) e o
   `ArquiteturaTest` sem ciclo.
 - Serviço `rosto`: pytest com imagens de exemplo (mesma pessoa, pessoa diferente, foto de foto).
 - Ponta a ponta: `docker compose up --build` com `fretai.rosto.provedor=uniface`, percorrendo o
