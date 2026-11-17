@@ -36,6 +36,7 @@ const DadosCliente = lazy(() => import('./pages/cliente/DadosCliente').then((m) 
 
 /* As filas do administrador também: só quem é admin baixa esse código. */
 const DocumentosAdmin = lazy(() => import('./pages/admin/DocumentosAdmin').then((m) => ({ default: m.DocumentosAdmin })))
+const IdentidadesAdmin = lazy(() => import('./pages/admin/IdentidadesAdmin').then((m) => ({ default: m.IdentidadesAdmin })))
 const ContestacoesAdmin = lazy(() => import('./pages/admin/ContestacoesAdmin').then((m) => ({ default: m.ContestacoesAdmin })))
 const PisoAntt = lazy(() => import('./pages/admin/PisoAntt').then((m) => ({ default: m.PisoAntt })))
 
@@ -82,6 +83,7 @@ export function App() {
       </Route>
       <Route path="/admin" element={<Protegida papel="ADMIN"><LayoutAdmin /></Protegida>}>
         <Route index element={<Suspense fallback={null}><DocumentosAdmin /></Suspense>} />
+        <Route path="rostos" element={<Suspense fallback={null}><IdentidadesAdmin /></Suspense>} />
         <Route path="contestacoes" element={<Suspense fallback={null}><ContestacoesAdmin /></Suspense>} />
         <Route path="piso-antt" element={<Suspense fallback={null}><PisoAntt /></Suspense>} />
       </Route>

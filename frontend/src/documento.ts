@@ -15,9 +15,17 @@ export const rotuloDocumento = (t: string) => TIPOS_DOCUMENTO.find((x) => x.valo
  * espera de rede (platform fact). Se a API recusar, a aba vazia fecha e o erro sobe para a tela.
  */
 export async function abrirDocumento(id: string) {
+  await abrirLinkTemporario(`/api/documentos/${id}/link`)
+}
+
+/**
+ * Pede um link que expira (POST, porque cada pedido vira um registro de acesso) e abre numa aba nova.
+ * Platform fact: a aba abre no clique, antes do await; depois dele o navegador trataria como pop-up e bloquearia.
+ */
+export async function abrirLinkTemporario(caminho: string) {
   const janela = window.open('', '_blank')
   try {
-    const link = await api<LinkDocumento>('POST', `/api/documentos/${id}/link`)
+    const link = await api<LinkDocumento>('POST', caminho)
     if (janela) janela.location.href = link.url
     else window.location.assign(link.url)
   } catch (falha) {

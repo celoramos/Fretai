@@ -101,7 +101,18 @@ export function Privacidade() {
           </div>
           <div>
             <dt>Quem abriu cada documento, quando e de qual endereço de internet (IP)</dt>
-            <dd>Para saber quem viu CNH, CRLV e comprovantes, e investigar acesso indevido. Base: legítimo interesse e segurança.</dd>
+            <dd>Para saber quem viu CNH, CRLV, comprovantes e as fotos do cadastro facial, e investigar acesso indevido. Base: legítimo interesse e segurança.</dd>
+          </div>
+          <div>
+            <dt>Motorista: biometria do rosto (a selfie comparada com a foto da CNH)</dt>
+            <dd>
+              Para as empresas saberem que quem dirige é o dono da conta: no cadastro e, nos fretes que pedirem, na saída da carga.
+              A selfie não fica guardada. Ficam o resultado, a nota da comparação, a data e um desenho do seu rosto, cifrado,
+              usado só para conferir de novo na saída. Se a comparação não bater, a selfie fica guardada até um administrador
+              decidir, e depois é apagada. Quando você desativa a conta, o desenho do rosto e a selfie são apagados. A comparação
+              roda no próprio Fretaí: a foto não vai para outra empresa. Base: prevenção à fraude na identificação
+              (LGPD, art. 11, II, "g").
+            </dd>
           </div>
           <div>
             <dt>Fretes, propostas, pagamentos e avaliações</dt>

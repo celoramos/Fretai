@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api, comoProblema } from '../api/cliente'
-import type { Frete, LinkDocumento, SituacaoSaida } from '../api/tipos'
+import type { Frete, SituacaoSaida } from '../api/tipos'
 import { useRecurso } from '../api/useRecurso'
+import { abrirLinkTemporario } from '../documento'
 import { Aviso } from './ui'
 
 /*
@@ -25,17 +26,12 @@ export function LiberarSaida({ frete, aoMudar, className }: { frete: Frete; aoMu
   if (frete.status !== 'ACEITO') return null
   if (!s.falhou) return <p className="frete-c__texto--menor">Na saída, {nome} tira uma selfie antes de iniciar a viagem.</p>
 
-  // A aba abre no clique (antes do await): depois dele o navegador trataria como pop-up e bloquearia.
   async function verCnh() {
     setAbrindoCnh(true)
     setErro(null)
-    const janela = window.open('', '_blank')
     try {
-      const link = await api<LinkDocumento>('POST', `/api/motoristas/${motoristaId}/identidade/cnh/link`)
-      if (janela) janela.location.href = link.url
-      else window.location.assign(link.url)
+      await abrirLinkTemporario(`/api/motoristas/${motoristaId}/identidade/cnh/link`)
     } catch (falha) {
-      janela?.close()
       setErro(comoProblema(falha).detail)
     } finally {
       setAbrindoCnh(false)

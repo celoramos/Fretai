@@ -203,6 +203,7 @@ export function LayoutAdmin() {
   return (
     <LayoutEscritorio links={<>
       <LinkTopo para="/admin">Documentos</LinkTopo>
+      <LinkTopo para="/admin/rostos">Rostos</LinkTopo>
       <LinkTopo para="/admin/contestacoes">Contestações</LinkTopo>
       <LinkTopo para="/admin/piso-antt">Piso ANTT</LinkTopo>
     </>} />
