@@ -135,6 +135,30 @@ fretai:
   frete:
     # Percentual somado ao valor oferecido quando a coleta cai em feriado nacional (20 = 20%).
     adicional-feriado-percentual: 20
+  # Conferência facial do motorista. fake (padrão) aprova sem modelo; uniface usa o serviço de servicos/rosto.
+  rosto:
+    provedor: ${FRETAI_ROSTO_PROVEDOR:fake}
+    url: ${FRETAI_ROSTO_URL:http://localhost:8090}
+    token: ${FRETAI_ROSTO_TOKEN:}
+    timeout: 10s
+    # Cifra o rosto do cadastro (base64 de 32 bytes). Sem ela, uma chave aleatória por subida.
+    chave: ${FRETAI_ROSTO_CHAVE:}
+    # Cosseno mínimo entre a selfie e a foto da CNH. Abaixo dele, o cadastro vai para a revisão do admin.
+    # Valores de partida (o uniface sugere: abaixo de 0,4, pessoas diferentes); calibrar com fotos reais de CNH.
+    limiar-cadastro: 0.40
+    # Selfie contra selfie é mais fácil que selfie contra CNH impressa: o limiar da saída é mais alto.
+    limiar-saida: 0.50
+    # Chance mínima de o rosto ser de verdade (prova de vida), em todos os quadros.
+    limiar-vida: 0.70
+    # Sem rosto conferido, o motorista não manda proposta nem aceita frete.
+    exigir-identidade: true
+    # Por quanto tempo uma conferência da saída aprovada libera o "iniciar viagem".
+    validade-conferencia: 15m
+    # Tentativas da selfie na saída dentro da janela; depois disso, só o contratante libera.
+    tentativas: 3
+    janela-tentativas: 10m
+    fake:
+      aprovar: true
   # CEP: ViaCEP primeiro, BrasilAPI de reserva.
   viacep:
     url: https://viacep.com.br

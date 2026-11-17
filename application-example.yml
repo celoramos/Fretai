@@ -34,6 +34,11 @@ fretai:
       criptografia-servidor: true  # SSE-S3 (AES-256) no S3 da AWS
   graphhopper:
     chave: ${GRAPHHOPPER_CHAVE}    # opcional: sem ela a distância é estimada
+  rosto:
+    provedor: uniface              # o serviço de servicos/rosto; o padrão (fake) aprova todo mundo
+    url: ${FRETAI_ROSTO_URL}       # ex.: http://rosto:8090, só na rede interna
+    token: ${FRETAI_ROSTO_TOKEN}   # o mesmo que o serviço de rosto recebe
+    chave: ${FRETAI_ROSTO_CHAVE}   # base64 de 32 bytes: openssl rand -base64 32. Trocar = todos refazem o cadastro facial
   pagamento:
     # Só com o profile "asaas" (SPRING_PROFILES_ACTIVE=asaas). A URL precisa ser a do sandbox.
     asaas:
