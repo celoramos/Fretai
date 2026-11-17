@@ -6,6 +6,7 @@ import { useRecurso } from '../../api/useRecurso'
 import { CamposPonta } from '../../components/CamposPonta'
 import { SairSemSalvar } from '../../components/SairSemSalvar'
 import { Aviso, Campo, ErroCarga, Esqueleto } from '../../components/ui'
+import { CaixaRostoNaSaida } from '../../components/RostoNaSaida'
 import { CARGAS_ANTT, CARROCERIAS, dataCurta, hoje, lerReais, paraDigitar, TIPOS_CAMINHAO } from '../../formato'
 import { enderecoDe, PONTA_VAZIA, pontaDe, type Ponta } from '../../ponta'
 import { useSessao } from '../../sessao'
@@ -24,13 +25,14 @@ interface Rascunho {
   carrocerias: string[]
   rastreador: boolean
   complemento: boolean
+  rosto: boolean
   aCombinar: boolean
   valor: string
 }
 
 const RASCUNHO_VAZIO: Rascunho = {
   coleta: PONTA_VAZIA, entrega: PONTA_VAZIA, dataColeta: '', descricao: '', especie: '', tipoCarga: 'CARGA_GERAL', peso: '',
-  veiculos: [], carrocerias: [], rastreador: false, complemento: false, aCombinar: false, valor: '',
+  veiculos: [], carrocerias: [], rastreador: false, complemento: false, rosto: false, aCombinar: false, valor: '',
 }
 
 /** O frete publicado de volta no formulário, no formato em que a empresa digitaria. */
@@ -39,6 +41,7 @@ function rascunhoDe(f: Frete): Rascunho {
     coleta: pontaDe(f.coleta), entrega: pontaDe(f.entrega), dataColeta: f.dataColeta, descricao: f.descricaoCarga ?? '',
     especie: f.especieCarga ?? '', tipoCarga: f.tipoCargaAntt ?? 'CARGA_GERAL', peso: f.pesoKg != null ? paraDigitar(f.pesoKg) : '',
     veiculos: f.veiculosAceitos, carrocerias: f.carroceriasAceitas, rastreador: f.exigeRastreador, complemento: f.complemento,
+    rosto: f.exigirRostoNaSaida,
     aCombinar: f.valorACombinar, valor: f.valor != null ? paraDigitar(f.valor) : '',
   }
 }
@@ -67,6 +70,7 @@ function pedidoDe(r: Rascunho): Pedido {
     carroceriasAceitas: r.carrocerias,
     exigeRastreador: r.rastreador,
     complemento: r.complemento,
+    exigirRostoNaSaida: r.rosto,
   }
 }
 
@@ -258,6 +262,11 @@ function FormularioFrete({ inicial, enviar, rotuloEnviar, rotuloEnviando, cancel
               <span>A carga não enche o caminhão: o motorista pode completar com outra</span>
             </label>
           </div>
+        </fieldset>
+
+        <fieldset className="publicar__grupo cartao">
+          <legend className="publicar__legenda">Na saída</legend>
+          <CaixaRostoNaSaida marcada={r.rosto} aoMudar={muda('rosto')} />
         </fieldset>
 
         <fieldset className="publicar__grupo cartao">

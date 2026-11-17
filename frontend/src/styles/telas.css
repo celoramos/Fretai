@@ -1036,3 +1036,8 @@ a.meus-m__cartao:hover .card-m__titulo, .meus-m__cartao a.card-m__titulo:hover {
 .selfie__video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 .selfie__guia { position: absolute; inset: 12% 18% 18%; border: var(--borda-forte) solid var(--cor-papel); border-radius: var(--raio-oval); box-shadow: 0 0 0 var(--borda) var(--cor-tinta), inset 0 0 0 var(--borda) var(--cor-tinta); }
 .rosto__passo { font-size: var(--tam-bloco); }
+
+/* Liberar a saída: o contratante decide no pátio. É uma pergunta, não um aviso: o título diz o que aconteceu,
+   e as duas ações (ver a CNH, liberar) ficam no fluxo do texto, sem esticar. */
+.liberar { display: grid; gap: var(--esp-3); justify-items: start; }
+.liberar h2 { font-size: var(--tam-bloco); text-wrap: balance; }

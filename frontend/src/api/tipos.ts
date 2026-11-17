@@ -288,6 +288,7 @@ export interface SolicitarFrete {
   dataColeta: string
   categoriaVeiculo: CategoriaVeiculo
   tipoCarga: TipoCarga
+  exigirRostoNaSaida: boolean
 }
 
 /** GET /api/enderecos/cep/{cep}: o que o pedido mostra logo depois do CEP ("bairro, cidade"). */
@@ -321,6 +322,7 @@ export interface PublicarFrete {
   carroceriasAceitas: string[]
   exigeRastreador: boolean
   complemento: boolean
+  exigirRostoNaSaida: boolean
 }
 
 /** GET /api/calendario/verificacao?data=AAAA-MM-DD */

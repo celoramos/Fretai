@@ -6,6 +6,7 @@ import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { CamposPonta } from '../../components/CamposPonta'
 import { SairSemSalvar } from '../../components/SairSemSalvar'
 import { Aviso, Campo } from '../../components/ui'
+import { CaixaRostoNaSaida } from '../../components/RostoNaSaida'
 import { CAPACIDADE_KG, CATEGORIAS, FAIXAS_PESO, ORDEM_CATEGORIAS, TIPOS_CARGA, dataCurta, diaDaSemana, hoje, lerReais, levaCategoria, reais, suportaPeso } from '../../formato'
 import { useComputador } from '../../largura'
 import { PONTA_VAZIA, enderecoDe, pontaDe, type Ponta } from '../../ponta'
@@ -25,11 +26,12 @@ interface Rascunho {
   nomeDestinatario: string
   telefoneDestinatario: string
   valor: string
+  rosto: boolean
 }
 
 const VAZIO: Rascunho = {
   coleta: PONTA_VAZIA, entrega: PONTA_VAZIA, dataColeta: '', tipo: null, descricao: '', faixa: '', pesoKg: '',
-  categoria: 'VAN', nomeDestinatario: '', telefoneDestinatario: '', valor: '',
+  categoria: 'VAN', nomeDestinatario: '', telefoneDestinatario: '', valor: '', rosto: false,
 }
 
 const MAX_FOTOS = 5
@@ -212,6 +214,7 @@ export function PedirFrete() {
       dataColeta: r.dataColeta,
       categoriaVeiculo: r.categoria,
       tipoCarga: r.tipo ?? 'OUTRO',
+      exigirRostoNaSaida: r.rosto,
     }
     let novo: Frete
     try {
@@ -407,6 +410,10 @@ export function PedirFrete() {
                   </Campo>
                 </div>
                 <p id="quem-recebe-ajuda" className="campo__ajuda">É quem assina na entrega. Essa pessoa recebe um código para avisar se algo chegar errado.</p>
+              </Secao>
+
+              <Secao titulo="Na saída" id="t-saida">
+                <CaixaRostoNaSaida marcada={r.rosto} aoMudar={muda('rosto')} />
               </Secao>
 
               {!computador && (

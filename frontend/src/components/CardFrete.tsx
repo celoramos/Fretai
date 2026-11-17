@@ -5,6 +5,7 @@ import { exigenciaDoFrete, tituloDoFrete } from '../compatibilidade'
 import { contratante, diaDaSemana, faixaDoPeso, quilometros } from '../formato'
 import { item } from '../movimento'
 import { ChipPiso, Valor } from './Dinheiro'
+import { SeloRostoNaSaida } from './RostoNaSaida'
 import { nomeDaPonta } from '../ponta'
 
 /**
@@ -37,6 +38,7 @@ export function CardFrete({ frete, distanciaOrigemKm, perfil, referencia, naoLev
             <span>{destino}</span>
           </span>
           <span className="card-m__meta">{meta}</span>
+          {frete.exigirRostoNaSaida && <SeloRostoNaSaida />}
         </>
       )}
       {!frete.cliente && (

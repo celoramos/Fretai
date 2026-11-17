@@ -9,6 +9,7 @@ import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
 import { EvidenciaCanhoto } from '../../../components/EvidenciaCanhoto'
 import { RotaLinha } from '../../../components/RotaLinha'
 import { Aviso, Marcos } from '../../../components/ui'
+import { LiberarSaida } from '../../../components/LiberarSaida'
 import { dataHora, diaDaSemana, diaMes, reais } from '../../../formato'
 import { useComputador } from '../../../largura'
 import { linkWhatsApp } from '../../../whatsapp'
@@ -96,6 +97,8 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
               <Marcos status={frete.status} eventos={eventos} visao="contratante" orientacao={computador ? 'horizontal' : 'vertical'} />
             )}
           </section>
+
+          <LiberarSaida frete={frete} aoMudar={recarregar} className="frete-c__cartao" />
 
           {frete.status === 'ENTREGUE' && <CanhotoDoCliente freteId={frete.id} nome={nome} />}
 

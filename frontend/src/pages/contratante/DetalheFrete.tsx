@@ -6,6 +6,7 @@ import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { Avaliar } from '../../components/Avaliar'
 import { CancelarFrete } from '../../components/CancelarFrete'
 import { DocumentosParaContratante } from '../../components/Documentos'
+import { LiberarSaida } from '../../components/LiberarSaida'
 import { ChipPiso, MedidorGarantia, SeloGarantido, Valor } from '../../components/Dinheiro'
 import { useTitulo } from '../../useTitulo'
 import { PainelEntrega } from './PainelEntrega'
@@ -86,6 +87,8 @@ export function DetalheFrete() {
         {doCliente && <Pedido frete={frete} />}
         <Marcos status={frete.status} eventos={eventos} visao="contratante" orientacao="horizontal" motivoCancelamento={frete.motivoCancelamento} />
       </header>
+
+      <LiberarSaida frete={frete} aoMudar={recarregar} className="cartao bloco" />
 
       <div className="abas" role="tablist" aria-label="Detalhes do frete">
         {ABAS.map((a) => (
