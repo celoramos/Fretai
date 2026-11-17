@@ -15,11 +15,13 @@ import type {
   EventoFrete,
   FotoCarga,
   Frete,
+  IdentidadePendente,
   Motorista,
   Pagamento,
   PerfilEmpresa,
   PerfilMotorista,
   Proposta,
+  SituacaoIdentidade,
   StatusFrete,
   Tokens,
   Veiculo,
@@ -71,10 +73,10 @@ const perfisEmpresa: Record<string, PerfilEmpresa> = {
 }
 
 const perfisMotorista: Record<string, PerfilMotorista> = {
-  [M1]: { id: M1, nome: 'João Batista Ferreira', naPlataformaDesde: '2025-06-01T12:00:00Z', mediaNotas: 4.9, quantidadeAvaliacoes: 58, fretesConcluidos: 61, documentosVerificados: ['CNH', 'CRLV'] },
-  [M2]: { id: M2, nome: 'Marcos Vinícius Rocha', naPlataformaDesde: '2026-02-14T12:00:00Z', mediaNotas: 4.6, quantidadeAvaliacoes: 21, fretesConcluidos: 23, documentosVerificados: ['CNH', 'CRLV'] },
+  [M1]: { id: M1, nome: 'João Batista Ferreira', naPlataformaDesde: '2025-06-01T12:00:00Z', mediaNotas: 4.9, quantidadeAvaliacoes: 58, fretesConcluidos: 61, documentosVerificados: ['CNH', 'CRLV'], rostoConferido: false, rostoConferidoEm: null },
+  [M2]: { id: M2, nome: 'Marcos Vinícius Rocha', naPlataformaDesde: '2026-02-14T12:00:00Z', mediaNotas: 4.6, quantidadeAvaliacoes: 21, fretesConcluidos: 23, documentosVerificados: ['CNH', 'CRLV'], rostoConferido: true, rostoConferidoEm: '2026-02-15T12:00:00Z' },
   // Motorista nova: um frete terminado (f17) e a nota que a cliente deu por ele, para o perfil bater com a tela do frete.
-  [M3]: { id: M3, nome: 'Ana Paula Siqueira', naPlataformaDesde: '2026-09-30T12:00:00Z', mediaNotas: 5, quantidadeAvaliacoes: 1, fretesConcluidos: 1, documentosVerificados: ['CNH'] },
+  [M3]: { id: M3, nome: 'Ana Paula Siqueira', naPlataformaDesde: '2026-09-30T12:00:00Z', mediaNotas: 5, quantidadeAvaliacoes: 1, fretesConcluidos: 1, documentosVerificados: ['CNH'], rostoConferido: false, rostoConferidoEm: null },
 }
 
 const caminhao = (modelo: string) => ({ categoria: 'CAMINHAO' as const, modelo })
@@ -102,7 +104,7 @@ function frete(parcial: Partial<Frete> & Pick<Frete, 'id' | 'coleta' | 'entrega'
     descricaoCarga: 'Pisos cerâmicos paletizados', especieCarga: 'Paletes', tipoCargaAntt: 'CARGA_GERAL', categoriaVeiculo: null, tipoCarga: null, pesoKg: 27000,
     valor: null, valorACombinar: false, adicionalFeriado: null, valorTotal: null,
     veiculosAceitos: ['CARRETA', 'CARRETA_LS'], carroceriasAceitas: ['SIDER', 'BAU'], exigeRastreador: true,
-    complemento: false, publicadoPorAgenciador: false, dataColeta: data(2), feriado: false, nomeFeriado: null,
+    complemento: false, exigirRostoNaSaida: false, publicadoPorAgenciador: false, dataColeta: data(2), feriado: false, nomeFeriado: null,
     domingo: false, distanciaKm: null, distanciaEstimada: false, valorAcordado: null, adiantamentoPercentual: null,
     prazoEntrega: null, preco: null, motivoCancelamento: null, criadoEm: iso(-1), aceitoEm: null, concluidoEm: null,
     pagoEm: null, ...parcial,
@@ -154,7 +156,7 @@ const fretes: Frete[] = [
   frete({ id: 'f5', coleta: limeira, entrega: sjc, valor: 2100, valorTotal: 2100, distanciaKm: 240, dataColeta: data(3),
     feriado: true, nomeFeriado: 'Proclamação da República',
     preco: { ...exemplo, pisoMinimo: 2380, abaixoDoPiso: true, acimaDaMedia: false, mediaRotaPorKm: 10.4 } }),
-  frete({ id: 'f6', coleta: piracicaba, entrega: santos, valor: 2900, valorTotal: 2900, valorAcordado: 2900, adiantamentoPercentual: 50,
+  frete({ id: 'f6', exigirRostoNaSaida: true, coleta: piracicaba, entrega: santos, valor: 2900, valorTotal: 2900, valorAcordado: 2900, adiantamentoPercentual: 50,
     distanciaKm: 260, status: 'ACEITO', motorista: { id: M1, nome: 'João Batista Ferreira', tipoVeiculo: 'CAMINHAO', placa: 'ABC1D23' },
     veiculo: resumoVeiculo('v1'), aceitoEm: iso(-0.2), dataColeta: data(1), prazoEntrega: data(2),
     preco: { ...exemplo, pisoMinimo: 2510, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: 11.1 } }),
@@ -169,7 +171,7 @@ const fretes: Frete[] = [
   frete({ id: 'f9', coleta: araucaria, entrega: joinville, empresa: empresas[E3], valor: 2650, valorTotal: 2650, distanciaKm: 140, dataColeta: data(2),
     descricaoCarga: 'Bobinas de papel', especieCarga: 'Bobinas', veiculosAceitos: ['CARRETA', 'CARRETA_LS'], carroceriasAceitas: ['SIDER', 'GRADE_BAIXA'],
     exigeRastreador: false, preco: { ...exemplo, pisoMinimo: 1720, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: 17.9 } }),
-  frete({ id: 'f10', coleta: santos, entrega: campinas, valor: 2250, valorTotal: 2250, distanciaKm: 160, dataColeta: data(1),
+  frete({ id: 'f10', exigirRostoNaSaida: true, coleta: santos, entrega: campinas, valor: 2250, valorTotal: 2250, distanciaKm: 160, dataColeta: data(1),
     descricaoCarga: 'Contêiner de 20 pés vazio', especieCarga: 'Contêiner', tipoCargaAntt: 'CONTEINERIZADA', pesoKg: 2300,
     veiculosAceitos: ['CARRETA', 'CARRETA_LS'], carroceriasAceitas: [], exigeRastreador: true,
     preco: { ...exemplo, pisoMinimo: 1810, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: 13.6 } }),
@@ -183,7 +185,7 @@ const fretes: Frete[] = [
   freteCliente({ id: 'f12', coleta: cambui, entrega: vergueiro, status: 'PROPOSTA_ENVIADA', categoriaVeiculo: 'VAN', tipoCarga: 'MUDANCA', valor: 900, valorTotal: 900, distanciaKm: 92,
     distanciaEstimada: true, descricaoCarga: 'Mudança: geladeira, fogão, sofá e 15 caixas', pesoKg: 450, dataColeta: data(4),
     nomeDestinatario: 'Paula Andrade', telefoneDestinatario: '15988776655', criadoEm: iso(-0.6) }),
-  freteCliente({ id: 'f13', coleta: perdizes, entrega: cambui, status: 'ACEITO', categoriaVeiculo: 'VAN', tipoCarga: 'MOVEIS', valor: 750, valorTotal: 750, valorAcordado: 750,
+  freteCliente({ id: 'f13', exigirRostoNaSaida: true, coleta: perdizes, entrega: cambui, status: 'ACEITO', categoriaVeiculo: 'VAN', tipoCarga: 'MOVEIS', valor: 750, valorTotal: 750, valorAcordado: 750,
     adiantamentoPercentual: 30, distanciaKm: 98, distanciaEstimada: true, descricaoCarga: 'Piano vertical', pesoKg: 280, dataColeta: data(2),
     nomeDestinatario: 'Paula Andrade', telefoneDestinatario: '19988776655', prazoEntrega: data(2), criadoEm: iso(-2), aceitoEm: iso(-0.1),
     motorista: { id: M2, nome: 'Marcos Vinícius Rocha', tipoVeiculo: 'CAMINHAO', placa: 'TRE3Q44' }, veiculo: resumoVeiculo('v6') }),
@@ -448,6 +450,26 @@ function calcular(b: Record<string, unknown>) {
   }
 }
 
+// ---------- conferência facial ----------
+
+/** O motorista da demonstração (M1) começa sem cadastro facial: a primeira proposta leva ao Perfil. */
+const identidades: Record<string, SituacaoIdentidade> = {
+  [M2]: { status: 'APROVADA', motivoRecusa: null, enviadaEm: '2026-02-15T12:00:00Z', decididaEm: null },
+  [M3]: { status: 'EM_REVISAO', motivoRecusa: null, enviadaEm: iso(-0.4), decididaEm: null },
+}
+const SEM_IDENTIDADE: SituacaoIdentidade = { status: 'NENHUMA', motivoRecusa: null, enviadaEm: null, decididaEm: null }
+const identidadeDe = (id: string) => identidades[id] ?? SEM_IDENTIDADE
+const rostoConferido = (id: string) => identidadeDe(id).status === 'APROVADA'
+const pendentesRosto: IdentidadePendente[] = [
+  { id: 'id1', motoristaId: M3, nomeMotorista: 'Ana Paula Siqueira', similaridade: 0.31, confiancaVida: 0.93, enviadaEm: iso(-0.4) },
+]
+/** Selfies da saída por frete. Em f13 uma já não bateu, para a cliente ver o botão de liberar. */
+const saidas: Record<string, { tentativas: number; conferida: boolean; falhou: boolean }> = {
+  f13: { tentativas: 1, conferida: false, falhou: true },
+}
+const TENTATIVAS_SAIDA = 3
+const saidaDe = (id: string) => (saidas[id] ??= { tentativas: 0, conferida: false, falhou: false })
+
 // ---------- documentos ----------
 
 // Platform fact: aba nova não navega para endereço data:, então o exemplo vira blob:, como o arquivo enviado.
@@ -567,6 +589,7 @@ function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
     descricaoCarga: String(b.descricaoCarga), especieCarga: String(b.especieCarga), tipoCargaAntt: String(b.tipoCargaAntt), pesoKg: Number(b.pesoKg),
     valor, valorTotal: valor, valorACombinar: Boolean(b.valorACombinar), veiculosAceitos: tipos,
     carroceriasAceitas: (b.carroceriasAceitas as string[] | undefined) ?? [], exigeRastreador: Boolean(b.exigeRastreador), complemento: Boolean(b.complemento),
+    exigirRostoNaSaida: Boolean(b.exigirRostoNaSaida),
     feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo, distanciaKm, distanciaEstimada: mesmaRota ? anterior.distanciaEstimada : true,
     preco: { coeficientesDeExemplo: true, eixosConsiderados: eixos, pisoMinimo, abaixoDoPiso: valor != null && valor < pisoMinimo, acimaDaMedia: false, mediaRotaPorKm: null },
   } satisfies Partial<Frete>
@@ -611,6 +634,7 @@ function pedir(b: Record<string, unknown>): Frete {
     nomeDestinatario: String(b.nomeDestinatario).trim(), telefoneDestinatario: String(b.telefoneDestinatario).trim(),
     descricaoCarga: String(b.descricaoCarga).trim(), pesoKg: Number(b.pesoKg), valor, adicionalFeriado,
     categoriaVeiculo: b.categoriaVeiculo as Frete['categoriaVeiculo'], tipoCarga: b.tipoCarga as Frete['tipoCarga'],
+    exigirRostoNaSaida: Boolean(b.exigirRostoNaSaida),
     valorTotal: valor + (adicionalFeriado ?? 0), feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo,
     distanciaKm: Math.max(5, Math.round(reta * 1.25)), distanciaEstimada: true,
   })
@@ -667,6 +691,8 @@ const coeficientes: Coeficiente[] = ['CARGA_GERAL', 'GRANEL_SOLIDO', 'GRANEL_LIQ
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
 const problema = (status: number, title: string, detail: string) => json({ title, detail, status }, status)
+const rostoNecessario = () => json({ title: 'Rosto não conferido', detail: 'Confira seu rosto no Perfil antes de negociar fretes.',
+  status: 422, codigo: 'IDENTIDADE_NECESSARIA' }, 422)
 const pagina = <T,>(itens: T[]) => ({ content: itens, page: { size: 20, number: 0, totalElements: itens.length, totalPages: 1 } })
 const espera = () => new Promise((r) => setTimeout(r, 350 + Math.random() * 300))
 
@@ -779,6 +805,41 @@ export async function responderDemo(metodo: string, caminho: string, corpo: unkn
     const c = canhotos[m[1]]
     if (!c) return problema(404, 'Sem canhoto', 'Este frete ainda não tem canhoto.')
     return contestar(c, String(b.motivo ?? '')) ?? json(c)
+  }
+  if ((m = p.match(/^\/api\/fretes\/([^/]+)\/(conferencia-facial|saida\/liberacao)$/))) {
+    const f = fretes.find((x) => x.id === m![1])
+    if (!f) return problema(404, 'Frete não encontrado', 'Esse frete não existe ou foi removido.')
+    const saida = saidaDe(f.id)
+    if (m[2] === 'conferencia-facial' && metodo === 'GET') {
+      return json({ exigida: f.exigirRostoNaSaida, conferida: saida.conferida, falhou: saida.falhou,
+        tentativasRestantes: Math.max(0, TENTATIVAS_SAIDA - saida.tentativas) })
+    }
+    if (m[2] === 'conferencia-facial' && metodo === 'POST') {
+      if (token !== 'demo-motorista' || f.motorista?.id !== M1) return problema(403, 'Acesso negado', 'Só o motorista do frete tira a selfie da saída.')
+      if (!f.exigirRostoNaSaida) return problema(422, 'Sem conferência', 'Este frete não pede a conferência do rosto na saída.')
+      if (!rostoConferido(M1)) return rostoNecessario()
+      if (saida.tentativas >= TENTATIVAS_SAIDA) {
+        return problema(422, 'Tentativas esgotadas', 'Já foram 3 tentativas. Espere alguns minutos ou peça para o contratante liberar a saída.')
+      }
+      saida.tentativas += 1
+      // A demonstração reprova a primeira selfie e aprova a segunda, para as duas telas aparecerem.
+      const aprovada = saida.tentativas >= 2
+      if (aprovada) saida.conferida = true
+      else saida.falhou = true
+      return json({ aprovada, falhaTecnica: false, tentativasRestantes: Math.max(0, TENTATIVAS_SAIDA - saida.tentativas) })
+    }
+    if (m[2] === 'saida/liberacao' && metodo === 'POST') {
+      if (token === 'demo-motorista' || token === 'demo-admin') return problema(403, 'Acesso negado', 'Só quem contratou o frete libera a saída.')
+      if (!f.exigirRostoNaSaida) return problema(422, 'Sem conferência', 'Este frete não pede a conferência do rosto na saída.')
+      if (f.status !== 'ACEITO') return problema(409, 'Operação não permitida no status atual', 'Para iniciar o transporte, o frete deve estar aceito por um motorista.')
+      if (!saida.falhou) return problema(422, 'Nada a liberar', 'Só dá para liberar a saída depois de uma conferência do rosto que falhou.')
+      ;(eventos[f.id] ??= []).push(ev(f.status, 'EM_TRANSITO', token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA', 0,
+        'Saída liberada pelo contratante, sem conferência facial.'))
+      f.status = 'EM_TRANSITO'
+      const pg = pagamentos.find((x) => x.freteId === f.id)
+      if (pg?.status === 'RETIDO') { pg.status = 'ADIANTAMENTO_LIBERADO'; pg.adiantamentoLiberadoEm = iso(0) }
+      return json(f)
+    }
   }
   if ((m = p.match(/^\/api\/fretes\/([^/]+)(\/[a-z]+)?$/))) {
     const f = fretes.find((x) => x.id === m![1])
@@ -915,6 +976,7 @@ export async function responderDemo(metodo: string, caminho: string, corpo: unkn
       return null
     }
     if (metodo === 'POST' && sub === '/propostas') {
+      if (token === 'demo-motorista' && !rostoConferido(M1)) return rostoNecessario()
       const recusa = naoLeva(b.veiculoId)
       if (recusa) return recusa
       const nova = proposta(`p${propostas.length + 1}`, f.id, M1, String(b.veiculoId ?? 'v1'), Number(b.valor), Number(b.adiantamentoPercentual ?? 0), 0)
@@ -923,6 +985,7 @@ export async function responderDemo(metodo: string, caminho: string, corpo: unkn
       return json(nova, 201)
     }
     if (metodo === 'POST' && sub === '/aceite') {
+      if (!rostoConferido(M1)) return rostoNecessario()
       if (f.valorACombinar) return problema(422, 'Frete a combinar', 'Frete sem valor só fecha por proposta.')
       const recusa = naoLeva(b.veiculoId)
       if (recusa) return recusa
@@ -936,7 +999,10 @@ export async function responderDemo(metodo: string, caminho: string, corpo: unkn
     }
     if (metodo === 'POST' && sub === '/inicio') {
       if (f.status !== 'ACEITO') return problema(409, 'Transição inválida', 'Só dá para iniciar a viagem de um frete aceito.')
-      registrar(f.id, f.status, 'EM_TRANSITO', 'MOTORISTA')
+      if (f.exigirRostoNaSaida && !saidaDe(f.id).conferida) {
+        return problema(422, 'Tire a selfie', 'Este frete pede a conferência do rosto na saída. Tire a selfie antes de iniciar.')
+      }
+      ;(eventos[f.id] ??= []).push(ev(f.status, 'EM_TRANSITO', 'MOTORISTA', 0, f.exigirRostoNaSaida ? 'Rosto conferido na saída.' : null))
       f.status = 'EM_TRANSITO'
       const pg = pagamentos.find((x) => x.freteId === f.id)
       if (pg?.status === 'RETIDO') { pg.status = 'ADIANTAMENTO_LIBERADO'; pg.adiantamentoLiberadoEm = iso(0) }
@@ -1160,7 +1226,44 @@ export async function responderDemo(metodo: string, caminho: string, corpo: unkn
     }
   }
   if (metodo === 'GET' && (m = p.match(/^\/api\/empresas\/([^/]+)\/perfil$/))) return json(perfisEmpresa[m[1]])
-  if (metodo === 'GET' && (m = p.match(/^\/api\/motoristas\/([^/]+)\/perfil$/))) return json(perfisMotorista[m[1]])
+  if (metodo === 'GET' && (m = p.match(/^\/api\/motoristas\/([^/]+)\/perfil$/))) {
+    const id = m[1]
+    const rosto = identidadeDe(id)
+    return json({ ...perfisMotorista[id], rostoConferido: rosto.status === 'APROVADA',
+      rostoConferidoEm: rosto.status === 'APROVADA' ? (rosto.decididaEm ?? rosto.enviadaEm) : null })
+  }
+  if ((m = p.match(/^\/api\/motoristas\/([^/]+)\/identidade$/))) {
+    const id = m[1]
+    if (metodo === 'GET') return json(identidadeDe(id))
+    if (metodo === 'POST') {
+      const atual = identidadeDe(id)
+      if (atual.status === 'APROVADA') return problema(409, 'Já conferido', 'Seu rosto já foi conferido.')
+      if (atual.status === 'EM_REVISAO') return problema(409, 'Em revisão', 'Seu cadastro facial já está em revisão. Espere a resposta.')
+      // Na demonstração, o rosto sempre bate com a CNH.
+      identidades[id] = { status: 'APROVADA', motivoRecusa: null, enviadaEm: iso(0), decididaEm: null }
+      return json(identidades[id], 201)
+    }
+  }
+  if (metodo === 'POST' && (m = p.match(/^\/api\/motoristas\/([^/]+)\/identidade\/cnh\/link$/))) {
+    return json({ url: DOC_EXEMPLO('CNH'), expiraEm: iso(0.007) })
+  }
+  if (metodo === 'GET' && p === '/api/identidades/pendentes') return soAdmin(token) ?? json(pendentesRosto)
+  if (metodo === 'POST' && (m = p.match(/^\/api\/identidades\/([^/]+)\/(aprovacao|recusa|selfie\/link)$/))) {
+    const negado = soAdmin(token)
+    if (negado) return negado
+    const item = pendentesRosto.find((x) => x.id === m![1])
+    if (!item) return problema(404, 'Cadastro facial não encontrado', 'Esse cadastro facial não está mais na fila.')
+    if (m[2] === 'selfie/link') return json({ url: DOC_EXEMPLO('Selfie'), expiraEm: iso(0.007) })
+    const motivo = String(b.motivo ?? '').trim()
+    if (m[2] === 'recusa' && !motivo) {
+      return json({ title: 'Dados inválidos', detail: 'Diga ao motorista por que o rosto foi recusado.', status: 400,
+        erros: { motivo: 'Diga ao motorista por que o rosto foi recusado.' } }, 400)
+    }
+    pendentesRosto.splice(pendentesRosto.indexOf(item), 1)
+    identidades[item.motoristaId] = { status: m[2] === 'aprovacao' ? 'APROVADA' : 'RECUSADA',
+      motivoRecusa: m[2] === 'recusa' ? motivo : null, enviadaEm: item.enviadaEm, decididaEm: iso(0) }
+    return json(identidades[item.motoristaId])
+  }
   if (metodo === 'GET' && (m = p.match(/^\/api\/motoristas\/([^/]+)\/veiculos$/))) return json(veiculos.filter((v) => v.motoristaId === m![1]))
 
   return problema(404, 'Fora da demonstração', `O modo demo não cobre ${metodo} ${p}.`)

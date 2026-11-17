@@ -91,6 +91,8 @@ export interface Frete {
   carroceriasAceitas: string[]
   exigeRastreador: boolean
   complemento: boolean
+  /** O contratante pediu a selfie do motorista na saída da carga. */
+  exigirRostoNaSaida: boolean
   publicadoPorAgenciador: boolean
   dataColeta: string
   feriado: boolean
@@ -181,6 +183,9 @@ export interface PerfilMotorista {
   quantidadeAvaliacoes: number
   fretesConcluidos: number
   documentosVerificados: string[]
+  /** Selfie do cadastro conferida com a CNH (na hora ou pela revisão do admin). */
+  rostoConferido: boolean
+  rostoConferidoEm: string | null
 }
 
 export interface Veiculo extends VeiculoResumo {
@@ -471,4 +476,40 @@ export interface Coeficiente {
   /** true enquanto a fonte for "EXEMPLO": valores de desenvolvimento, não os da ANTT. */
   exemplo: boolean
   atualizadoEm: string
+}
+
+/** Cadastro facial do motorista (NENHUMA = ainda não enviou). */
+export type StatusIdentidade = 'NENHUMA' | 'APROVADA' | 'EM_REVISAO' | 'RECUSADA'
+
+export interface SituacaoIdentidade {
+  status: StatusIdentidade
+  motivoRecusa: string | null
+  enviadaEm: string | null
+  decididaEm: string | null
+}
+
+/** Resultado de uma selfie da saída. falhaTecnica: o serviço de rosto não respondeu (conta como tentativa). */
+export interface ConferenciaSaida {
+  aprovada: boolean
+  falhaTecnica: boolean
+  tentativasRestantes: number
+}
+
+/** Como está a selfie da saída de um frete, para o motorista e para o contratante. */
+export interface SituacaoSaida {
+  exigida: boolean
+  conferida: boolean
+  /** Alguma selfie não bateu: o contratante pode liberar a saída na mão. */
+  falhou: boolean
+  tentativasRestantes: number
+}
+
+/** Cadastro facial na fila do admin. similaridade nula: não achamos rosto na foto da CNH. */
+export interface IdentidadePendente {
+  id: string
+  motoristaId: string
+  nomeMotorista: string
+  similaridade: number | null
+  confiancaVida: number
+  enviadaEm: string
 }
