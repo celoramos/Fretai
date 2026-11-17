@@ -12,6 +12,7 @@ O Fretaí liga empresas que têm carga a caminhoneiros autônomos e tira a confi
 - **Preço justo e golpe à vista.** O piso mínimo da ANTT (Lei 13.703/2018) aparece em todo frete. A API avisa quando a oferta está abaixo dele ou muito acima da média de rotas parecidas, o golpe do "fretão".
 - **Reputação dos dois lados.** Notas depois da entrega, % de saldos pagos em dia da empresa e documentos verificados do motorista.
 - **Documentos sem WhatsApp.** CNH e CRLV ficam no sistema. A empresa só os vê depois de aceitar aquele motorista, por link que expira, e cada acesso fica registrado.
+- **Quem dirige é o dono da conta.** No cadastro, uma selfie com prova de vida é comparada com a foto da CNH, e sem isso o motorista não negocia. Nos fretes em que o contratante pede, a selfie se repete na saída da carga. Se não bater, o contratante confere a CNH ali mesmo e libera. A selfie não fica guardada.
 
 O Fretaí nunca guarda dinheiro: só orquestra o PSP.
 
@@ -27,22 +28,23 @@ cd Fretai
 docker compose up --build
 ```
 
-Isso sobe três serviços:
+Isso sobe quatro serviços:
 
 | Serviço | Endereço | O que é |
 |---|---|---|
 | `app` | http://localhost:8080 | a API; Swagger em `/swagger-ui.html` |
 | `postgres` | localhost:5432 | PostgreSQL 17 com PostGIS |
 | `minio` | http://localhost:9001 | armazenamento de documentos compatível com S3 (console) |
+| `rosto` | localhost:8090 | conferência facial ([`servicos/rosto`](servicos/rosto/README.md), uniface); só a API fala com ele |
 
-Para desenvolver pelo IDE, suba só o banco e o MinIO e rode a aplicação pelo Maven:
+Para desenvolver pelo IDE, suba só os serviços e rode a aplicação pelo Maven:
 
 ```bash
-docker compose up -d postgres minio
+docker compose up -d postgres minio rosto
 .\mvnw.cmd spring-boot:run        # Windows
 ```
 
-Fora do compose a aplicação usa o disco local (`./dados/arquivos`) para documentos e o PSP falso, sem precisar de nenhuma chave.
+Fora do compose a aplicação usa o disco local (`./dados/arquivos`) para documentos, o PSP falso e o verificador facial falso (aprova todo rosto), sem precisar de nenhuma chave.
 
 ### Front-end
 
@@ -80,10 +82,13 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Cloud API, com `fretai.whatsapp.habilitado=true` | notificações no log |
 | `FRETAI_JANELA_CONTESTACAO` | prazo para contestar a entrega | 24 h |
 | `GRAPHHOPPER_CHAVE` | distância de estrada | linha reta × 1,3 |
+| `FRETAI_ROSTO_PROVEDOR` | `fake` ou `uniface` (o serviço de rosto) | `fake`: aprova todo rosto, só para desenvolver |
+| `FRETAI_ROSTO_URL`, `FRETAI_ROSTO_TOKEN` | endereço do serviço de rosto e o token que ele exige | `http://localhost:8090`, sem token |
+| `FRETAI_ROSTO_CHAVE` | cifra o rosto do cadastro (base64 de 32 bytes: `openssl rand -base64 32`) | chave aleatória a cada subida: todo motorista refaz o cadastro facial |
 
 Outros números de negócio ficam em `application.yml`, como o raio do canhoto, o fator de suspeita do "fretão" e o raio do frete de retorno.
 
-> **Fora da sua máquina, nunca suba sem o profile `asaas`.** Sem ele, o PSP ativo é o falso, e o webhook público `/api/webhooks/pagamentos` aceita o token `fake-dev`, que está no código. Quem conhece o token marca cobranças como pagas. O mesmo vale para `FRETAI_JWT_SEGREDO` e `FRETAI_ARQUIVOS_SEGREDO`: sem eles, cada reinício derruba todas as sessões e os links de arquivo.
+> **Fora da sua máquina, nunca suba sem o profile `asaas`.** Sem ele, o PSP ativo é o falso, e o webhook público `/api/webhooks/pagamentos` aceita o token `fake-dev`, que está no código. Quem conhece o token marca cobranças como pagas. O mesmo vale para `FRETAI_JWT_SEGREDO` e `FRETAI_ARQUIVOS_SEGREDO`: sem eles, cada reinício derruba todas as sessões e os links de arquivo. E para `FRETAI_ROSTO_PROVEDOR=uniface` e `FRETAI_ROSTO_CHAVE`: sem o primeiro, qualquer rosto passa; sem a segunda, os rostos guardados deixam de abrir a cada reinício.
 
 ## Arquitetura
 
@@ -147,6 +152,7 @@ flowchart LR
 | `reputacao` | avaliações e perfis públicos |
 | `arquivo` | armazenamento com link assinado (local ou S3) |
 | `documento` | CNH, CRLV e comprovantes, com registro de acesso |
+| `identidade` | cadastro facial, selfie da saída, liberação pelo contratante e fila de revisão |
 | `pagamento` | cobrança, retenção, adiantamento, saldo, estorno, webhooks |
 | `entrega` | canhoto digital e contestação |
 | `notificacao` | avisos por log ou WhatsApp |
@@ -163,7 +169,7 @@ stateDiagram-v2
     PUBLICADO --> PROPOSTA_ENVIADA: primeira proposta
     PROPOSTA_ENVIADA --> PUBLICADO: todas recusadas ou retiradas
     PROPOSTA_ENVIADA --> ACEITO: proposta aceita
-    ACEITO --> EM_TRANSITO: carga saiu (adiantamento liberado)
+    ACEITO --> EM_TRANSITO: carga saiu (adiantamento liberado; no frete que pede, só com a selfie conferida ou liberada pelo contratante)
     EM_TRANSITO --> ENTREGUE: canhoto digital
     ENTREGUE --> PAGO: saldo liberado após a janela de contestação
     PUBLICADO --> CANCELADO
@@ -262,6 +268,17 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | POST | `/api/documentos/{id}/recusa` | admin recusa com motivo; sai da fila, o motorista lê o motivo e a empresa não vê o arquivo |
 | GET | `/api/arquivos/{token}` | público; baixa pelo link assinado (armazenamento local) |
 
+**Conferência facial**
+
+| Método | Caminho | O que faz |
+|---|---|---|
+| POST / GET | `/api/motoristas/{id}/identidade` | motorista envia a foto da CNH e três quadros da selfie (multipart) / situação: NENHUMA, APROVADA, EM_REVISAO ou RECUSADA |
+| POST | `/api/motoristas/{id}/identidade/cnh/link` | link temporário da CNH do cadastro facial: o próprio motorista, o admin e o contratante de um frete fechado com ele; registra o acesso |
+| POST / GET | `/api/fretes/{id}/conferencia-facial` | selfie da saída, só no frete marcado (três quadros; até 3 tentativas em 10 min) / situação para o motorista e o contratante |
+| POST | `/api/fretes/{id}/saida/liberacao` | o contratante libera a saída depois de uma selfie que não bateu; a viagem começa em nome dele |
+| GET | `/api/identidades/pendentes` | fila do admin: rostos que não bateram com a CNH, do mais antigo |
+| POST | `/api/identidades/{id}/aprovacao`, `/recusa`, `/selfie/link` | admin aprova, recusa com motivo ou abre a selfie em revisão |
+
 **Reputação e utilidades**
 
 | Método | Caminho | O que faz |
@@ -279,7 +296,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | 403 | recurso de outra pessoa ou papel sem permissão |
 | 404 | não existe (ou link de arquivo inválido/expirado) |
 | 409 | duplicado, transição de status inválida, edição concorrente |
-| 422 | regra de negócio: CEP inexistente, veículo incompatível ou que não leva o peso (utilitário até 700 kg, van até 1,5 t), GPS longe do destino, arquivo em formato não aceito |
+| 422 | regra de negócio: CEP inexistente, veículo incompatível ou que não leva o peso (utilitário até 700 kg, van até 1,5 t), GPS longe do destino, arquivo em formato não aceito; com `codigo: "IDENTIDADE_NECESSARIA"`, motorista sem rosto conferido tentando negociar |
 | 429 | muitas tentativas de login (com `Retry-After`) |
 | 500 | erro que ninguém previu: mesmo formato, sem detalhe interno (o detalhe vai para o log) |
 | 503 | serviço externo fora do ar |
@@ -308,6 +325,8 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 **Documentos e arquivos.** O formato é reconhecido pelos primeiros bytes, não pela extensão. A chave de armazenamento nunca vem do usuário. Ninguém baixa direto: pede um link que expira em minutos, e cada link gerado vira um registro de acesso.
 
+**Conferência facial: o serviço mede, a API decide.** O serviço de rosto ([`servicos/rosto`](servicos/rosto/README.md)) roda o uniface no nosso servidor, sem estado: devolve se achou rosto, a prova de vida e o cosseno. Os limiares ficam em `fretai.rosto` (cadastro 0,40, saída 0,50, vida 0,70), e são valores de partida. Rosto que não bate não é recusado na hora: vai para a fila do admin, e só aí a selfie fica guardada, até a decisão. Fora disso fica o resultado e o embedding, cifrado com AES-GCM, que serve de referência para a selfie da saída e é apagado quando o motorista desativa a conta. Só modelos de uso comercial: RetinaFace, EdgeFace e MiniFASNet V2 (o BlazeFace não alinha o rosto para a comparação; ArcFace e SCRFD têm pesos de uso não comercial). A selfie da saída só existe no frete em que o contratante marcou "exigir rosto na saída", que trava depois da primeira proposta. Se ela falhar, ou o serviço estiver fora do ar, a saída trava, e quem libera é o contratante, que está no pátio. O frete pergunta pela porta `IdentidadeDoMotorista`, sem depender do módulo de identidade.
+
 **Piso ANTT configurável e marcado.** Os coeficientes ficam no banco, editáveis por administrador. O seed é de **exemplo** e a API diz isso (`coeficientesDeExemplo: true`) em todo frete até a tabela ser preenchida. Piso e alertas são gravados no frete como foto do momento e refeitos no aceite com os eixos reais do caminhão.
 
 **Concorrência otimista.** `@Version` no frete e no pagamento: dois aceites ao mesmo tempo, ou webhook e job juntos, e só o primeiro grava. O segundo recebe 409.
@@ -318,7 +337,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 .\mvnw.cmd verify
 ```
 
-São cerca de 250 testes. Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
+São cerca de 340 testes no Java, mais os do serviço de rosto (`python -m pytest servicos/rosto/testes`, com um motor falso) e os do front (`npm test`). Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
 
 Os testes que precisam de PostGIS de verdade (`PostgresSchemaTest`, `BuscaPorRaioPostgisTest`) usam Testcontainers com a imagem `postgis/postgis` e são pulados quando não há Docker.
 
@@ -339,4 +358,10 @@ Os testes que precisam de PostGIS de verdade (`PostgresSchemaTest`, `BuscaPorRai
 - **Contestação procedente:** o saldo fica bloqueado; o acerto (estorno parcial, etc.) ainda é manual.
 - Limite de tentativas de login em memória: com mais de uma instância, trocar por Redis.
 - **Aviso de documento recusado:** o motorista vê a recusa e o motivo no app, mas o WhatsApp ainda não tem um modelo de mensagem para ela.
+- **Conferência facial, antes de produção:**
+  - checagem jurídica dos pesos: o EdgeFace foi treinado no WebFace260M e o RetinaFace no WIDER FACE, conjuntos com termos de pesquisa;
+  - calibrar os limiares de `fretai.rosto` com fotos reais de CNH e selfies;
+  - aprovar no WhatsApp Manager o template `SAIDA_NAO_CONFERIDA` (o aviso ao contratante de que a selfie da saída não bateu);
+  - o serviço de rosto foi escrito sem rodar: os testes dele e a imagem Docker ainda não foram executados;
+  - próximo passo de segurança: conferir o cadastro contra a base oficial da CNH (Serpro Datavalid), no lugar da foto que o motorista envia. Ele compara pelo CPF, então a porta `VerificadorFacial` vai precisar receber o CPF no cadastro.
 - Interface web: o front em [`frontend/`](frontend/README.md) cobre os quatro papéis (motorista, empresa, cliente pessoa física e administrador) e roda sem a API no modo demo, onde as telas foram testadas.
