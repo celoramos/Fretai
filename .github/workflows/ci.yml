@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (Java 21)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # O repositório só tem o mvnw.cmd; o runner já traz o Maven 3.9.
+      # Aqui há Docker, então os testes do PostGIS (Testcontainers), pulados no Windows, rodam.
+      - run: mvn -B verify
+
+  frontend:
+    name: Front (React)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # O npm test roda .ts direto no node --test, o que pede Node 22.18 ou mais novo.
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  rosto-testes:
+    name: Serviço de rosto (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: servicos/rosto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # Mesma versão da imagem (python:3.12-slim).
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: servicos/rosto/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest
+
+  rosto-imagem:
+    name: Serviço de rosto (imagem Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # O build carrega o Motor e baixa os pesos do uniface: confere que as versões fixadas existem e sobem.
+      - run: docker build -t fretai-rosto servicos/rosto
