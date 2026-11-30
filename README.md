@@ -44,7 +44,7 @@ docker compose up -d postgres minio rosto
 .\mvnw.cmd spring-boot:run        # Windows
 ```
 
-Fora do compose a aplicação usa o disco local (`./dados/arquivos`) para documentos, o PSP falso e o verificador facial falso (aprova todo rosto), sem precisar de nenhuma chave.
+O `spring-boot:run` e o compose sobem no profile `dev`. Fora do compose, a aplicação usa o disco local (`./dados/arquivos`) para documentos, o PSP falso e o verificador facial falso (aprova todo rosto), sem precisar de nenhuma chave. No IntelliJ, ponha `dev` em *Active profiles* da configuração de execução.
 
 ### Front-end
 
@@ -88,7 +88,16 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 
 Outros números de negócio ficam em `application.yml`, como o raio do canhoto, o fator de suspeita do "fretão" e o raio do frete de retorno.
 
-> **Fora da sua máquina, nunca suba sem o profile `asaas`.** Sem ele, o PSP ativo é o falso, e o webhook público `/api/webhooks/pagamentos` aceita o token `fake-dev`, que está no código. Quem conhece o token marca cobranças como pagas. O mesmo vale para `FRETAI_JWT_SEGREDO` e `FRETAI_ARQUIVOS_SEGREDO`: sem eles, cada reinício derruba todas as sessões e os links de arquivo. E para `FRETAI_ROSTO_PROVEDOR=uniface` e `FRETAI_ROSTO_CHAVE`: sem o primeiro, qualquer rosto passa; sem a segunda, os rostos guardados deixam de abrir a cada reinício.
+> **Fora dos profiles `dev` e `test`, a aplicação só sobe com a configuração de produção completa.** Os substitutos de desenvolvimento (o PSP falso, cujo webhook aceita o token `fake-dev` do código; o verificador facial que aprova todo rosto; o link de senha nova no log) só existem em `dev` e `test`. Sem profile, a subida para e lista o que falta (`ValidadorConfiguracaoProducao`):
+>
+> - o profile `asaas`;
+> - `FRETAI_ROSTO_PROVEDOR=uniface` e `FRETAI_ROSTO_CHAVE`;
+> - `FRETAI_EMAIL_HABILITADO=true`;
+> - `FRETAI_JWT_SEGREDO`;
+> - `FRETAI_ARQUIVOS_SEGREDO`, no provedor `local`;
+> - `DB_PASSWORD` diferente da padrão.
+>
+> Antes, uma variável esquecida fazia o sistema cair calado no modo de desenvolvimento.
 
 ## Arquitetura
 

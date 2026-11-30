@@ -28,8 +28,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <pre>{"idEvento": "evt-1", "tipo": "PAGAMENTO_CONFIRMADO", "cobrancaId": "fake_cob_..."}</pre>
  */
 @Component
-// Ativo em todo profile que não seja "asaas": nunca há dois PSPs ao mesmo tempo.
-@Profile("!asaas")
+// Só quando pedido: em dev ou test, e nunca junto do Asaas. Antes valia em todo profile que não fosse
+// "asaas", e um deploy sem o profile subia com este PSP e o webhook aceitando o token público.
+@Profile("(dev | test) & !asaas")
 public class FakeGatewayPagamento implements GatewayPagamento {
 
     static final String CABECALHO_TOKEN = "x-webhook-token";

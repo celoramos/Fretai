@@ -4,14 +4,16 @@ import br.com.fretai.auth.domain.CorreioSenha;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * Padrão, para desenvolvimento: sem servidor de e-mail, o link de senha nova sai no log.
- * Quem lê o log troca a senha de qualquer conta que pediu o link, por isso o site no ar tem que rodar
- * com {@code fretai.email.habilitado=true}, que troca esta classe pelo {@link SmtpCorreioSenha}.
+ * Para desenvolvimento: sem servidor de e-mail, o link de senha nova sai no log.
+ * Quem lê o log troca a senha de qualquer conta que pediu o link, por isso esta classe só existe nos
+ * profiles dev e test. Fora deles vale o {@link SmtpCorreioSenha} ({@code fretai.email.habilitado=true}).
  */
 @Component
+@Profile("dev | test")
 @ConditionalOnProperty(name = "fretai.email.habilitado", havingValue = "false", matchIfMissing = true)
 class LogCorreioSenha implements CorreioSenha {
 
