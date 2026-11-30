@@ -269,6 +269,54 @@ class FluxoFreteIntegrationTest {
     }
 
     @Test
+    @DisplayName("Fora da vitrine, quem não participa não abre nem lista o frete")
+    void foraDaVitrineQuemNaoParticipaNaoVe() throws Exception {
+        // Antes: qualquer conta logada abria o frete aceito e listava ?status=ACEITO, com placa e motorista.
+        String clienteId = cadastrarCliente("90817263586", "vis.cliente@email.com");
+        String motoristaId = cadastrarMotorista("56473829164", "vis.motorista@email.com", "VIS1A11");
+        cadastrarCliente("83526194700", "vis.outro@email.com");
+        RequestPostProcessor cliente = Login.como(mvc, "vis.cliente@email.com");
+        RequestPostProcessor motorista = Login.como(mvc, "vis.motorista@email.com");
+        RequestPostProcessor outro = Login.como(mvc, "vis.outro@email.com");
+        String freteId = solicitarFrete(clienteId, cliente);
+        mvc.perform(post("/api/fretes/{id}/aceite", freteId).with(motorista).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motoristaId\": \"%s\"}".formatted(motoristaId)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/fretes/{id}", freteId).with(outro)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/fretes").param("status", "ACEITO").with(outro)).andExpect(status().isForbidden());
+
+        // Quem participa continua vendo tudo.
+        mvc.perform(get("/api/fretes/{id}", freteId).with(cliente))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.motorista.placa").value("VIS1A11"));
+        mvc.perform(get("/api/fretes/{id}", freteId).with(motorista)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Quem perdeu a proposta vê que o frete fechou, sem os dados do outro motorista")
+    void quemPerdeuAPropostaVeQueFechou() throws Exception {
+        String clienteId = cadastrarCliente("62938475632", "vis2.cliente@email.com");
+        String vencedorId = cadastrarMotorista("41726395855", "vis2.vencedor@email.com", "VIS2A22");
+        String perdedorId = cadastrarMotorista("73519026406", "vis2.perdedor@email.com", "VIS3A33");
+        String freteId = solicitarFrete(clienteId, Login.como(mvc, "vis2.cliente@email.com"));
+        RequestPostProcessor perdedor = Login.como(mvc, "vis2.perdedor@email.com");
+
+        mvc.perform(post("/api/fretes/{id}/propostas", freteId).with(perdedor).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motoristaId\": \"%s\", \"valor\": 420.00, \"adiantamentoPercentual\": 0}".formatted(perdedorId)))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/fretes/{id}/aceite", freteId).with(Login.como(mvc, "vis2.vencedor@email.com"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motoristaId\": \"%s\"}".formatted(vencedorId)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/fretes/{id}", freteId).with(perdedor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACEITO"))
+                .andExpect(jsonPath("$.motorista").doesNotExist())
+                .andExpect(jsonPath("$.veiculo").doesNotExist())
+                .andExpect(jsonPath("$.valorAcordado").doesNotExist());
+    }
+
+    @Test
     @DisplayName("Motorista de fora vê só bairro, cidade e UF; nada de quem recebe")
     void motoristaDeForaVeSoBairroECidade() throws Exception {
         String clienteId = cadastrarCliente("16180339805", "privado@email.com");

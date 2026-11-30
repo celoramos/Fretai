@@ -8,6 +8,7 @@ import br.com.fretai.frete.application.dto.SolicitarFreteRequest;
 import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.EnderecoFrete;
 import br.com.fretai.frete.domain.EventosFrete;
+import br.com.fretai.frete.domain.FiltroBusca;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.GarantiaDoFrete;
@@ -87,9 +88,25 @@ public class FreteService {
         return FreteResponse.de(salvo);
     }
 
+    /** Quem não pode ver recebe o mesmo 404 de um frete que não existe: a resposta não confirma que ele existe. */
     @Transactional(readOnly = true)
     public FreteResponse buscar(UUID freteId, UsuarioLogado quem) {
-        return FreteResponse.de(carregar(freteId), quem);
+        Frete frete = carregar(freteId);
+        if (!podeVer(frete, quem)) {
+            throw new RecursoNaoEncontradoException("Frete não encontrado.");
+        }
+        return FreteResponse.de(frete, quem);
+    }
+
+    /**
+     * Quem participa (ou administra) vê o frete em qualquer situação; o motorista que mandou proposta vê que
+     * ele fechou ou foi cancelado; os demais, só a vitrine. Antes, qualquer conta logada abria qualquer frete,
+     * com placa, motorista, carga, valor e rota: o mapa de quem está na estrada.
+     */
+    private boolean podeVer(Frete frete, UsuarioLogado quem) {
+        return quem.isAdmin() || frete.ehContratante(quem) || frete.ehMotoristaDoFrete(quem)
+                || FiltroBusca.STATUS_VISIVEIS.contains(frete.getStatus())
+                || propostaRepository.existsByFreteIdAndMotoristaId(frete.getId(), quem.id());
     }
 
     /** Os fretes que um cliente pediu; quem pode ver a lista o controller já conferiu. */
@@ -98,8 +115,11 @@ public class FreteService {
         return freteRepository.findByClienteId(clienteId, pageable).map(FreteResponse::de);
     }
 
+    /** A vitrine é de todos; fretes fechados, em viagem ou cancelados, só o administrador lista por situação. */
     @Transactional(readOnly = true)
     public Page<FreteResponse> listarPorStatus(StatusFrete status, Pageable pageable, UsuarioLogado quem) {
+        exigir(quem.isAdmin() || FiltroBusca.STATUS_VISIVEIS.contains(status),
+                "Fora da vitrine, só quem participa vê o frete. Seus fretes estão em Meus fretes.");
         return freteRepository.findByStatus(status, pageable).map(f -> FreteResponse.de(f, quem));
     }
 
