@@ -184,7 +184,7 @@ export function Cadastro() {
           {perfil === 'EMPRESA' && (
             <fieldset className="cadastro__grupo">
               <legend>Empresa</legend>
-              <Campo nome="cnpj" rotulo="CNPJ" erro={erro('cnpj')} value={campos.cnpj ?? ''} onChange={muda('cnpj')} onBlur={buscarCnpj}
+              <Campo nome="cnpj" maxLength={18} rotulo="CNPJ" erro={erro('cnpj')} value={campos.cnpj ?? ''} onChange={muda('cnpj')} onBlur={buscarCnpj}
                 inputMode="numeric" autoComplete="off" placeholder="00.000.000/0000-00"
                 ajuda={empresaReceita ? `${empresaReceita.razaoSocial} · ${empresaReceita.situacaoCadastral.toLowerCase()} na Receita` : 'A razão social vem da Receita Federal. Só empresa ativa entra.'} />
               <div className="campo" role="radiogroup" aria-label="Tipo de empresa">
@@ -198,26 +198,26 @@ export function Cadastro() {
                   ))}
                 </div>
               </div>
-              <Campo nome="nomeFantasia" rotulo="Nome fantasia (opcional)" erro={erro('nomeFantasia')} value={campos.nomeFantasia ?? ''} onChange={muda('nomeFantasia')} autoComplete="organization" />
-              <Campo nome="telefone" rotulo="Telefone da empresa" erro={erro('telefone')} value={campos.telefone ?? ''} onChange={muda('telefone')} inputMode="tel" autoComplete="tel" placeholder="(00) 0000-0000" />
+              <Campo nome="nomeFantasia" maxLength={255} rotulo="Nome fantasia (opcional)" erro={erro('nomeFantasia')} value={campos.nomeFantasia ?? ''} onChange={muda('nomeFantasia')} autoComplete="organization" />
+              <Campo nome="telefone" maxLength={20} rotulo="Telefone da empresa" erro={erro('telefone')} value={campos.telefone ?? ''} onChange={muda('telefone')} inputMode="tel" autoComplete="tel" placeholder="(00) 0000-0000" />
             </fieldset>
           )}
 
           <fieldset className="cadastro__grupo">
             {perfil === 'EMPRESA' && <legend>Quem vai entrar pela empresa</legend>}
-            <Campo nome="nome" rotulo="Nome completo" erro={erro('nome')} value={campos.nome ?? ''} onChange={muda('nome')} autoComplete="name" />
+            <Campo nome="nome" maxLength={100} rotulo="Nome completo" erro={erro('nome')} value={campos.nome ?? ''} onChange={muda('nome')} autoComplete="name" />
             <div className="cadastro__par">
-              <Campo nome="cpf" rotulo="CPF" erro={erro('cpf')} value={campos.cpf ?? ''} onChange={muda('cpf')} inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" />
+              <Campo nome="cpf" maxLength={14} rotulo="CPF" erro={erro('cpf')} value={campos.cpf ?? ''} onChange={muda('cpf')} inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" />
               {perfil !== 'EMPRESA'
-                ? <Campo nome="telefone" rotulo="Celular com WhatsApp" erro={erro('telefone')} value={campos.telefone ?? ''} onChange={muda('telefone')} inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" />
-                : <Campo nome="telefoneResponsavel" rotulo="Celular com WhatsApp" erro={erro('telefoneResponsavel')} value={campos.telefoneResponsavel ?? ''} onChange={muda('telefoneResponsavel')} inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" />}
+                ? <Campo nome="telefone" maxLength={20} rotulo="Celular com WhatsApp" erro={erro('telefone')} value={campos.telefone ?? ''} onChange={muda('telefone')} inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" />
+                : <Campo nome="telefoneResponsavel" maxLength={20} rotulo="Celular com WhatsApp" erro={erro('telefoneResponsavel')} value={campos.telefoneResponsavel ?? ''} onChange={muda('telefoneResponsavel')} inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" />}
             </div>
             {google ? (
               <p className="cadastro__google">Você vai entrar com o Google: <strong>{google.email}</strong>. Não precisa de senha.</p>
             ) : (
               <div className="cadastro__par">
-                <Campo nome="email" rotulo="E-mail" erro={erro('email')} value={campos.email ?? ''} onChange={muda('email')} type="email" autoComplete="email" spellCheck={false} placeholder="voce@email.com" />
-                <Campo nome="senha" rotulo="Senha" erro={erro('senha')} value={campos.senha ?? ''} onChange={muda('senha')} type="password" autoComplete="new-password" placeholder="Pelo menos 8 caracteres" />
+                <Campo nome="email" maxLength={254} rotulo="E-mail" erro={erro('email')} value={campos.email ?? ''} onChange={muda('email')} type="email" autoComplete="email" spellCheck={false} placeholder="voce@email.com" />
+                <Campo nome="senha" maxLength={72} rotulo="Senha" erro={erro('senha')} value={campos.senha ?? ''} onChange={muda('senha')} type="password" autoComplete="new-password" placeholder="Pelo menos 8 caracteres" />
               </div>
             )}
           </fieldset>
@@ -235,7 +235,7 @@ export function Cadastro() {
               </div>
               <p className="campo__ajuda">Carro de passeio e moto não fazem frete no Fretaí.</p>
               <div className="cadastro__par">
-                <Campo nome="placa" rotulo="Placa" erro={erro('placa')} value={campos.placa ?? ''} onChange={muda('placa')} autoComplete="off" spellCheck={false} placeholder="ABC1D23" className="campo__entrada campo__entrada--placa" />
+                <Campo nome="placa" maxLength={8} rotulo="Placa" erro={erro('placa')} value={campos.placa ?? ''} onChange={muda('placa')} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABC1D23" className="campo__entrada campo__entrada--placa" />
               </div>
               <p className="campo__ajuda">A foto da CNH e o CRLV você envia pelo app. Um administrador confere antes do seu primeiro frete.</p>
             </fieldset>
@@ -243,7 +243,7 @@ export function Cadastro() {
 
           <div className="campo">
             <label className="cadastro__aceite">
-              <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)}
+              <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} aria-required="true"
                 aria-invalid={erro('aceite') ? true : undefined} aria-describedby={erro('aceite') ? 'aceite-erro' : undefined} />
               <span>Li e aceito os <Link to="/termos">termos de uso</Link> e a <Link to="/privacidade">política de privacidade</Link>.</span>
             </label>
@@ -268,10 +268,14 @@ function Campo({ nome, rotulo, erro, ajuda, className = 'campo__entrada', ...res
   nome: string; rotulo: string; erro?: string; ajuda?: string
 } & InputHTMLAttributes<HTMLInputElement>) {
   const descricao = [erro && `${nome}-erro`, ajuda && `${nome}-ajuda`].filter(Boolean).join(' ') || undefined
+  // Convenção da tela: o que pode ficar vazio diz "(opcional)" no rótulo; o resto é obrigatório, e o
+  // leitor de tela anuncia isso antes do primeiro erro, não depois.
+  const obrigatorio = !rotulo.includes('(opcional)')
   return (
     <div className="campo">
       <label htmlFor={nome} className="campo__rotulo">{rotulo}</label>
-      <input id={nome} name={nome} className={className} aria-invalid={erro ? true : undefined} aria-describedby={descricao} {...resto} />
+      <input id={nome} name={nome} className={className} aria-invalid={erro ? true : undefined} aria-describedby={descricao}
+        aria-required={obrigatorio || undefined} {...resto} />
       {ajuda && <p id={`${nome}-ajuda`} className="campo__ajuda">{ajuda}</p>}
       {erro && <p id={`${nome}-erro`} className="campo__erro">{erro}</p>}
     </div>

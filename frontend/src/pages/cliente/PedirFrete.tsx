@@ -44,6 +44,18 @@ const kg = (n: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits
 const DESENHADOS = new Set([...DO_PASSO_1, 'categoriaVeiculo', 'nomeDestinatario', 'telefoneDestinatario', 'valor', 'fotos'])
 
 const soDigitos = (s: string) => s.replace(/\D/g, '')
+const CHAVE_RASCUNHO = 'fretai.rascunho-frete'
+
+/** O rascunho guardado nesta aba, completado com os campos que não existiam quando foi salvo. */
+function lerRascunho(chave: string): Rascunho | null {
+  try {
+    const bruto = sessionStorage.getItem(chave)
+    return bruto ? { ...VAZIO, ...(JSON.parse(bruto) as Partial<Rascunho>) } : null
+  } catch {
+    return null
+  }
+}
+
 const pesoDe = (r: Rascunho) => (r.faixa === MAIS ? lerReais(r.pesoKg) : Number(r.faixa))
 
 /** O que o passo 1 precisa antes do Continuar. A API confere tudo de novo ao pedir. */
@@ -89,10 +101,30 @@ export function PedirFrete() {
   const computador = useComputador()
   const [params, setParams] = useSearchParams()
   const passo = !computador && params.get('passo') === '2' ? 2 : 1
+  // O celular descarrega a aba quando a pessoa vai ao banco ou à câmera, e recarregar apagava os campos.
+  // O rascunho fica na sessionStorage da aba (some ao fechá-la) e sai quando a pessoa deixa a tela.
+  // As fotos não entram: arquivo não cabe ali, e escolher de novo é rápido.
+  const chaveRascunho = `${CHAVE_RASCUNHO}.${tokens?.usuarioId ?? ''}`
   const [r, setR] = useState<Rascunho>(() => {
     const tipo = params.get('tipo') as TipoCarga | null
-    return tipo && tipo in TIPOS_CARGA ? { ...VAZIO, tipo } : VAZIO
+    const base = params.get('de') ? VAZIO : lerRascunho(chaveRascunho) ?? VAZIO
+    return tipo && tipo in TIPOS_CARGA ? { ...base, tipo } : base
   })
+  useEffect(() => {
+    try {
+      if (JSON.stringify(r) === JSON.stringify(VAZIO)) sessionStorage.removeItem(chaveRascunho)
+      else sessionStorage.setItem(chaveRascunho, JSON.stringify(r))
+    } catch {
+      // Armazenamento bloqueado (aba anônima, cota cheia): o formulário segue, só não sobrevive ao recarregar.
+    }
+  }, [r, chaveRascunho])
+  useEffect(() => () => {
+    try {
+      sessionStorage.removeItem(chaveRascunho)
+    } catch {
+      // idem
+    }
+  }, [chaveRascunho])
   const muda = <K extends keyof Rascunho>(campo: K) => (valor: Rascunho[K]) => setR((x) => ({ ...x, [campo]: valor }))
   const [fotos, setFotos] = useState<{ arquivo: File; url: string }[]>([])
   const [erroFotos, setErroFotos] = useState<string | null>(null)
@@ -319,7 +351,7 @@ export function PedirFrete() {
                   </div>
                 </div>
                 <Campo id="dataColeta" rotulo="Dia da coleta" erro={erro('dataColeta')}>
-                  <input id="dataColeta" type="date" className="campo__entrada pedido__data" min={hoje()} value={r.dataColeta}
+                  <input id="dataColeta" aria-required="true" type="date" className="campo__entrada pedido__data" min={hoje()} value={r.dataColeta}
                     onChange={(e) => muda('dataColeta')(e.target.value)} aria-invalid={invalido('dataColeta')}
                     aria-describedby={descrito('dataColeta', 'data-coleta-dia')} />
                 </Campo>
@@ -344,14 +376,14 @@ export function PedirFrete() {
                   {erro('tipoCarga') && <p id="tipoCarga-erro" className="campo__erro">{erro('tipoCarga')}</p>}
                 </fieldset>
                 <Campo id="descricaoCarga" rotulo="Conte o que vai no veículo" erro={erro('descricaoCarga')}>
-                  <textarea id="descricaoCarga" className="campo__entrada pedido__descricao" maxLength={500} value={r.descricao}
+                  <textarea id="descricaoCarga" aria-required="true" className="campo__entrada pedido__descricao" maxLength={500} value={r.descricao}
                     placeholder="Geladeira, fogão, cama de casal e umas 15 caixas." onChange={(e) => muda('descricao')(e.target.value)}
                     aria-invalid={invalido('descricaoCarga')} aria-describedby={descrito('descricaoCarga')} />
                 </Campo>
                 <div className="pedido__par">
                   <div className="pedido__peso">
                     <Campo id="pesoKg" rotulo="Peso aproximado" erro={r.faixa === MAIS ? undefined : erro('pesoKg')}>
-                      <select id="pesoKg" className="campo__entrada" value={r.faixa} onChange={(e) => muda('faixa')(e.target.value)}
+                      <select id="pesoKg" aria-required="true" className="campo__entrada" value={r.faixa} onChange={(e) => muda('faixa')(e.target.value)}
                         aria-invalid={r.faixa === MAIS ? undefined : invalido('pesoKg')} aria-describedby={r.faixa === MAIS ? undefined : descrito('pesoKg')}>
                         <option value="" disabled>Escolha</option>
                         {FAIXAS_PESO.map((f) => <option key={f.rotulo} value={f.kg ?? MAIS}>{f.rotulo}</option>)}
@@ -359,7 +391,7 @@ export function PedirFrete() {
                     </Campo>
                     {r.faixa === MAIS && (
                       <Campo id="pesoKgNumero" rotulo="Peso em kg" erro={erro('pesoKg')}>
-                        <input id="pesoKgNumero" inputMode="decimal" className="campo__entrada campo__entrada--numero" value={r.pesoKg} placeholder="2500"
+                        <input id="pesoKgNumero" aria-required="true" inputMode="decimal" className="campo__entrada campo__entrada--numero" value={r.pesoKg} placeholder="2500"
                           onChange={(e) => muda('pesoKg')(e.target.value)} aria-invalid={invalido('pesoKg')}
                           aria-describedby={erro('pesoKg') ? 'pesoKgNumero-erro' : undefined} />
                       </Campo>

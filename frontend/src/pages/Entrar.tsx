@@ -119,7 +119,7 @@ export function Entrar() {
             <div className="campo">
               <label htmlFor="email" className="campo__rotulo">E-mail</label>
               <input
-                ref={campoEmail} id="email" name="email" type="email" autoComplete="username" spellCheck={false}
+                ref={campoEmail} id="email" name="email" type="email" autoComplete="username" spellCheck={false} maxLength={254} aria-required="true"
                 placeholder="voce@email.com" value={email} onChange={(e) => { setEmail(e.target.value); setLink('parado') }}
                 aria-invalid={erroEmail ? true : undefined} aria-describedby={erroEmail ? 'email-erro' : undefined} className="campo__entrada"
               />
@@ -134,7 +134,7 @@ export function Entrar() {
                 </button>
               </div>
               <input
-                ref={campoSenha} id="senha" name="senha" type="password" autoComplete="current-password" placeholder="Sua senha"
+                ref={campoSenha} id="senha" name="senha" type="password" autoComplete="current-password" placeholder="Sua senha" maxLength={72} aria-required="true"
                 value={senha} onChange={(e) => setSenha(e.target.value)}
                 aria-invalid={erroSenha ? true : undefined} aria-describedby={erroSenha ? 'senha-erro' : undefined} className="campo__entrada"
               />
