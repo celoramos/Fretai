@@ -25,7 +25,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const tema = escolhaTema ?? temaPadrao(tokens)
 
   useEffect(() => {
-    document.documentElement.dataset.tema = tema
+    const raiz = document.documentElement
+    raiz.dataset.tema = tema
+    // A barra de status segue o tema do app, não o do sistema: o motorista abre no escuro mesmo com o
+    // celular no claro. As duas meta theme-color (uma por prefers-color-scheme) recebem o fundo do tema.
+    const fundo = getComputedStyle(raiz).getPropertyValue('--cor-fundo').trim()
+    if (fundo) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', fundo))
   }, [tema])
 
   useEffect(() => {

@@ -30,20 +30,27 @@
 /* Primário: tinta cheia, que se inverte no escuro sem regra extra (texto e fundo trocam com o tema).
    Hover ganha um anel por dentro; pressionado cai para o tom secundário. */
 .botao--primario { background: var(--cor-texto); color: var(--cor-fundo); border-color: var(--cor-texto); }
-.botao--primario:hover:not(:disabled) { box-shadow: inset 0 0 0 var(--borda) var(--cor-fundo); }
+@media (hover: hover) and (pointer: fine) { .botao--primario:hover:not(:disabled) { box-shadow: inset 0 0 0 var(--borda) var(--cor-fundo); } }
 .botao--primario:active:not(:disabled) { background: var(--cor-texto-secundario); border-color: var(--cor-texto-secundario); }
 
 .botao--secundario { background: transparent; color: var(--cor-texto); border-color: var(--cor-borda-campo); }
-.botao--secundario:hover:not(:disabled) { border-color: var(--cor-texto); }
+@media (hover: hover) and (pointer: fine) { .botao--secundario:hover:not(:disabled) { border-color: var(--cor-texto); } }
 .botao--secundario:active:not(:disabled) { background: var(--cor-linha); }
 
 .botao--fantasma { background: transparent; color: var(--cor-texto); }
-.botao--fantasma:hover:not(:disabled) { background: var(--cor-linha); }
+@media (hover: hover) and (pointer: fine) { .botao--fantasma:hover:not(:disabled) { background: var(--cor-linha); } }
 .botao--fantasma:active:not(:disabled) { background: var(--cor-linha); }
 
 .botao--perigo { background: var(--cor-perigo); color: var(--cor-superficie); border-color: var(--cor-perigo); }
-.botao--perigo:hover:not(:disabled) { border-color: var(--cor-texto); }
+@media (hover: hover) and (pointer: fine) { .botao--perigo:hover:not(:disabled) { border-color: var(--cor-texto); } }
 .botao--perigo:active:not(:disabled) { background: transparent; color: var(--cor-perigo); }
+/* O botão afunda no instante em que o dedo encosta, não quando sai: no sol a troca de cor some, o
+   movimento não. O largo afunda menos, porque 3% de 360px já anda 11px nas bordas. */
+@media (prefers-reduced-motion: no-preference) {
+  .botao { transition: background-color var(--dur-curta) var(--curva), border-color var(--dur-curta) var(--curva), transform var(--dur-curta) var(--curva); }
+  .botao:active:not(:disabled) { transform: scale(0.97); }
+  .botao--largo:active:not(:disabled) { transform: scale(0.985); }
+}
 
 /* ---------- campo ---------- */
 /* align-content: start: lado a lado com um campo que tem ajuda embaixo, o controle não desce para o meio da linha. */
@@ -59,7 +66,7 @@
   border-radius: var(--raio-controle);
   background: var(--cor-superficie);
 }
-.campo__entrada:hover { border-color: var(--cor-texto); }
+@media (hover: hover) and (pointer: fine) { .campo__entrada:hover { border-color: var(--cor-texto); } }
 .campo__entrada[aria-invalid="true"] { border-color: var(--cor-perigo); border-width: var(--borda-forte); }
 .campo__entrada--numero { font-family: var(--fonte-placa); font-size: var(--tam-bloco); font-weight: var(--peso-placa); font-variant-numeric: tabular-nums; }
 /* O exemplo no campo vazio não pode parecer valor digitado: volta para a letra e o peso do texto. */
@@ -84,7 +91,7 @@
   cursor: pointer;
   transition: background-color var(--dur-curta) var(--curva), color var(--dur-curta) var(--curva), border-color var(--dur-curta) var(--curva);
 }
-.escolha:hover { border-color: var(--cor-texto); }
+@media (hover: hover) and (pointer: fine) { .escolha:hover { border-color: var(--cor-texto); } }
 .escolha:active { background: var(--cor-linha); }
 .escolha:has(:checked) { background: var(--cor-texto); border-color: var(--cor-texto); color: var(--cor-fundo); }
 .escolha:has(:focus-visible) { outline: var(--foco-largura) solid var(--cor-foco); outline-offset: var(--foco-recuo); }
@@ -340,7 +347,7 @@
   font-size: var(--tam-corpo);
   cursor: pointer;
 }
-.segmentado__opcao:hover { background: var(--cor-linha); }
+@media (hover: hover) and (pointer: fine) { .segmentado__opcao:hover { background: var(--cor-linha); } }
 .segmentado__opcao:active { background: var(--cor-borda-campo); }
 .segmentado__opcao[aria-pressed="true"] { color: var(--cor-fundo); }
 .segmentado__opcao, .filtro, .abas__aba { transition: color var(--dur-media) var(--curva); }
@@ -362,7 +369,7 @@
   font-weight: var(--peso-medio);
   cursor: pointer;
 }
-.filtro:hover { border-color: var(--cor-borda-campo); color: var(--cor-texto); }
+@media (hover: hover) and (pointer: fine) { .filtro:hover { border-color: var(--cor-borda-campo); color: var(--cor-texto); } }
 .filtro:active { background: var(--cor-linha); }
 .filtro[aria-pressed="true"] { color: var(--cor-fundo); border-color: var(--cor-texto); }
 .filtro__n { font-variant-numeric: tabular-nums; font-size: var(--tam-detalhe); }
@@ -383,7 +390,7 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.abas__aba:hover { color: var(--cor-texto); border-bottom-color: var(--cor-linha); }
+@media (hover: hover) and (pointer: fine) { .abas__aba:hover { color: var(--cor-texto); border-bottom-color: var(--cor-linha); } }
 .abas__aba:active { color: var(--cor-texto); border-bottom-color: var(--cor-borda-campo); }
 /* A barra rola na horizontal e corta o que passa da borda: o anel entra no botão. */
 .abas__aba:focus-visible { outline-offset: calc(var(--foco-largura) * -1); }
@@ -419,7 +426,7 @@
 .detalhe { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 
 .voltar { display: inline-flex; align-items: center; min-height: var(--alvo); color: var(--cor-texto-secundario); text-decoration: none; }
-.voltar:hover { color: var(--cor-texto); }
+@media (hover: hover) and (pointer: fine) { .voltar:hover { color: var(--cor-texto); } }
 .voltar::before { content: "←"; margin-right: var(--esp-2); }
 
 .lista-linhas { display: grid; }
@@ -432,7 +439,7 @@
 .tabela tr:last-child td, .tabela tbody tr:last-child th { border-bottom: 0; }
 .tabela th:first-child, .tabela td:first-child { padding-left: 0; }
 .tabela th:last-child, .tabela td:last-child { padding-right: 0; }
-.tabela tbody tr:hover .tabela__rota { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { .tabela tbody tr:hover .tabela__rota { text-decoration: underline; } }
 .tabela .tabela__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tabela__rota { display: block; font-family: var(--fonte-placa); font-weight: var(--peso-placa); font-size: var(--tam-corpo); color: var(--cor-texto); text-decoration: none; }
 .tabela__sub { color: var(--cor-texto-secundario); }
@@ -442,7 +449,7 @@
 
 /* ---------- frete na lista (motorista) ---------- */
 .card-frete { position: relative; display: grid; gap: var(--esp-3); }
-.card-frete:hover .rota__cidade { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) { .card-frete:hover .rota__cidade { text-decoration: underline; } }
 /* O link cobre o frete inteiro; o anel de foco aparece em volta dele, não num ponto invisível. */
 .card-frete__link { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
 .card-frete__perto { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
@@ -485,7 +492,7 @@
   font-size: var(--tam-secao);
   cursor: pointer;
 }
-.avaliar__estrela:hover { background: var(--cor-linha); }
+@media (hover: hover) and (pointer: fine) { .avaliar__estrela:hover { background: var(--cor-linha); } }
 .avaliar__estrela:active { background: var(--cor-borda-campo); }
 .avaliar__estrela:has(:focus-visible) { outline: var(--foco-largura) solid var(--cor-foco); outline-offset: var(--foco-recuo); }
 .estrela { color: var(--cor-borda-campo); line-height: 1; }
@@ -527,6 +534,8 @@
   background: var(--cor-fundo);
   color: var(--cor-texto);
   overflow: auto;
+  /* Rolar até o fim da folha não passa a rolar a tela de trás. */
+  overscroll-behavior: contain;
 }
 .folha::backdrop { background: var(--cor-veu); }
 .folha__corpo { display: grid; gap: var(--esp-4); padding: var(--esp-4) var(--esp-4) calc(var(--esp-6) + env(safe-area-inset-bottom)); }
@@ -578,7 +587,7 @@
 .avatar--grande { width: calc(var(--alvo) + var(--esp-2)); height: calc(var(--alvo) + var(--esp-2)); font-size: var(--tam-corpo); }
 .conta { position: relative; }
 .conta__avatar { display: inline-flex; padding: 0; border: 0; text-decoration: none; border-radius: var(--raio-pilula); background: none; color: inherit; cursor: pointer; }
-.conta__avatar:hover .avatar { box-shadow: inset 0 0 0 var(--borda-forte) var(--cor-borda-campo); }
+@media (hover: hover) and (pointer: fine) { .conta__avatar:hover .avatar { box-shadow: inset 0 0 0 var(--borda-forte) var(--cor-borda-campo); } }
 .conta__menu {
   position: absolute;
   top: calc(100% + var(--esp-2));
@@ -616,13 +625,13 @@
   text-decoration: none;
   cursor: pointer;
 }
-.conta__item:hover { background: var(--cor-linha); }
+@media (hover: hover) and (pointer: fine) { .conta__item:hover { background: var(--cor-linha); } }
 .conta__ajuda { padding: 0 var(--esp-3) var(--esp-2); color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); text-wrap: pretty; }
 .conta__seta { flex: none; color: var(--cor-texto-secundario); }
 /* Na folha do celular os itens são linhas de lista, separadas por fio, sem o fundo de menu. */
 .conta__lista { display: grid; }
 .conta__lista .conta__item { padding: 0; border-radius: 0; border-top: var(--borda) solid var(--cor-linha); }
-.conta__lista .conta__item:hover { background: none; color: var(--cor-texto-secundario); }
+@media (hover: hover) and (pointer: fine) { .conta__lista .conta__item:hover { background: none; color: var(--cor-texto-secundario); } }
 .conta__lista .conta__ajuda { padding: 0 0 var(--esp-3); }
 .conta__lista > :last-child { border-bottom: var(--borda) solid var(--cor-linha); }
 
@@ -631,7 +640,7 @@
    título vira o h1 grande. */
 .cabecalho-pagina { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2) var(--esp-3); margin-bottom: var(--esp-4); }
 .cabecalho-pagina__voltar { display: inline-grid; place-items: center; width: var(--alvo); height: var(--alvo); margin-left: calc(var(--esp-3) * -1); border-radius: var(--raio-pilula); color: var(--cor-texto); }
-.cabecalho-pagina__voltar:hover { background: var(--cor-linha); }
+@media (hover: hover) and (pointer: fine) { .cabecalho-pagina__voltar:hover { background: var(--cor-linha); } }
 .cabecalho-pagina__marca { display: inline-flex; }
 .cabecalho-pagina__titulo { flex: 1; min-width: 0; font-size: var(--tam-secao); }
 @media (min-width: 900px) {
@@ -656,7 +665,7 @@
   border-radius: var(--raio-controle);
   cursor: pointer;
 }
-.opcao:hover { border-color: var(--cor-borda-campo); }
+@media (hover: hover) and (pointer: fine) { .opcao:hover { border-color: var(--cor-borda-campo); } }
 .opcao:has(input:checked) { border-color: var(--cor-texto); box-shadow: inset 0 0 0 var(--borda) var(--cor-texto); }
 .opcao input { flex: none; width: var(--esp-6); height: var(--esp-6); margin: 0; accent-color: var(--cor-texto); }
 .opcao__texto { display: grid; gap: var(--esp-1); min-width: 0; }

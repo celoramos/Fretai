@@ -288,7 +288,7 @@ function NovoVeiculoForm({ motoristaId, aoSalvar, aoCancelar }: { motoristaId: s
         </div>
         <div className="campo">
           <label htmlFor="novaPlaca" className="campo__rotulo">Placa</label>
-          <input id="novaPlaca" className="campo__entrada campo__entrada--placa" maxLength={8} autoComplete="off" spellCheck={false} placeholder="ABC1D23"
+          <input id="novaPlaca" className="campo__entrada campo__entrada--placa" maxLength={8} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABC1D23"
             value={placa} onChange={(e) => setPlaca(e.target.value)} aria-invalid={erro ? true : undefined} aria-describedby={erro ? 'novaPlaca-erro' : undefined} />
           {erro && <p id="novaPlaca-erro" className="campo__erro" role="alert">{erro}</p>}
         </div>
