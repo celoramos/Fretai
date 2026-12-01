@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -99,11 +100,20 @@ public class AuthService {
     @Transactional
     public TokensResponse entrarComGoogle(String credencial) {
         IdentidadeGoogle google = verificadorGoogle.verificar(credencial);
-        Usuario usuario = usuarioRepository.findByGoogleSub(google.sub())
+        Optional<Usuario> jaLigada = usuarioRepository.findByGoogleSub(google.sub());
+        Usuario usuario = jaLigada
                 .or(() -> usuarioRepository.findByEmailIgnoreCase(google.email()))
                 .orElseThrow(() -> new CadastroNecessarioException(google.email(), google.nome()));
         if (!usuario.isAtivo()) {
             throw new CredenciaisInvalidasException("Esta conta está desativada.");
+        }
+        // Ligando agora, pelo e-mail: o Google prova que esta pessoa é dona do e-mail, mas a senha da conta
+        // foi escolhida no cadastro, que não confirma o e-mail. Se foi outra pessoa que criou a conta, ela
+        // continuaria entrando pela senha. A senha some e as sessões abertas caem; quem a criou de verdade
+        // pede uma nova pelo link.
+        if (jaLigada.isEmpty() && usuario.temSenha()) {
+            usuario.removerSenha();
+            refreshTokenRepository.revogarTodos(usuario.getId());
         }
         usuario.vincularGoogle(google.sub());
         return emitir(usuario.comoUsuarioLogado());

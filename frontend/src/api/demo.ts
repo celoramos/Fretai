@@ -397,7 +397,7 @@ const avaliacoes: Avaliacao[] = [
 
 const motoristaDemo: Motorista = {
   id: M1, nome: 'João Batista Ferreira', email: 'motorista@demo.fretai', telefone: telefones[M1], tipoVeiculo: 'CAMINHAO',
-  placa: 'ABC1D23', aceitaFeriado: true, temChavePix: true, criadoEm: '2025-06-01T12:00:00Z',
+  placa: 'ABC1D23', aceitaFeriado: true, temChavePix: true, temSenha: true, criadoEm: '2025-06-01T12:00:00Z',
 }
 /** O cadastro do cliente de exemplo, que a tela "Meus dados" lê e corrige. O telefone vem só com dígitos, como na API. */
 const clienteDemo: Cliente = {
@@ -1151,6 +1151,9 @@ export async function responderDemo(metodo: string, caminho: string, corpo: unkn
     }
     if (metodo === 'PUT' && m[2] === '/chave-pix') {
       if (!String(b.chavePix ?? '').trim()) return invalido({ chavePix: 'Informe a chave Pix.' })
+      // Como na API: trocar a chave pede a senha atual (ou, na conta só com Google, a credencial do Google).
+      const confirmou = motoristaDemo.temSenha ? b.senhaAtual === 'demo123' : b.credencialGoogle === 'demo-google'
+      if (!confirmou) return problema(422, 'Regra de negócio', motoristaDemo.temSenha ? 'A senha não confere.' : 'Confirme com a mesma conta Google que você usa para entrar.')
       motoristaDemo.temChavePix = true
       return json(motoristaDemo)
     }

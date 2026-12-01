@@ -183,7 +183,7 @@ public class PagamentoService {
         String transferencia = null;
         if (pagamento.getValorAdiantamento().signum() > 0) {
             transferencia = gateway.transferirPix(new GatewayPagamento.Transferencia(pagamento.getId().toString(),
-                    pagamento.getValorAdiantamento(), pagamento.getMotorista().getChavePix(),
+                    pagamento.getValorAdiantamento(), pagamento.chavePixParaTransferir(),
                     "Adiantamento do frete " + pagamento.getFrete().getId()));
         }
         pagamento.registrarAdiantamento(transferencia);
@@ -228,7 +228,7 @@ public class PagamentoService {
             return false;
         }
         String transferencia = gateway.transferirPix(new GatewayPagamento.Transferencia(pagamento.getId().toString(),
-                pagamento.getValorSaldo(), pagamento.getMotorista().getChavePix(),
+                pagamento.getValorSaldo(), pagamento.chavePixParaTransferir(),
                 "Saldo do frete " + pagamento.getFrete().getId()));
         pagamento.registrarSaldo(transferencia);
         Frete frete = pagamento.getFrete();

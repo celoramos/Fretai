@@ -4,6 +4,7 @@ import { api, comoProblema } from '../../api/cliente'
 import type { CategoriaVeiculo, Motorista, NovoVeiculo, PerfilMotorista, Veiculo } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { Avatar } from '../../components/Avatar'
+import { BotaoGoogle } from '../../components/BotaoGoogle'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { ConferirRosto } from '../../components/ConferirRosto'
 import { BotaoTema } from '../../components/Layouts'
@@ -148,25 +149,47 @@ function ChavePix({ motorista }: { motorista: Motorista }) {
   const [salva, setSalva] = useState(motorista.temChavePix)
   const [acabouDeSalvar, setAcabouDeSalvar] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  // Trocar a chave muda para onde vai o dinheiro: a API pede prova de que é o dono da conta, não só a sessão.
+  const [senha, setSenha] = useState('')
+  const [erroProva, setErroProva] = useState<string | null>(null)
   const t = TIPOS_PIX[tipo]
 
-  async function salvar(e: FormEvent) {
-    e.preventDefault()
+  function chaveConfere() {
     setErro(null)
+    setErroProva(null)
     setAcabouDeSalvar(false)
-    if (!t.valida(chave)) return setErro(`Confira a chave: não parece ${tipo === 'EMAIL' ? 'um e-mail' : tipo === 'ALEATORIA' ? 'uma chave aleatória' : `um ${t.rotulo.toLowerCase()}`}.`)
+    if (t.valida(chave)) return true
+    setErro(`Confira a chave: não parece ${tipo === 'EMAIL' ? 'um e-mail' : tipo === 'ALEATORIA' ? 'uma chave aleatória' : `um ${t.rotulo.toLowerCase()}`}.`)
+    return false
+  }
+
+  async function enviar(prova: { senhaAtual?: string; credencialGoogle?: string }) {
     setEnviando(true)
     try {
-      await api('PUT', `/api/motoristas/${motorista.id}/chave-pix`, { chavePix: chave.trim() })
+      await api('PUT', `/api/motoristas/${motorista.id}/chave-pix`, { chavePix: chave.trim(), ...prova })
       setSalva(true)
       setAcabouDeSalvar(true)
       setChave('')
+      setSenha('')
     } catch (falha) {
       const p = comoProblema(falha)
-      setErro(p.erros?.chavePix ?? p.detail)
+      // Chave com formato errado volta no campo da chave; senha que não confere ou tentativas demais, na prova.
+      if (p.erros?.chavePix || p.status === 400) setErro(p.erros?.chavePix ?? p.detail)
+      else setErroProva(p.detail)
     } finally {
       setEnviando(false)
     }
+  }
+
+  function salvar(e: FormEvent) {
+    e.preventDefault()
+    if (!chaveConfere()) return
+    if (!senha) return setErroProva('Digite a sua senha para trocar a chave.')
+    void enviar({ senhaAtual: senha })
+  }
+
+  function confirmarComGoogle(credencial: string) {
+    if (chaveConfere()) void enviar({ credencialGoogle: credencial })
   }
 
   return (
@@ -188,7 +211,26 @@ function ChavePix({ motorista }: { motorista: Motorista }) {
             {erro && <p id="chavePix-erro" className="campo__erro">{erro}</p>}
           </div>
         </div>
-        <button type="submit" className="botao botao--secundario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar chave Pix'}</button>
+        {motorista.temSenha ? (
+          <>
+            <div className="campo">
+              <label htmlFor="senhaPix" className="campo__rotulo">Sua senha</label>
+              <input id="senhaPix" type="password" className="campo__entrada" autoComplete="current-password" maxLength={72} aria-required="true"
+                value={senha} onChange={(e) => { setSenha(e.target.value); setErroProva(null) }}
+                aria-invalid={erroProva ? true : undefined} aria-describedby={erroProva ? 'senhaPix-erro' : 'senhaPix-ajuda'} />
+              {erroProva
+                ? <p id="senhaPix-erro" className="campo__erro">{erroProva}</p>
+                : <p id="senhaPix-ajuda" className="campo__ajuda">A senha confirma que é você: a chave decide para onde vai o seu dinheiro.</p>}
+            </div>
+            <button type="submit" className="botao botao--secundario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar chave Pix'}</button>
+          </>
+        ) : (
+          <div className="campo">
+            <p className="campo__ajuda">Para salvar, confirme que é você com a conta Google que você usa para entrar.</p>
+            {enviando ? <p role="status" className="campo__ajuda">Salvando…</p> : <BotaoGoogle texto="continue_with" aoReceber={confirmarComGoogle} />}
+            {erroProva && <p className="campo__erro" role="alert">{erroProva}</p>}
+          </div>
+        )}
         {acabouDeSalvar && <p role="status" className="perfil-m__ok">Chave salva. O dinheiro dos fretes vai para ela.</p>}
       </form>
     </Bloco>

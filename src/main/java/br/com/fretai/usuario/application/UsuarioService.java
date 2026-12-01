@@ -6,6 +6,7 @@ import br.com.fretai.endereco.domain.GeocodificacaoGateway;
 import br.com.fretai.shared.exception.ConflitoException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
+import br.com.fretai.shared.seguranca.ConfirmadorIdentidade;
 import br.com.fretai.shared.seguranca.IdentidadeGoogle;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.shared.seguranca.VerificadorGoogle;
@@ -44,11 +45,14 @@ public class UsuarioService {
     private final ApplicationEventPublisher eventos;
     private final EnderecoGateway enderecoGateway;
     private final GeocodificacaoGateway geocodificacaoGateway;
+    private final ConfirmadorIdentidade confirmador;
 
     public UsuarioService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
                           MotoristaRepository motoristaRepository, PasswordEncoder passwordEncoder,
                           VerificadorGoogle verificadorGoogle, ApplicationEventPublisher eventos,
-                          EnderecoGateway enderecoGateway, GeocodificacaoGateway geocodificacaoGateway) {
+                          EnderecoGateway enderecoGateway, GeocodificacaoGateway geocodificacaoGateway,
+                          ConfirmadorIdentidade confirmador) {
+        this.confirmador = confirmador;
         this.usuarioRepository = usuarioRepository;
         this.clienteRepository = clienteRepository;
         this.motoristaRepository = motoristaRepository;
@@ -157,6 +161,8 @@ public class UsuarioService {
     @Transactional
     public MotoristaResponse definirChavePix(UUID motoristaId, ChavePixRequest request) {
         Motorista motorista = carregarMotorista(motoristaId);
+        // A prova é do dono da conta: nem uma sessão roubada nem um administrador mudam para onde vai o Pix.
+        confirmador.confirmar(motoristaId, request.senhaAtual(), request.credencialGoogle());
         motorista.definirChavePix(request.chavePix());
         return MotoristaResponse.de(motorista);
     }

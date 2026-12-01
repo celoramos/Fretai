@@ -101,7 +101,7 @@ PUT {{base}}/api/motoristas/{{motoristaId}}/chave-pix
 Authorization: Bearer {{tokenMotorista}}
 Content-Type: application/json
 
-{"chavePix": "joao@estrada.dev"}
+{"chavePix": "joao@estrada.dev", "senhaAtual": "senhaForte1"}
 
 ### 7.1 Cadastro facial: a foto da CNH e três quadros da selfie. Sem ele o motorista não manda proposta (422 IDENTIDADE_NECESSARIA).
 ### Com o provedor falso (o padrão fora do compose), o rosto sempre bate e a resposta é APROVADA.

@@ -27,6 +27,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -82,6 +84,35 @@ class EntrarComGoogleTest {
 
         assertThrows(IllegalStateException.class, () -> existente.vincularGoogle("outro-sub"),
                 "depois de ligada, a conta não aceita outro Google");
+    }
+
+    @Test
+    @DisplayName("Ligando pelo e-mail numa conta com senha: a senha some e as sessões abertas caem")
+    void ligarPeloEmailDerrubaSenhaAntigaESessoes() {
+        // Antes: quem criou a conta com o e-mail de outra pessoa seguia entrando pela senha depois que o
+        // dono do e-mail entrava com o Google.
+        Motorista criadaPorOutro = motorista("senha-de-quem-criou");
+        when(usuarioRepository.findByGoogleSub("sub-123")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByEmailIgnoreCase("joao@gmail.com")).thenReturn(Optional.of(criadaPorOutro));
+
+        service.entrarComGoogle("credencial");
+
+        assertFalse(criadaPorOutro.temSenha());
+        assertFalse(criadaPorOutro.confereSenha("senha-de-quem-criou", NoOpPasswordEncoder.getInstance()));
+        verify(refreshTokenRepository).revogarTodos(criadaPorOutro.getId());
+    }
+
+    @Test
+    @DisplayName("Conta já ligada ao Google mantém a senha que a pessoa criou depois")
+    void contaJaLigadaMantemSenha() {
+        Motorista ligada = motorista("senha-propria");
+        ligada.vincularGoogle("sub-123");
+        when(usuarioRepository.findByGoogleSub("sub-123")).thenReturn(Optional.of(ligada));
+
+        service.entrarComGoogle("credencial");
+
+        assertTrue(ligada.temSenha());
+        verify(refreshTokenRepository, never()).revogarTodos(any());
     }
 
     @Test

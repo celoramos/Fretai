@@ -107,7 +107,7 @@ class PagamentoIntegrationTest {
         String freteId = freteAceitoCom40PorCento();
 
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"recebe@email.com\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"recebe@email.com\", \"senhaAtual\": \"senhaForte1\"}"))
                 .andExpect(jsonPath("$.temChavePix").value(true));
 
         String cobranca = JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa))
@@ -195,10 +195,44 @@ class PagamentoIntegrationTest {
     }
 
     @Test
+    @DisplayName("Trocar a chave Pix pede a senha atual")
+    void trocarChavePedeSenha() throws Exception {
+        // Antes: a sessão bastava, e um token roubado mudava para onde ia o pagamento.
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"sem.senha@email.com\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("A senha não confere."));
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chavePix\": \"senha.errada@email.com\", \"senhaAtual\": \"chute1234\"}"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    @DisplayName("Trocar a chave depois da cobrança não desvia o dinheiro deste frete")
+    void trocaDeChaveDepoisDaCobrancaNaoDesvia() throws Exception {
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chavePix\": \"original.p0c@email.com\", \"senhaAtual\": \"senhaForte1\"}"))
+                .andExpect(status().isOk());
+        String freteId = freteAceitoCom40PorCento();
+        mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa)).andExpect(status().isCreated());
+        mvc.perform(post("/api/webhooks/pagamentos").header("X-Webhook-Token", "fake-dev")
+                .contentType(MediaType.APPLICATION_JSON).content(webhook("evt-" + UUID.randomUUID(), cobrancaDoPsp(freteId))));
+
+        // Antes: a transferência lia a chave na hora de pagar, e a chave trocada levava o adiantamento.
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chavePix\": \"desvio.p0c@email.com\", \"senhaAtual\": \"senhaForte1\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+
+        assertTrue(psp.transferencias().stream().anyMatch(t -> t.chavePix().equals("original.p0c@email.com")));
+        assertFalse(psp.transferencias().stream().anyMatch(t -> t.chavePix().equals("desvio.p0c@email.com")));
+    }
+
+    @Test
     @DisplayName("Cancelado depois de pago e antes da saída: o PSP devolve o valor")
     void estorno() throws Exception {
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\", \"senhaAtual\": \"senhaForte1\"}"));
         String freteId = freteAceitoCom40PorCento();
         mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa)).andExpect(status().isCreated());
         String cobrancaId = cobrancaDoPsp(freteId);
@@ -217,7 +251,7 @@ class PagamentoIntegrationTest {
     @DisplayName("PSP fora do ar no cancelamento: o frete cancela mesmo assim e o job devolve o valor depois")
     void estornoQueFalhouETentadoDeNovo() throws Exception {
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\", \"senhaAtual\": \"senhaForte1\"}"));
         String freteId = freteAceitoCom40PorCento();
         UUID pagamentoId = UUID.fromString(JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId)
                 .with(empresa)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"));
@@ -256,7 +290,7 @@ class PagamentoIntegrationTest {
     @DisplayName("Pix que cai depois do cancelamento, com a cobrança ainda aberta no PSP, é devolvido")
     void pixPagoDepoisDoCancelamento() throws Exception {
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\", \"senhaAtual\": \"senhaForte1\"}"));
         String freteId = freteAceitoCom40PorCento();
         UUID pagamentoId = UUID.fromString(JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId)
                 .with(empresa)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"));
@@ -287,7 +321,7 @@ class PagamentoIntegrationTest {
     @DisplayName("PSP fora do ar na saída: a carga sai mesmo assim e o job manda o adiantamento depois")
     void adiantamentoQueFalhouETentadoDeNovo() throws Exception {
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"recebe@email.com\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"recebe@email.com\", \"senhaAtual\": \"senhaForte1\"}"));
         String freteId = freteAceitoCom40PorCento();
         UUID pagamentoId = UUID.fromString(JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId)
                 .with(empresa)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"));

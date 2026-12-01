@@ -386,6 +386,8 @@ export interface Motorista {
   placa: string
   aceitaFeriado: boolean
   temChavePix: boolean
+  /** A conta entra com senha? Diz como confirmar a troca da chave Pix: a senha, ou o Google. */
+  temSenha: boolean
   criadoEm: string
 }
 
