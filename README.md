@@ -346,7 +346,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 .\mvnw.cmd verify
 ```
 
-São cerca de 360 testes no Java, mais os do serviço de rosto (`python -m pytest servicos/rosto/testes`, com um motor falso) e os do front (`npm test`). Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
+São cerca de 380 testes no Java, mais os do serviço de rosto (`python -m pytest servicos/rosto/testes`, com um motor falso) e os do front (`npm test`). Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
 
 Os testes que precisam de PostGIS de verdade (`PostgresSchemaTest`, `BuscaPorRaioPostgisTest`) usam Testcontainers com a imagem `postgis/postgis` e são pulados quando não há Docker.
 
@@ -364,7 +364,7 @@ O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tudo isso em 
 ## Pendente
 
 - **Tabela da ANTT:** substituir os coeficientes de exemplo pelos vigentes (`PUT /api/piso-antt/{tipoCarga}/{eixos}`, como administrador).
-- **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes deles existem, mas são pulados sem Docker.
+- **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
 - **Custódia real do pagamento** (split/escrow do PSP), como descrito acima.
 - **Contestação procedente:** o saldo fica bloqueado; o acerto (estorno parcial, etc.) ainda é manual.
 - Limite de tentativas de login em memória: com mais de uma instância, trocar por Redis.
@@ -373,6 +373,6 @@ O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tudo isso em 
   - checagem jurídica dos pesos: o EdgeFace foi treinado no WebFace260M e o RetinaFace no WIDER FACE, conjuntos com termos de pesquisa;
   - calibrar os limiares de `fretai.rosto` com fotos reais de CNH e selfies;
   - aprovar no WhatsApp Manager o template `SAIDA_NAO_CONFERIDA` (o aviso ao contratante de que a selfie da saída não bateu);
-  - o serviço de rosto foi escrito sem rodar: os testes dele e a imagem Docker ainda não foram executados;
+  - o serviço de rosto passa no CI (testes com motor falso e build da imagem, que carrega os pesos), mas ainda não conferiu uma selfie de verdade;
   - próximo passo de segurança: conferir o cadastro contra a base oficial da CNH (Serpro Datavalid), no lugar da foto que o motorista envia. Ele compara pelo CPF, então a porta `VerificadorFacial` vai precisar receber o CPF no cadastro.
 - Interface web: o front em [`frontend/`](frontend/README.md) cobre os quatro papéis (motorista, empresa, cliente pessoa física e administrador) e roda sem a API no modo demo, onde as telas foram testadas.
