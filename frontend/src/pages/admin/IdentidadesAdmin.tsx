@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, comoProblema } from '../../api/cliente'
 import type { IdentidadePendente, Problema } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
-import { Aviso, Campo, ErroCarga, Esqueleto, Vazio } from '../../components/ui'
+import { Aviso, ErroCarga, Esqueleto, Vazio } from '../../components/ui'
 import { abrirLinkTemporario } from '../../documento'
 import { dataHora } from '../../formato'
 import { useTitulo } from '../../useTitulo'
+import { ConfirmacaoNaFila, RecusaNaFila } from './AcoesDaFila'
 
 type Saida = 'aprovado' | 'recusado'
 
@@ -44,6 +45,33 @@ export function IdentidadesAdmin() {
           {fila.map((i) => <ItemRosto key={i.id} item={i} aoSair={(saida) => setSaidos((v) => [...v, { id: i.id, saida }])} />)}
         </ul>
       )}
+    </div>
+  )
+}
+
+/** De quem é, quando chegou e o que a conferência automática achou. */
+function DadosDoRosto({ item }: { item: IdentidadePendente }) {
+  return (
+    <div className="fila__dados">
+      <p className="fila__titulo">Rosto <span className="fila__de">de {item.nomeMotorista}</span></p>
+      <p className="detalhe">Enviado {dataHora(item.enviadaEm)}</p>
+      <p className="detalhe">
+        {item.similaridade == null ? 'Não achamos rosto na foto da CNH.' : `Parecido com a CNH: ${porcento.format(Math.max(0, item.similaridade))}`}
+        {' · '}Prova de vida: {porcento.format(item.confiancaVida)}
+      </p>
+    </div>
+  )
+}
+
+function BotoesDoRosto({ ocupado, abrir, escolher }: {
+  ocupado: 'cnh' | 'selfie' | Saida | null; abrir: (qual: 'cnh' | 'selfie') => void; escolher: (modo: 'aprovar' | 'recusar') => void
+}) {
+  return (
+    <div className="fila__acoes">
+      <button type="button" className="botao botao--secundario" disabled={ocupado === 'cnh'} onClick={() => abrir('cnh')}>{ocupado === 'cnh' ? 'Abrindo…' : 'Ver CNH'}</button>
+      <button type="button" className="botao botao--secundario" disabled={ocupado === 'selfie'} onClick={() => abrir('selfie')}>{ocupado === 'selfie' ? 'Abrindo…' : 'Ver selfie'}</button>
+      <button type="button" className="botao botao--primario" onClick={() => escolher('aprovar')}>Aprovar</button>
+      <button type="button" className="botao botao--fantasma" onClick={() => escolher('recusar')}>Recusar</button>
     </div>
   )
 }
@@ -107,51 +135,23 @@ function ItemRosto({ item, aoSair }: { item: IdentidadePendente; aoSair: (saida:
   const naoViu = [!abertas.cnh && 'a CNH', !abertas.selfie && 'a selfie'].filter(Boolean).join(' nem ')
   return (
     <li className="cartao fila__item">
-      <div className="fila__dados">
-        <p className="fila__titulo">Rosto <span className="fila__de">de {item.nomeMotorista}</span></p>
-        <p className="detalhe">Enviado {dataHora(item.enviadaEm)}</p>
-        <p className="detalhe">
-          {item.similaridade == null ? 'Não achamos rosto na foto da CNH.' : `Parecido com a CNH: ${porcento.format(Math.max(0, item.similaridade))}`}
-          {' · '}Prova de vida: {porcento.format(item.confiancaVida)}
-        </p>
-      </div>
+      <DadosDoRosto item={item} />
       <div className="fila__fim" aria-live="polite">
         {problema && !erroMotivo && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
         {modo === 'aprovar' && (
-          <>
-            <p ref={pergunta} tabIndex={-1} className="fila__pergunta">
+          <ConfirmacaoNaFila refPergunta={pergunta} rotulo="Confirmar aprovação" rotuloEnviando="Aprovando…"
+            ocupado={ocupado != null} confirmando={ocupado === 'aprovado'} confirmar={aprovar} voltar={voltar}
+            pergunta={<>
               {naoViu ? `Você ainda não abriu ${naoViu}. ` : ''}
               Depois de aprovado, o motorista passa a negociar fretes e a selfie é apagada. Não há como desfazer por aqui.
-            </p>
-            <div className="fila__acoes">
-              <button type="button" className="botao botao--primario" disabled={ocupado != null} onClick={aprovar}>
-                {ocupado === 'aprovado' ? 'Aprovando…' : 'Confirmar aprovação'}
-              </button>
-              <button type="button" className="botao botao--fantasma" disabled={ocupado === 'aprovado'} onClick={voltar}>Voltar</button>
-            </div>
-          </>
+            </>} />
         )}
         {modo === 'recusar' && (
-          <form className="fila__recusa" onSubmit={recusar} noValidate>
-            <Campo id={idMotivo} rotulo="Por que recusar" erro={erroMotivo} ajuda="O motorista lê isto no Perfil e pode tentar de novo.">
-              <textarea ref={campoMotivo} id={idMotivo} className="campo__entrada campo__entrada--texto" rows={2} maxLength={300}
-                placeholder="A CNH é de outra pessoa." value={motivo} onChange={(e) => setMotivo(e.target.value)}
-                aria-invalid={erroMotivo ? true : undefined} aria-describedby={erroMotivo ? `${idMotivo}-erro` : `${idMotivo}-ajuda`} />
-            </Campo>
-            <div className="fila__acoes">
-              <button type="submit" className="botao botao--perigo" disabled={ocupado != null}>{ocupado === 'recusado' ? 'Recusando…' : 'Recusar rosto'}</button>
-              <button type="button" className="botao botao--fantasma" disabled={ocupado === 'recusado'} onClick={voltar}>Voltar</button>
-            </div>
-          </form>
+          <RecusaNaFila idMotivo={idMotivo} refMotivo={campoMotivo} motivo={motivo} mudarMotivo={setMotivo} erro={erroMotivo}
+            ajuda="O motorista lê isto no Perfil e pode tentar de novo." exemplo="A CNH é de outra pessoa."
+            rotulo="Recusar rosto" ocupado={ocupado != null} recusando={ocupado === 'recusado'} recusar={recusar} voltar={voltar} />
         )}
-        {modo === 'parado' && (
-          <div className="fila__acoes">
-            <button type="button" className="botao botao--secundario" disabled={ocupado === 'cnh'} onClick={() => abrir('cnh')}>{ocupado === 'cnh' ? 'Abrindo…' : 'Ver CNH'}</button>
-            <button type="button" className="botao botao--secundario" disabled={ocupado === 'selfie'} onClick={() => abrir('selfie')}>{ocupado === 'selfie' ? 'Abrindo…' : 'Ver selfie'}</button>
-            <button type="button" className="botao botao--primario" onClick={() => setModo('aprovar')}>Aprovar</button>
-            <button type="button" className="botao botao--fantasma" onClick={() => setModo('recusar')}>Recusar</button>
-          </div>
-        )}
+        {modo === 'parado' && <BotoesDoRosto ocupado={ocupado} abrir={abrir} escolher={setModo} />}
       </div>
     </li>
   )

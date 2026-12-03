@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { type Dispatch, type FormEvent, type SetStateAction, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, comoProblema } from '../../api/cliente'
 import type { Coeficiente, Problema } from '../../api/tipos'
@@ -37,9 +37,7 @@ export function PisoAntt() {
   if (estado.fase === 'carregando') return <div className="piso">{estado.mostrarEsqueleto && <><Esqueleto linhas={2} /><Esqueleto linhas={8} /></>}</div>
   if (estado.fase === 'erro') return <div className="piso"><ErroCarga problema={estado.problema} tentarDeNovo={recarregar} /></div>
 
-  const todos = estado.dados.map((c) => salvos[chave(c)] ?? c)
-  const linhas = todos.filter((c) => c.tipoCarga === cargaAtual).sort((a, z) => a.numeroEixos - z.numeroEixos)
-  const exemplos = todos.filter((c) => c.exemplo).length
+  const { todos, linhas, exemplos } = quadro(estado.dados, salvos, cargaAtual)
   const alteradas = Object.keys(edicoes)
 
   function mudar(c: Coeficiente, campo: keyof Edicao, valor: string) {
@@ -69,37 +67,14 @@ export function PisoAntt() {
       campoFonte.current?.focus()
       return
     }
-    // Número ilegível não sai daqui: a linha mostra o erro e as outras esperam.
-    const erros: Record<string, string> = {}
-    for (const k of alteradas) {
-      const { ccd, cc } = edicoes[k]
-      if (!(lerReais(ccd) >= 0) || !(lerReais(cc) >= 0)) erros[k] = 'Use números como 2,1234 (CCD) e 350,00 (CC).'
-    }
+    const erros = errosDasLinhas(alteradas, edicoes)
     if (Object.keys(erros).length) {
       setErrosLinha(erros)
       return
     }
     setEnviando(true)
     setErrosLinha({})
-    let gravadas = 0
-    for (const k of alteradas) {
-      const [tipoCarga, eixos] = k.split('/')
-      try {
-        const novo = await api<Coeficiente>('PUT', `/api/piso-antt/${tipoCarga}/${eixos}`,
-          { ccd: lerReais(edicoes[k].ccd), cc: lerReais(edicoes[k].cc), fonte: fonte.trim() })
-        gravadas++
-        setSalvos((s) => ({ ...s, [k]: novo }))
-        setEdicoes(({ [k]: _gravada, ...resto }) => resto)
-      } catch (falha) {
-        const p = comoProblema(falha)
-        if (p.erros?.fonte) {
-          setProblema(p)
-          campoFonte.current?.focus()
-          break
-        }
-        setErrosLinha((atual) => ({ ...atual, [k]: Object.values(p.erros ?? {})[0] ?? p.detail }))
-      }
-    }
+    const gravadas = await gravarLinhas({ alteradas, edicoes, fonte, setSalvos, setEdicoes, setProblema, setErrosLinha, focarFonte: () => campoFonte.current?.focus() })
     setEnviando(false)
     if (gravadas > 0) setResultado(gravadas === 1 ? '1 linha salva.' : `${gravadas} linhas salvas.`)
   }
@@ -121,10 +96,7 @@ export function PisoAntt() {
         <div className="piso__campos">
           <Campo id="piso-carga" rotulo="Tipo de carga">
             <select id="piso-carga" className="campo__entrada" value={cargaAtual} onChange={(e) => setParams({ carga: e.target.value })}>
-              {CARGAS_ANTT.map((c) => {
-                const mexidas = alteradas.filter((k) => k.startsWith(`${c.valor}/`)).length
-                return <option key={c.valor} value={c.valor}>{c.rotulo}{mexidas ? ` (${mexidas} sem salvar)` : ''}</option>
-              })}
+              <OpcoesDeCarga alteradas={alteradas} />
             </select>
           </Campo>
           <Campo id="piso-fonte" rotulo="Fonte dos números" erro={erroFonte} ajuda="A resolução da ANTT de onde saíram. Vai junto de cada linha salva.">
@@ -147,49 +119,113 @@ export function PisoAntt() {
               </tr>
             </thead>
             <tbody>
-              {linhas.map((c) => {
-                const k = chave(c)
-                const valores = edicoes[k] ?? comoTexto(c)
-                const ccd = lerReais(valores.ccd)
-                const cc = lerReais(valores.cc)
-                const erro = errosLinha[k]
-                const idErro = `piso-erro-${c.tipoCarga}-${c.numeroEixos}`
-                return (
-                  <tr key={k} className={edicoes[k] ? 'piso__linha--alterada' : undefined}>
-                    <th scope="row" className="piso__eixos">{c.numeroEixos}</th>
-                    <td>
-                      <input className="campo__entrada campo__entrada--numero piso__entrada" inputMode="decimal" value={valores.ccd}
-                        aria-label={`CCD, ${c.numeroEixos} eixos`} onChange={(e) => mudar(c, 'ccd', e.target.value)}
-                        aria-invalid={erro ? true : undefined} aria-describedby={erro ? idErro : undefined} />
-                    </td>
-                    <td>
-                      <input className="campo__entrada campo__entrada--numero piso__entrada" inputMode="decimal" value={valores.cc}
-                        aria-label={`CC, ${c.numeroEixos} eixos`} onChange={(e) => mudar(c, 'cc', e.target.value)}
-                        aria-invalid={erro ? true : undefined} aria-describedby={erro ? idErro : undefined} />
-                    </td>
-                    <td className="tabela__num">{ccd >= 0 && cc >= 0 ? `R$ ${reaisCentavos(KM_CONFERENCIA * ccd + cc)}` : '—'}</td>
-                    <td>
-                      {erro ? <p id={idErro} className="campo__erro">{erro}</p>
-                        : edicoes[k] ? <span className="tabela__sub">sem salvar</span>
-                          : c.exemplo ? <Etiqueta tom="alerta">exemplo</Etiqueta>
-                            : <span className="tabela__sub">{c.fonte}, {dataCurta(c.atualizadoEm)}</span>}
-                    </td>
-                  </tr>
-                )
-              })}
+              {linhas.map((c) => <LinhaDoPiso key={chave(c)} c={c} edicao={edicoes[chave(c)]} erro={errosLinha[chave(c)]} mudar={mudar} />)}
             </tbody>
           </table>
         </div>
 
-        <div className="piso__fim" aria-live="polite">
-          {problema && !problema.erros && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
-          <button type="submit" className="botao botao--primario" disabled={enviando}>
-            {enviando ? 'Salvando…' : alteradas.length > 1 ? `Salvar ${alteradas.length} linhas` : 'Salvar'}
-          </button>
-          {resultado && <p className="perfil__ok">{resultado}</p>}
-        </div>
+        <RodapeDoPiso problema={problema} enviando={enviando} alteradas={alteradas.length} resultado={resultado} />
       </form>
       <SairSemSalvar alterado={alteradas.length > 0 && !enviando} />
+    </div>
+  )
+}
+
+/** As linhas com o que já foi salvo nesta tela por cima, as da carga escolhida e quantas ainda são de exemplo. */
+function quadro(dados: Coeficiente[], salvos: Record<string, Coeficiente>, cargaAtual: string) {
+  const todos = dados.map((c) => salvos[chave(c)] ?? c)
+  const linhas = todos.filter((c) => c.tipoCarga === cargaAtual).sort((a, z) => a.numeroEixos - z.numeroEixos)
+  const exemplos = todos.filter((c) => c.exemplo).length
+  return { todos, linhas, exemplos }
+}
+
+/** Número ilegível não sai daqui: a linha mostra o erro e as outras esperam. */
+function errosDasLinhas(alteradas: string[], edicoes: Record<string, Edicao>) {
+  const erros: Record<string, string> = {}
+  for (const k of alteradas) {
+    const { ccd, cc } = edicoes[k]
+    if (!(lerReais(ccd) >= 0) || !(lerReais(cc) >= 0)) erros[k] = 'Use números como 2,1234 (CCD) e 350,00 (CC).'
+  }
+  return erros
+}
+
+/** Uma linha por vez: a que a API recusa fica com o erro dela; erro na fonte para tudo. Devolve quantas gravou. */
+async function gravarLinhas({ alteradas, edicoes, fonte, setSalvos, setEdicoes, setProblema, setErrosLinha, focarFonte }: {
+  alteradas: string[]
+  edicoes: Record<string, Edicao>
+  fonte: string
+  setSalvos: Dispatch<SetStateAction<Record<string, Coeficiente>>>
+  setEdicoes: Dispatch<SetStateAction<Record<string, Edicao>>>
+  setProblema: (p: Problema) => void
+  setErrosLinha: Dispatch<SetStateAction<Record<string, string>>>
+  focarFonte: () => void
+}) {
+  let gravadas = 0
+  for (const k of alteradas) {
+    const [tipoCarga, eixos] = k.split('/')
+    try {
+      const novo = await api<Coeficiente>('PUT', `/api/piso-antt/${tipoCarga}/${eixos}`,
+        { ccd: lerReais(edicoes[k].ccd), cc: lerReais(edicoes[k].cc), fonte: fonte.trim() })
+      gravadas++
+      setSalvos((s) => ({ ...s, [k]: novo }))
+      setEdicoes(({ [k]: _gravada, ...resto }) => resto)
+    } catch (falha) {
+      const p = comoProblema(falha)
+      if (p.erros?.fonte) {
+        setProblema(p)
+        focarFonte()
+        break
+      }
+      setErrosLinha((atual) => ({ ...atual, [k]: Object.values(p.erros ?? {})[0] ?? p.detail }))
+    }
+  }
+  return gravadas
+}
+
+function OpcoesDeCarga({ alteradas }: { alteradas: string[] }) {
+  return CARGAS_ANTT.map((c) => {
+    const mexidas = alteradas.filter((k) => k.startsWith(`${c.valor}/`)).length
+    return <option key={c.valor} value={c.valor}>{c.rotulo}{mexidas ? ` (${mexidas} sem salvar)` : ''}</option>
+  })
+}
+
+function LinhaDoPiso({ c, edicao, erro, mudar }: { c: Coeficiente; edicao?: Edicao; erro?: string; mudar: (c: Coeficiente, campo: keyof Edicao, valor: string) => void }) {
+  const valores = edicao ?? comoTexto(c)
+  const ccd = lerReais(valores.ccd)
+  const cc = lerReais(valores.cc)
+  const idErro = `piso-erro-${c.tipoCarga}-${c.numeroEixos}`
+  return (
+    <tr className={edicao ? 'piso__linha--alterada' : undefined}>
+      <th scope="row" className="piso__eixos">{c.numeroEixos}</th>
+      <td>
+        <input className="campo__entrada campo__entrada--numero piso__entrada" inputMode="decimal" value={valores.ccd}
+          aria-label={`CCD, ${c.numeroEixos} eixos`} onChange={(e) => mudar(c, 'ccd', e.target.value)}
+          aria-invalid={erro ? true : undefined} aria-describedby={erro ? idErro : undefined} />
+      </td>
+      <td>
+        <input className="campo__entrada campo__entrada--numero piso__entrada" inputMode="decimal" value={valores.cc}
+          aria-label={`CC, ${c.numeroEixos} eixos`} onChange={(e) => mudar(c, 'cc', e.target.value)}
+          aria-invalid={erro ? true : undefined} aria-describedby={erro ? idErro : undefined} />
+      </td>
+      <td className="tabela__num">{ccd >= 0 && cc >= 0 ? `R$ ${reaisCentavos(KM_CONFERENCIA * ccd + cc)}` : '—'}</td>
+      <td>
+        {erro ? <p id={idErro} className="campo__erro">{erro}</p>
+          : edicao ? <span className="tabela__sub">sem salvar</span>
+            : c.exemplo ? <Etiqueta tom="alerta">exemplo</Etiqueta>
+              : <span className="tabela__sub">{c.fonte}, {dataCurta(c.atualizadoEm)}</span>}
+      </td>
+    </tr>
+  )
+}
+
+function RodapeDoPiso({ problema, enviando, alteradas, resultado }: { problema: Problema | null; enviando: boolean; alteradas: number; resultado: string | null }) {
+  return (
+    <div className="piso__fim" aria-live="polite">
+      {problema && !problema.erros && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
+      <button type="submit" className="botao botao--primario" disabled={enviando}>
+        {enviando ? 'Salvando…' : alteradas > 1 ? `Salvar ${alteradas} linhas` : 'Salvar'}
+      </button>
+      {resultado && <p className="perfil__ok">{resultado}</p>}
     </div>
   )
 }

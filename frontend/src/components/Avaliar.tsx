@@ -25,18 +25,7 @@ export function Avaliar({ freteId, lado, nomeAvaliado, perguntaNoTitulo = false 
   if (estado.fase !== 'pronto') return null
   const minha = estado.dados.find((a) => a.lado === lado)
 
-  if (minha) {
-    return (
-      <div className="avaliar avaliar--feita">
-        <p className="avaliar__titulo">Sua avaliação de {nomeAvaliado}</p>
-        <p className="avaliar__estrelas" aria-label={`${minha.nota} de 5: ${SIGNIFICADO[minha.nota]}`}>
-          {NOTAS.map((n) => <span key={n} aria-hidden="true" className={n <= minha.nota ? 'estrela estrela--cheia' : 'estrela'}>★</span>)}
-          <span className="avaliar__significado" aria-hidden="true">{SIGNIFICADO[minha.nota]}</span>
-        </p>
-        {minha.comentario && <p className="avaliar__comentario">“{minha.comentario}”</p>}
-      </div>
-    )
-  }
+  if (minha) return <AvaliacaoFeita minha={minha} nomeAvaliado={nomeAvaliado} />
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -59,20 +48,8 @@ export function Avaliar({ freteId, lado, nomeAvaliado, perguntaNoTitulo = false 
   const erroNota = problema?.erros?.nota
   return (
     <form className="avaliar" onSubmit={enviar} noValidate>
-      <fieldset className="avaliar__notas" aria-describedby={erroNota ? 'erro-nota' : undefined}>
-        <legend className={perguntaNoTitulo ? 'visualmente-oculto' : 'avaliar__titulo'}>Como foi com {nomeAvaliado}?</legend>
-        <div className="avaliar__estrelas">
-          {NOTAS.map((n) => (
-            <label key={n} className="avaliar__estrela">
-              <input type="radio" name={`nota-${freteId}`} value={n} checked={nota === n} onChange={() => { setNota(n); setProblema(null) }} className="escolha__caixa"
-                aria-label={`${n} de 5: ${SIGNIFICADO[n]}`} />
-              <span aria-hidden="true" className={nota != null && n <= nota ? 'estrela estrela--cheia' : 'estrela'}>★</span>
-            </label>
-          ))}
-          <span className="avaliar__significado" aria-hidden="true">{nota ? SIGNIFICADO[nota] : ''}</span>
-        </div>
-        {erroNota && <p id="erro-nota" className="campo__erro">{erroNota}</p>}
-      </fieldset>
+      <EscolhaDaNota freteId={freteId} nota={nota} erro={erroNota} perguntaNoTitulo={perguntaNoTitulo} nomeAvaliado={nomeAvaliado}
+        aoEscolher={(n) => { setNota(n); setProblema(null) }} />
       <div className="campo">
         <label htmlFor={`comentario-${freteId}`} className="campo__rotulo">Comentário (opcional)</label>
         <textarea id={`comentario-${freteId}`} className="campo__entrada campo__entrada--texto" rows={2} maxLength={500} value={comentario}
@@ -81,5 +58,40 @@ export function Avaliar({ freteId, lado, nomeAvaliado, perguntaNoTitulo = false 
       <div aria-live="polite">{problema && !erroNota && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}</div>
       <button type="submit" className="botao botao--primario" disabled={enviando || nota == null}>{enviando ? 'Enviando…' : 'Enviar avaliação'}</button>
     </form>
+  )
+}
+
+function AvaliacaoFeita({ minha, nomeAvaliado }: { minha: Avaliacao; nomeAvaliado: string }) {
+  return (
+    <div className="avaliar avaliar--feita">
+      <p className="avaliar__titulo">Sua avaliação de {nomeAvaliado}</p>
+      <p className="avaliar__estrelas" aria-label={`${minha.nota} de 5: ${SIGNIFICADO[minha.nota]}`}>
+        {NOTAS.map((n) => <span key={n} aria-hidden="true" className={n <= minha.nota ? 'estrela estrela--cheia' : 'estrela'}>★</span>)}
+        <span className="avaliar__significado" aria-hidden="true">{SIGNIFICADO[minha.nota]}</span>
+      </p>
+      {minha.comentario && <p className="avaliar__comentario">“{minha.comentario}”</p>}
+    </div>
+  )
+}
+
+/** As cinco estrelas: um toque escolhe a nota. */
+function EscolhaDaNota({ freteId, nota, erro, perguntaNoTitulo, nomeAvaliado, aoEscolher }: {
+  freteId: string; nota: number | null; erro?: string; perguntaNoTitulo: boolean; nomeAvaliado: string; aoEscolher: (n: number) => void
+}) {
+  return (
+    <fieldset className="avaliar__notas" aria-describedby={erro ? 'erro-nota' : undefined}>
+      <legend className={perguntaNoTitulo ? 'visualmente-oculto' : 'avaliar__titulo'}>Como foi com {nomeAvaliado}?</legend>
+      <div className="avaliar__estrelas">
+        {NOTAS.map((n) => (
+          <label key={n} className="avaliar__estrela">
+            <input type="radio" name={`nota-${freteId}`} value={n} checked={nota === n} onChange={() => aoEscolher(n)} className="escolha__caixa"
+              aria-label={`${n} de 5: ${SIGNIFICADO[n]}`} />
+            <span aria-hidden="true" className={nota != null && n <= nota ? 'estrela estrela--cheia' : 'estrela'}>★</span>
+          </label>
+        ))}
+        <span className="avaliar__significado" aria-hidden="true">{nota ? SIGNIFICADO[nota] : ''}</span>
+      </div>
+      {erro && <p id="erro-nota" className="campo__erro">{erro}</p>}
+    </fieldset>
   )
 }
