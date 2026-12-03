@@ -39,14 +39,6 @@ export default defineConfig([
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
-    // Regras novas com violações na adoção: "warn" com a contagem medida
-    // como linha de base (02/12/2026). Voltam a "error" quando chegarem a 0.
-    rules: {
-      "@typescript-eslint/no-non-null-assertion": "warn", // baseline: 55
-      "no-irregular-whitespace": "warn", // baseline: 4
-    },
-  },
-  {
     // O app roda no navegador.
     files: ["src/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"],
     languageOptions: { globals: globals.browser },
@@ -95,9 +87,7 @@ export default defineConfig([
         { max: 150, skipBlankLines: true, skipComments: true },
       ],
       "max-nested-callbacks": ["warn", 3],
-      // baseline: 5 arquivos acima de 350 linhas (02/12/2026). Volta a
-      // "error" quando chegar a 0.
-      "quality/max-lines": ["warn", { max: 350 }],
+      "quality/max-lines": ["error", { max: 350 }],
       "quality/no-direct-console": [
         "error",
         { logger: "um adaptador de log do projeto" },
