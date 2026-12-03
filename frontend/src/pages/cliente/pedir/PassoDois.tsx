@@ -14,9 +14,9 @@ export function PassoDois({ form, children }: { form: Formulario; children?: Rea
 
       <SecaoQuemRecebe form={form} />
 
-    <Secao titulo="Na saída" id="t-saida">
-      <CaixaRostoNaSaida marcada={form.r.rosto} aoMudar={form.muda('rosto')} />
-    </Secao>
+      <Secao titulo="Na saída" id="t-saida">
+        <CaixaRostoNaSaida marcada={form.r.rosto} aoMudar={form.muda('rosto')} />
+      </Secao>
 
       {children}
     </>

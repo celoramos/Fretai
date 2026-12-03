@@ -16,7 +16,6 @@ const CONSULTA_PIX_MS = 4000
 const brl = (v: number) => `R$ ${reais(v)}`
 
 /** O que fazer agora, pela fase do frete: negociar, esperar o Pix, sair, entregar ou ver o que caiu. */
-/** O que fazer agora, pela fase do frete: negociar, esperar o Pix, sair, entregar ou ver o que caiu. */
 export function Acoes({ dados, meu, aberto, aoMudar }: { dados: Dados; meu: boolean; aberto: boolean; aoMudar: () => void }) {
   const { frete, eventos } = dados
   const [pagamento, setPagamento] = useState(dados.pagamento)
