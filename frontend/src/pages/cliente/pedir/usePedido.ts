@@ -29,7 +29,9 @@ export function useFotosDoPedido() {
   const [fotos, setFotos] = useState<{ arquivo: File; url: string }[]>([])
   const [erroFotos, setErroFotos] = useState<string | null>(null)
   const urls = useRef(fotos)
-  urls.current = fotos
+  useEffect(() => {
+    urls.current = fotos
+  })
   useEffect(() => () => urls.current.forEach((f) => URL.revokeObjectURL(f.url)), [])
 
   function escolherFotos(lista: FileList | null) {
