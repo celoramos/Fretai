@@ -15,16 +15,24 @@ export const clienteDemo: Cliente = {
 }
 export const TELEFONE = /^(\+?55)?\s?\(?\d{2}\)?\s?9?\d{4}-?\d{4}$/
 export const PLACA = /^[A-Za-z]{3}-?\d[A-Za-z0-9]\d{2}$/
+const rntrcDe = (b: Record<string, unknown>) => (b.rntrc == null || String(b.rntrc).trim() === '' ? null : String(b.rntrc))
+const eixosDe = (b: Record<string, unknown>) => (b.numeroEixos == null || b.numeroEixos === '' ? null : Number(b.numeroEixos))
+
+/** Os erros na ordem em que a API os devolve: categoria, modelo, RNTRC e eixos. */
+function conferirVeiculo(v: { categoria: string; modelo: string; rntrc: string | null; eixos: number | null }, erros: Record<string, string>) {
+  if (!['UTILITARIO', 'VAN', 'CAMINHAO'].includes(v.categoria)) erros.categoria = 'Escolha o tipo do veículo.'
+  if (v.modelo.length > 60) erros.modelo = 'O modelo deve ter até 60 caracteres.'
+  if (v.rntrc != null && !/^\d{8,9}$/.test(v.rntrc)) erros.rntrc = 'RNTRC inválido. Deve ter 8 ou 9 dígitos.'
+  if (v.eixos != null && !(v.eixos >= 2 && v.eixos <= 9)) erros.numeroEixos = 'O veículo deve ter de 2 a 9 eixos.'
+}
+
 /** As regras de VeiculoRequest: tipo obrigatório, modelo até 60, dados de caminhão conferidos só quando vêm. */
 export function dadosDoVeiculo(b: Record<string, unknown>, erros: Record<string, string>) {
   const categoria = String(b.categoria ?? '')
-  if (!['UTILITARIO', 'VAN', 'CAMINHAO'].includes(categoria)) erros.categoria = 'Escolha o tipo do veículo.'
   const modelo = String(b.modelo ?? '').trim()
-  if (modelo.length > 60) erros.modelo = 'O modelo deve ter até 60 caracteres.'
-  const rntrc = b.rntrc == null || String(b.rntrc).trim() === '' ? null : String(b.rntrc)
-  if (rntrc != null && !/^\d{8,9}$/.test(rntrc)) erros.rntrc = 'RNTRC inválido. Deve ter 8 ou 9 dígitos.'
-  const eixos = b.numeroEixos == null || b.numeroEixos === '' ? null : Number(b.numeroEixos)
-  if (eixos != null && !(eixos >= 2 && eixos <= 9)) erros.numeroEixos = 'O veículo deve ter de 2 a 9 eixos.'
+  const rntrc = rntrcDe(b)
+  const eixos = eixosDe(b)
+  conferirVeiculo({ categoria, modelo, rntrc, eixos }, erros)
   return {
     categoria: categoria as Veiculo['categoria'], modelo: modelo || null, rntrc, tipo: (b.tipo as string | null) || null,
     carroceria: (b.carroceria as string | null) || null, numeroEixos: eixos, rastreador: Boolean(b.rastreador),

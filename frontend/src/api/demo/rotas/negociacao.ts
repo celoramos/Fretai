@@ -1,8 +1,21 @@
 /** Propostas (aceite, recusa, retirada) e o acesso aos documentos do motorista. */
+import type { Frete, Proposta } from '../../tipos'
 import { acessos, documentos, podeVer } from '../cadastros'
 import { json, pagina, problema } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
 import { M1, U_ADMIN, U_CLIENTE, U_EMPRESA, fretes, iso, propostas, registrar } from '../semente'
+
+/** Aceita a proposta: as outras do frete são recusadas, e o frete fecha com o motorista e o veículo dela. */
+function aceitar(pr: Proposta, f: Frete) {
+  pr.status = 'ACEITA'
+  for (const outra of propostas) if (outra.freteId === f.id && outra.status === 'ENVIADA') { outra.status = 'RECUSADA'; outra.respondidaEm = iso(0) }
+  registrar(f.id, f.status, 'ACEITO', f.cliente ? 'CLIENTE' : 'EMPRESA')
+  Object.assign(f, {
+    status: 'ACEITO', aceitoEm: iso(0), valorAcordado: pr.valor, adiantamentoPercentual: pr.adiantamentoPercentual,
+    prazoEntrega: pr.prazoEntrega, veiculo: pr.veiculo,
+    motorista: { id: pr.motorista.id, nome: pr.motorista.nome, tipoVeiculo: pr.veiculo?.categoria ?? null, placa: pr.veiculo?.placa ?? null },
+  })
+}
 
 type DocumentoDemo = (typeof documentos)[number]
 
@@ -29,14 +42,7 @@ export const rotasDeNegociacao: Rota<Autenticado>[] = [
       if (m[2] === 'recusa') { pr.status = 'RECUSADA'; return json(pr) }
       const f = fretes.find((x) => x.id === pr.freteId)
       if (!f) return problema(404, 'Frete não encontrado', 'Esse frete não existe ou foi removido.')
-      pr.status = 'ACEITA'
-      for (const outra of propostas) if (outra.freteId === f.id && outra.status === 'ENVIADA') { outra.status = 'RECUSADA'; outra.respondidaEm = iso(0) }
-      registrar(f.id, f.status, 'ACEITO', f.cliente ? 'CLIENTE' : 'EMPRESA')
-      Object.assign(f, {
-        status: 'ACEITO', aceitoEm: iso(0), valorAcordado: pr.valor, adiantamentoPercentual: pr.adiantamentoPercentual,
-        prazoEntrega: pr.prazoEntrega, veiculo: pr.veiculo,
-        motorista: { id: pr.motorista.id, nome: pr.motorista.nome, tipoVeiculo: pr.veiculo?.categoria ?? null, placa: pr.veiculo?.placa ?? null },
-      })
+      aceitar(pr, f)
       return json(pr)
     },
   },
