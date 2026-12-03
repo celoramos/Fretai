@@ -1,93 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, comoProblema } from '../../api/cliente'
-import type { CategoriaVeiculo, ConsultaCep, Frete, Problema, SolicitarFrete, TipoCarga, VerificacaoData } from '../../api/tipos'
+import type { Frete, Problema, TipoCarga } from '../../api/tipos'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { CamposPonta } from '../../components/CamposPonta'
+import { CaixaRostoNaSaida } from '../../components/RostoNaSaida'
 import { SairSemSalvar } from '../../components/SairSemSalvar'
 import { Aviso, Campo } from '../../components/ui'
-import { CaixaRostoNaSaida } from '../../components/RostoNaSaida'
-import { CAPACIDADE_KG, CATEGORIAS, FAIXAS_PESO, ORDEM_CATEGORIAS, TIPOS_CARGA, dataCurta, diaDaSemana, hoje, lerReais, levaCategoria, reais, suportaPeso } from '../../formato'
+import { CAPACIDADE_KG, CATEGORIAS, dataCurta, diaDaSemana, FAIXAS_PESO, hoje, lerReais, levaCategoria, ORDEM_CATEGORIAS, reais, suportaPeso, TIPOS_CARGA } from '../../formato'
 import { useComputador } from '../../largura'
-import { PONTA_VAZIA, enderecoDe, pontaDe, type Ponta } from '../../ponta'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
-
-/** faixa: o kg de cima da faixa escolhida, ou "mais" (acima de 1,5 t), que pede o peso em kg. */
-interface Rascunho {
-  coleta: Ponta
-  entrega: Ponta
-  dataColeta: string
-  tipo: TipoCarga | null
-  descricao: string
-  faixa: string
-  pesoKg: string
-  categoria: CategoriaVeiculo
-  nomeDestinatario: string
-  telefoneDestinatario: string
-  valor: string
-  rosto: boolean
-}
-
-const VAZIO: Rascunho = {
-  coleta: PONTA_VAZIA, entrega: PONTA_VAZIA, dataColeta: '', tipo: null, descricao: '', faixa: '', pesoKg: '',
-  categoria: 'VAN', nomeDestinatario: '', telefoneDestinatario: '', valor: '', rosto: false,
-}
-
-const MAX_FOTOS = 5
-const MAIS = 'mais'
-
-/** Os campos do passo 1 no celular, com os nomes da validação da API (SolicitarFreteRequest). */
-const DO_PASSO_1 = ['coleta', 'coleta.cep', 'entrega', 'entrega.cep', 'dataColeta', 'tipoCarga', 'descricaoCarga', 'pesoKg']
-/** Campos que mostram o próprio erro; o resto sobe para o aviso do fim, para não sumir. */
-const kg = (n: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(n)
-const DESENHADOS = new Set([...DO_PASSO_1, 'categoriaVeiculo', 'nomeDestinatario', 'telefoneDestinatario', 'valor', 'fotos'])
-
-const soDigitos = (s: string) => s.replace(/\D/g, '')
-const CHAVE_RASCUNHO = 'fretai.rascunho-frete'
-
-/** O rascunho guardado nesta aba, completado com os campos que não existiam quando foi salvo. */
-function lerRascunho(chave: string): Rascunho | null {
-  try {
-    const bruto = sessionStorage.getItem(chave)
-    return bruto ? { ...VAZIO, ...(JSON.parse(bruto) as Partial<Rascunho>) } : null
-  } catch {
-    return null
-  }
-}
-
-const pesoDe = (r: Rascunho) => (r.faixa === MAIS ? lerReais(r.pesoKg) : Number(r.faixa))
-
-/** O que o passo 1 precisa antes do Continuar. A API confere tudo de novo ao pedir. */
-function errosDoPasso1(r: Rascunho): Record<string, string> {
-  const e: Record<string, string> = {}
-  if (soDigitos(r.coleta.cep).length !== 8) e['coleta.cep'] = 'Digite os 8 números do CEP da coleta.'
-  if (soDigitos(r.entrega.cep).length !== 8) e['entrega.cep'] = 'Digite os 8 números do CEP da entrega.'
-  if (!r.dataColeta) e.dataColeta = 'Escolha o dia da coleta.'
-  else if (r.dataColeta < hoje()) e.dataColeta = 'O dia da coleta não pode ter passado.'
-  if (!r.tipo) e.tipoCarga = 'Diga o que vai levar.'
-  if (!r.descricao.trim()) e.descricaoCarga = 'Conte o que vai no veículo.'
-  if (!r.faixa) e.pesoKg = 'Escolha o peso aproximado.'
-  else if (r.faixa === MAIS && !(pesoDe(r) > 0)) e.pesoKg = 'Digite o peso em kg.'
-  return e
-}
-
-/** "Pituba, Salvador" depois que o CEP tem 8 números; null enquanto não tem ou se o CEP não existe. */
-function useLugar(cep: string) {
-  const digitos = soDigitos(cep)
-  const [lugar, setLugar] = useState<{ cep: string; texto: string | null } | null>(null)
-  useEffect(() => {
-    if (digitos.length !== 8) return
-    let vivo = true
-    api<ConsultaCep>('GET', `/api/enderecos/cep/${digitos.slice(0, 5)}-${digitos.slice(5)}`)
-      .then((c) => vivo && setLugar({ cep: digitos, texto: c.bairro ? `${c.bairro}, ${c.cidade}` : `${c.cidade}/${c.uf}` }))
-      .catch(() => vivo && setLugar({ cep: digitos, texto: null }))
-    return () => {
-      vivo = false
-    }
-  }, [digitos])
-  return lugar?.cep === digitos ? lugar : null
-}
+import { Fotos } from './pedir/Fotos'
+import { useDiaDaColeta, useLugar } from './pedir/consultas'
+import { CHAVE_RASCUNHO, DESENHADOS, DO_PASSO_1, enviarFotos, errosDoPasso1, kg, MAIS, MAX_FOTOS, montarPedido, pesoDe, type Rascunho, useRascunho, VAZIO } from './pedir/pedido'
 
 /*
  * Pedir frete, como no canvas: no celular em dois passos (o que e onde; veículo, quem recebe e valor), com o
@@ -101,30 +27,8 @@ export function PedirFrete() {
   const computador = useComputador()
   const [params, setParams] = useSearchParams()
   const passo = !computador && params.get('passo') === '2' ? 2 : 1
-  // O celular descarrega a aba quando a pessoa vai ao banco ou à câmera, e recarregar apagava os campos.
-  // O rascunho fica na sessionStorage da aba (some ao fechá-la) e sai quando a pessoa deixa a tela.
-  // As fotos não entram: arquivo não cabe ali, e escolher de novo é rápido.
   const chaveRascunho = `${CHAVE_RASCUNHO}.${tokens?.usuarioId ?? ''}`
-  const [r, setR] = useState<Rascunho>(() => {
-    const tipo = params.get('tipo') as TipoCarga | null
-    const base = params.get('de') ? VAZIO : lerRascunho(chaveRascunho) ?? VAZIO
-    return tipo && tipo in TIPOS_CARGA ? { ...base, tipo } : base
-  })
-  useEffect(() => {
-    try {
-      if (JSON.stringify(r) === JSON.stringify(VAZIO)) sessionStorage.removeItem(chaveRascunho)
-      else sessionStorage.setItem(chaveRascunho, JSON.stringify(r))
-    } catch {
-      // Armazenamento bloqueado (aba anônima, cota cheia): o formulário segue, só não sobrevive ao recarregar.
-    }
-  }, [r, chaveRascunho])
-  useEffect(() => () => {
-    try {
-      sessionStorage.removeItem(chaveRascunho)
-    } catch {
-      // idem
-    }
-  }, [chaveRascunho])
+  const [r, setR] = useRascunho(chaveRascunho, params)
   const muda = <K extends keyof Rascunho>(campo: K) => (valor: Rascunho[K]) => setR((x) => ({ ...x, [campo]: valor }))
   const [fotos, setFotos] = useState<{ arquivo: File; url: string }[]>([])
   const [erroFotos, setErroFotos] = useState<string | null>(null)
@@ -137,38 +41,8 @@ export function PedirFrete() {
   const formulario = useRef<HTMLFormElement>(null)
   const alterado = JSON.stringify(r) !== JSON.stringify(VAZIO) || fotos.length > 0
 
-  // "Pedir de novo": a rota, o que vai, o tamanho e o peso do frete anterior. A data e o valor são novos.
-  const de = params.get('de')
-  useEffect(() => {
-    if (!de) return
-    let vivo = true
-    api<Frete>('GET', `/api/fretes/${de}`).then((f) => {
-      if (!vivo) return
-      const faixa = f.pesoKg == null ? '' : FAIXAS_PESO.find((x) => x.kg != null && f.pesoKg! <= x.kg)?.kg?.toString() ?? MAIS
-      setR((x) => ({
-        ...x, coleta: pontaDe(f.coleta), entrega: pontaDe(f.entrega), descricao: f.descricaoCarga ?? '', tipo: f.tipoCarga ?? x.tipo,
-        categoria: f.categoriaVeiculo ?? x.categoria, faixa, pesoKg: faixa === MAIS ? String(f.pesoKg) : '',
-        nomeDestinatario: f.nomeDestinatario ?? '', telefoneDestinatario: f.telefoneDestinatario ?? '',
-      }))
-    }).catch(() => undefined) // sem o frete anterior a pessoa preenche do zero
-    return () => {
-      vivo = false
-    }
-  }, [de])
-
   // Feriado muda o preço (a API soma um adicional) e quem aceita: a pessoa fica sabendo enquanto escolhe a data.
-  const [dia, setDia] = useState<VerificacaoData | null>(null)
-  useEffect(() => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.dataColeta)) return
-    let vivo = true
-    api<VerificacaoData>('GET', `/api/calendario/verificacao?data=${r.dataColeta}`)
-      .then((v) => vivo && setDia(v))
-      .catch(() => undefined) // sem a verificação o formulário segue; a API marca o feriado ao salvar
-    return () => {
-      vivo = false
-    }
-  }, [r.dataColeta])
-  const diaAtual = dia?.data === r.dataColeta ? dia : null
+  const diaAtual = useDiaDaColeta(r.dataColeta)
 
   const lugarColeta = useLugar(r.coleta.cep)
   const lugarEntrega = useLugar(r.entrega.cep)
@@ -233,21 +107,7 @@ export function PedirFrete() {
     pedindo.current = true
     setEnviando(true)
     setProblema(null)
-    const valor = lerReais(r.valor)
-    const pedido: SolicitarFrete = {
-      clienteId: tokens?.usuarioId ?? '',
-      coleta: enderecoDe(r.coleta),
-      entrega: enderecoDe(r.entrega),
-      nomeDestinatario: r.nomeDestinatario.trim(),
-      telefoneDestinatario: r.telefoneDestinatario.trim(),
-      descricaoCarga: r.descricao.trim(),
-      pesoKg: pesoDe(r),
-      valor: Number.isFinite(valor) ? valor : 0,
-      dataColeta: r.dataColeta,
-      categoriaVeiculo: r.categoria,
-      tipoCarga: r.tipo ?? 'OUTRO',
-      exigirRostoNaSaida: r.rosto,
-    }
+    const pedido = montarPedido(r, tokens?.usuarioId ?? '')
     let novo: Frete
     try {
       novo = await api<Frete>('POST', '/api/fretes', pedido)
@@ -260,17 +120,7 @@ export function PedirFrete() {
       if (!computador && passo === 2 && Object.keys(p.erros ?? {}).some((c) => DO_PASSO_1.includes(c))) irPara(1)
       return focarPrimeiroErro()
     }
-    // As fotos vão uma por uma depois que o frete existe. A que falhar não perde o pedido: o frete avisa e pede de novo.
-    let falharam = 0
-    for (const { arquivo } of fotos) {
-      const dados = new FormData()
-      dados.append('foto', arquivo)
-      try {
-        await api('POST', `/api/fretes/${novo.id}/fotos`, dados)
-      } catch {
-        falharam++
-      }
-    }
+    const falharam = await enviarFotos(novo.id, fotos)
     navegar(`/cliente/fretes/${novo.id}`, { state: { publicado: true, fotosQueFalharam: falharam || undefined } })
   }
 
@@ -490,35 +340,5 @@ function Secao({ titulo, id, children }: { titulo: string; id: string; children:
       <h2 id={id}>{titulo}</h2>
       {children}
     </section>
-  )
-}
-
-/** Até cinco fotos da carga, com miniatura e remover. Ajudam o motorista a decidir. */
-function Fotos({ fotos, erro, escolher, tirar }: { fotos: { arquivo: File; url: string }[]; erro: string | null; escolher: (l: FileList | null) => void; tirar: (i: number) => void }) {
-  return (
-    <div className="campo">
-      <span className="campo__rotulo" id="fotos-rotulo">Fotos <span className="pedido__opcional">(opcional, ajudam o motorista a decidir)</span></span>
-      {fotos.length > 0 && (
-        <ul className="pedido__fotos" aria-labelledby="fotos-rotulo">
-          {fotos.map((f, i) => (
-            <li key={f.url} className="pedido__foto">
-              <img src={f.url} alt={`Foto ${i + 1} da carga`} />
-              <button type="button" className="pedido__tirar" onClick={() => tirar(i)} aria-label={`Tirar a foto ${i + 1}`}>
-                <svg className="icone-traco" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {fotos.length < MAX_FOTOS && (
-        <label className="pedido__enviar">
-          <svg className="icone-traco" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
-          <span>{fotos.length ? `${fotos.length} de ${MAX_FOTOS}. Adicionar mais` : 'Adicionar fotos'}</span>
-          <input type="file" accept="image/jpeg,image/png" multiple className="visualmente-oculto" aria-describedby={erro ? 'fotos-erro' : undefined}
-            onChange={(e) => { escolher(e.target.files); e.target.value = '' }} />
-        </label>
-      )}
-      {erro && <p id="fotos-erro" className="campo__erro" role="alert">{erro}</p>}
-    </div>
   )
 }
