@@ -27,7 +27,8 @@ export const rotasDeNegociacao: Rota<Autenticado>[] = [
       if (pr.status !== 'ENVIADA') return problema(409, 'Proposta já respondida', 'Essa proposta já foi respondida.')
       pr.respondidaEm = iso(0)
       if (m[2] === 'recusa') { pr.status = 'RECUSADA'; return json(pr) }
-      const f = fretes.find((x) => x.id === pr.freteId)!
+      const f = fretes.find((x) => x.id === pr.freteId)
+      if (!f) return problema(404, 'Frete não encontrado', 'Esse frete não existe ou foi removido.')
       pr.status = 'ACEITA'
       for (const outra of propostas) if (outra.freteId === f.id && outra.status === 'ENVIADA') { outra.status = 'RECUSADA'; outra.respondidaEm = iso(0) }
       registrar(f.id, f.status, 'ACEITO', f.cliente ? 'CLIENTE' : 'EMPRESA')

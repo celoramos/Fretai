@@ -8,7 +8,8 @@ import type { Autenticado, Rota } from '../roteador'
 import { distanciaReta, E1, M1, U_CLIENTE, ev, eventos, fretes, iso, pagamento, pagamentos, perfisMotorista, proposta, propostas, registrar, resumoVeiculo, veiculos } from '../semente'
 
 function naoLeva(f: Frete, veiculoId: unknown) {
-  const v = veiculos.find((x) => x.id === veiculoId) ?? veiculos.find((x) => x.motoristaId === M1)!
+  const v = veiculos.find((x) => x.id === veiculoId) ?? veiculos.find((x) => x.motoristaId === M1)
+  if (!v) return problema(422, 'Regra de negócio', 'Cadastre um veículo no Perfil antes de negociar.')
   const ordem = ['UTILITARIO', 'VAN', 'CAMINHAO']
   if (f.categoriaVeiculo && ordem.indexOf(v.categoria) < ordem.indexOf(f.categoriaVeiculo)) {
     const exigencia = { UTILITARIO: 'qualquer veículo', VAN: 'van, furgão ou caminhão', CAMINHAO: 'caminhão' }[f.categoriaVeiculo]
@@ -39,9 +40,9 @@ function quemParticipa(f: Frete, token: string) {
 
 /** Quem contratou vê o motorista; o motorista vê a empresa ou o cliente. */
 function contatoDoOutroLado(f: Frete, ehContratante: boolean) {
-  if (ehContratante) return { nome: f.motorista!.nome, telefone: telefones[f.motorista!.id] ?? '19998765432' }
+  if (ehContratante) return f.motorista ? { nome: f.motorista.nome, telefone: telefones[f.motorista.id] ?? '19998765432' } : null
   if (f.empresa) return { nome: f.empresa.nomeFantasia ?? f.empresa.razaoSocial, telefone: '1932104400' }
-  return { nome: f.cliente!.nome, telefone: telefones[f.cliente!.id] }
+  return f.cliente ? { nome: f.cliente.nome, telefone: telefones[f.cliente.id] } : null
 }
 
 type RotaDoFrete = {
@@ -166,7 +167,8 @@ const rotasDoFrete: RotaDoFrete[] = [
       if (!ehMotorista && !ehContratante) return problema(403, 'Acesso negado', 'Só quem participa do frete vê o contato.')
       if (f.status === 'PUBLICADO' || f.status === 'PROPOSTA_ENVIADA') return problema(422, 'Regra de negócio', 'O contato aparece depois que o frete fecha.')
       if (f.status === 'PAGO' || f.status === 'CANCELADO') return problema(422, 'Regra de negócio', 'Este frete já terminou.')
-      return json(contatoDoOutroLado(f, ehContratante))
+      const contato = contatoDoOutroLado(f, ehContratante)
+      return contato ? json(contato) : problema(404, 'Sem contato', 'Este frete ainda não tem com quem falar.')
     },
   },
   { metodo: 'GET', sub: '/propostas', responder: (f) => json(propostas.filter((x) => x.freteId === f.id)) },

@@ -74,8 +74,10 @@ export const veiculos: Veiculo[] = [
   { id: 'v6', motoristaId: M2, placa: 'TRE3Q44', ...caminhao('Hyundai HR'), rntrc: '051234880', tipo: 'TRES_QUARTOS', carroceria: 'BAU', numeroEixos: 2, rastreador: false, criadoEm: iso(-90) },
   { id: 'v7', motoristaId: M1, placa: 'VAN7M01', categoria: 'VAN', modelo: 'Renault Master', ...semCaminhao, criadoEm: iso(-60) },
 ]
+/** null quando o veículo não existe (id que não é de ninguém): a proposta fica sem veículo em vez de quebrar a demonstração. */
 export const resumoVeiculo = (id: string) => {
-  const v = veiculos.find((x) => x.id === id)!
+  const v = veiculos.find((x) => x.id === id)
+  if (!v) return null
   return { id: v.id, placa: v.placa, categoria: v.categoria, modelo: v.modelo, tipo: v.tipo, carroceria: v.carroceria, numeroEixos: v.numeroEixos, rastreador: v.rastreador }
 }
 
