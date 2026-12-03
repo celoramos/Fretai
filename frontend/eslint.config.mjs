@@ -78,15 +78,16 @@ export default defineConfig([
       // The size and complexity budget is all "warn" on purpose. These
       // numbers are a conversation starter about factoring, not a gate --
       // promote one to "error" once the count for it reaches zero.
-      complexity: ["warn", 12],
-      "max-depth": ["warn", 4],
-      "max-statements": ["warn", 20],
-      "max-params": ["warn", 4],
+      // Fretaí: todas chegaram a 0 em 03/12/2026 (prompt 02) e viraram "error".
+      complexity: ["error", 12],
+      "max-depth": ["error", 4],
+      "max-statements": ["error", 20],
+      "max-params": ["error", 4],
       "max-lines-per-function": [
-        "warn",
+        "error",
         { max: 150, skipBlankLines: true, skipComments: true },
       ],
-      "max-nested-callbacks": ["warn", 3],
+      "max-nested-callbacks": ["error", 3],
       "quality/max-lines": ["error", { max: 350 }],
       "quality/no-direct-console": [
         "error",
