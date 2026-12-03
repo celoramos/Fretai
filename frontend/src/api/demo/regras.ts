@@ -1,6 +1,6 @@
 /** As contas e validações que a API faz: calculadora, piso ANTT, publicar e pedir frete. */
 import type { Coeficiente, Endereco, Frete } from '../tipos'
-import { data, ev, eventos, frete, freteCliente, fretes, iso } from './semente'
+import { data, distanciaReta, ev, eventos, frete, freteCliente, fretes, iso } from './semente'
 
 /** A mesma conta da API (precificacao): diesel pelo consumo, mais pedágio e outros; piso com o coeficiente de exemplo. */
 export function calcular(b: Record<string, unknown>) {
@@ -93,7 +93,7 @@ export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
   const coleta = ponta(b.coleta as Record<string, unknown>, anterior?.coleta)
   const entrega = ponta(b.entrega as Record<string, unknown>, anterior?.entrega)
   const mesmaRota = anterior != null && coleta.cep === anterior.coleta.cep && entrega.cep === anterior.entrega.cep
-  const reta = Math.hypot((coleta.latitude! - entrega.latitude!) * 111, (coleta.longitude! - entrega.longitude!) * 102)
+  const reta = distanciaReta(coleta, entrega)
   const distanciaKm = mesmaRota && anterior.distanciaKm != null ? anterior.distanciaKm : Math.max(30, Math.round(reta * 1.25))
   const tipos = (b.veiculosAceitos as string[] | undefined) ?? []
   const eixos = tipos.length ? Math.max(...tipos.map((t) => EIXOS[t] ?? 5)) : 5
@@ -143,7 +143,7 @@ export function errosDoPedido(b: Record<string, unknown>) {
 export function pedir(b: Record<string, unknown>): Frete {
   const coleta = enderecoDoCep(b.coleta as Record<string, unknown>)
   const entrega = enderecoDoCep(b.entrega as Record<string, unknown>)
-  const reta = Math.hypot((coleta.latitude! - entrega.latitude!) * 111, (coleta.longitude! - entrega.longitude!) * 102)
+  const reta = distanciaReta(coleta, entrega)
   const valor = Number(b.valor)
   const dia = verificarData(String(b.dataColeta))
   const adicionalFeriado = dia.feriado ? Math.round(valor * 20) / 100 : null

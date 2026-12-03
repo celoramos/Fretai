@@ -122,7 +122,7 @@ export const rotasDePerfis: Rota<Autenticado>[] = [
   {
     metodo: 'PUT', caminho: /^\/api\/motoristas\/([^/]+)\/veiculos\/([^/]+)$/,
     responder: ({ b }, m) => {
-      const v = veiculos.find((x) => x.id === m![2] && x.motoristaId === m![1])
+      const v = veiculos.find((x) => x.id === m[2] && x.motoristaId === m[1])
       if (!v) return problema(404, 'Veículo não encontrado', 'Esse veículo não existe.')
       const erros: Record<string, string> = {}
       const dados = dadosDoVeiculo(b, erros)
@@ -134,7 +134,7 @@ export const rotasDePerfis: Rota<Autenticado>[] = [
   {
     metodo: 'DELETE', caminho: /^\/api\/motoristas\/([^/]+)\/veiculos\/([^/]+)$/,
     responder: (_c, m) => {
-      const i = veiculos.findIndex((v) => v.id === m![2] && v.motoristaId === m![1])
+      const i = veiculos.findIndex((v) => v.id === m[2] && v.motoristaId === m[1])
       if (i < 0) return problema(404, 'Veículo não encontrado', 'Esse caminhão não existe.')
       veiculos.splice(i, 1)
       return new Response(null, { status: 204 })
@@ -187,7 +187,7 @@ export const rotasDePerfis: Rota<Autenticado>[] = [
     responder: ({ b, token }, m) => {
       const negado = soAdmin(token)
       if (negado) return negado
-      const item = pendentesRosto.find((x) => x.id === m![1])
+      const item = pendentesRosto.find((x) => x.id === m[1])
       if (!item) return problema(404, 'Cadastro facial não encontrado', 'Esse cadastro facial não está mais na fila.')
       if (m[2] === 'selfie/link') return json({ url: DOC_EXEMPLO('Selfie'), expiraEm: iso(0.007) })
       const motivo = String(b.motivo ?? '').trim()
@@ -203,6 +203,6 @@ export const rotasDePerfis: Rota<Autenticado>[] = [
   },
   {
     metodo: 'GET', caminho: /^\/api\/motoristas\/([^/]+)\/veiculos$/,
-    responder: (_c, m) => json(veiculos.filter((v) => v.motoristaId === m![1])),
+    responder: (_c, m) => json(veiculos.filter((v) => v.motoristaId === m[1])),
   },
 ]

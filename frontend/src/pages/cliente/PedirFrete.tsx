@@ -268,7 +268,7 @@ export function PedirFrete() {
                 {erro('categoriaVeiculo') && <p className="campo__erro">{erro('categoriaVeiculo')}</p>}
                 <div aria-live="polite">
                   {pequeno && maiorQueLeva && (
-                    <Aviso tom="alerta" titulo={`${CATEGORIAS[r.categoria].nome} leva até ${kg(CAPACIDADE_KG[r.categoria]!)} kg.`}
+                    <Aviso tom="alerta" titulo={`${CATEGORIAS[r.categoria].nome} leva até ${kg(Number(CAPACIDADE_KG[r.categoria]))} kg.`}
                       acao={<button type="button" className="botao botao--secundario" onClick={() => muda('categoria')(maiorQueLeva)}>
                         Pedir {CATEGORIAS[maiorQueLeva].nome.toLowerCase()}
                       </button>}>

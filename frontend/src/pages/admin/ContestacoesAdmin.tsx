@@ -71,7 +71,7 @@ function Contestacao({ item, aoRecarregar, aoDecidir }: { item: Item; aoRecarreg
   const [enviando, setEnviando] = useState(false)
   const [problema, setProblema] = useState<Problema | null>(null)
   const contratante = frete.empresa?.nomeFantasia ?? frete.empresa?.razaoSocial ?? frete.cliente?.nome ?? 'Contratante'
-  const saldo = pagamento ? `R$ ${reaisCentavos(pagamento.valorSaldo)}` : 'o saldo'
+  const saldo = pagamento ? `R$\u00a0${reaisCentavos(pagamento.valorSaldo)}` : 'o saldo'
 
   async function decidir(e: FormEvent) {
     e.preventDefault()

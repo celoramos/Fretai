@@ -36,18 +36,18 @@ export const CODIGO_CONTESTACAO_DEMO = 'ENTREGA8'
 export const codigos: Record<string, string> = { [CODIGO_CONTESTACAO_DEMO]: 'f8' }
 export const canhotos: Record<string, Canhoto> = {
   f8: {
-    id: 'c-f8', freteId: 'f8', nomeRecebedor: 'Carlos Mendes', latitude: santos.latitude! + 0.001, longitude: santos.longitude!,
+    id: 'c-f8', freteId: 'f8', nomeRecebedor: 'Carlos Mendes', latitude: santos.latitude + 0.001, longitude: santos.longitude,
     distanciaDestinoKm: 0.11, localConferido: true, registradoEm: iso(-0.2), contestacaoAte: iso(0.8), contestado: false,
     motivoContestacao: null, resolucao: null, fotoUrl: FOTO_EXEMPLO, assinaturaUrl: ASSINATURA_EXEMPLO,
   },
   f11: {
-    id: 'c-f11', freteId: 'f11', nomeRecebedor: 'Paulo Henrique Dias', latitude: joinville.latitude! + 0.0005, longitude: joinville.longitude!,
+    id: 'c-f11', freteId: 'f11', nomeRecebedor: 'Paulo Henrique Dias', latitude: joinville.latitude + 0.0005, longitude: joinville.longitude,
     distanciaDestinoKm: 0.06, localConferido: true, registradoEm: iso(-1.2), contestacaoAte: iso(-0.2), contestado: true,
     motivoContestacao: 'Duas caixas chegaram amassadas e a quantidade não bate com a nota.', resolucao: null,
     fotoUrl: FOTO_EXEMPLO, assinaturaUrl: ASSINATURA_EXEMPLO,
   },
   f14: {
-    id: 'c-f14', freteId: 'f14', nomeRecebedor: 'Lúcia Andrade', latitude: anhangabau.latitude! + 0.0004, longitude: anhangabau.longitude!,
+    id: 'c-f14', freteId: 'f14', nomeRecebedor: 'Lúcia Andrade', latitude: anhangabau.latitude + 0.0004, longitude: anhangabau.longitude,
     distanciaDestinoKm: 0.04, localConferido: true, registradoEm: iso(-0.3), contestacaoAte: iso(0.7), contestado: false,
     motivoContestacao: null, resolucao: null, fotoUrl: FOTO_EXEMPLO, assinaturaUrl: ASSINATURA_EXEMPLO,
   },

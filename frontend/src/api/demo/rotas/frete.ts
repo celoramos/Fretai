@@ -5,7 +5,7 @@ import { avaliacoes, canhotos, consultasPix, fotosCarga, paraQuem, publico, tele
 import { errosDaPublicacao, montarFrete } from '../regras'
 import { invalido, json, pagina, problema, rostoNecessario } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
-import { E1, M1, U_CLIENTE, ev, eventos, fretes, iso, pagamento, pagamentos, perfisMotorista, proposta, propostas, registrar, resumoVeiculo, veiculos } from '../semente'
+import { distanciaReta, E1, M1, U_CLIENTE, ev, eventos, fretes, iso, pagamento, pagamentos, perfisMotorista, proposta, propostas, registrar, resumoVeiculo, veiculos } from '../semente'
 
 function naoLeva(f: Frete, veiculoId: unknown) {
   const v = veiculos.find((x) => x.id === veiculoId) ?? veiculos.find((x) => x.motoristaId === M1)!
@@ -68,7 +68,7 @@ const rotasDoFrete: RotaDoFrete[] = [
   {
     metodo: 'GET', sub: '/retorno',
     responder: (f) => {
-      const km = (a: Endereco, z: Endereco) => Math.round(Math.hypot((a.latitude! - z.latitude!) * 111, (a.longitude! - z.longitude!) * 102) * 1.2)
+      const km = (a: Endereco, z: Endereco) => Math.round(distanciaReta(a, z) * 1.2)
       const achados = fretes
         .filter((x) => x.id !== f.id && (x.status === 'PUBLICADO' || x.status === 'PROPOSTA_ENVIADA'))
         .map((x) => ({ distanciaOrigemKm: km(f.entrega, x.coleta), frete: publico(x) }))
@@ -137,7 +137,7 @@ const rotasDoFrete: RotaDoFrete[] = [
         assinaturaUrl: assinatura instanceof Blob ? URL.createObjectURL(assinatura) : null,
       }
       canhotos[f.id] = c
-      ;(eventos[f.id] ??= []).push(ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', 0, `Canhoto digital: recebido por ${nome}.`))
+      ;(eventos[f.id] ??= []).push({ ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', 0), observacao: `Canhoto digital: recebido por ${nome}.` })
       Object.assign(f, { status: 'ENTREGUE', concluidoEm: iso(0) })
       const pg = pagamentos.find((x) => x.freteId === f.id)
       if (pg) pg.saldoLiberavelApos = c.contestacaoAte
@@ -197,7 +197,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       if (token === 'demo-motorista' && !rostoConferido(M1)) return rostoNecessario()
       const recusa = naoLeva(f, b.veiculoId)
       if (recusa) return recusa
-      const nova = proposta(`p${propostas.length + 1}`, f.id, M1, String(b.veiculoId ?? 'v1'), Number(b.valor), Number(b.adiantamentoPercentual ?? 0), 0)
+      const nova = proposta({ id: `p${propostas.length + 1}`, freteId: f.id, motoristaId: M1, veiculoId: String(b.veiculoId ?? 'v1'), valor: Number(b.valor), adiant: Number(b.adiantamentoPercentual ?? 0), quando: 0 })
       propostas.push(nova)
       if (f.status === 'PUBLICADO') { registrar(f.id, f.status, 'PROPOSTA_ENVIADA', 'MOTORISTA'); f.status = 'PROPOSTA_ENVIADA' }
       return json(nova, 201)
@@ -226,7 +226,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       if (f.exigirRostoNaSaida && !saidaDe(f.id).conferida) {
         return problema(422, 'Tire a selfie', 'Este frete pede a conferência do rosto na saída. Tire a selfie antes de iniciar.')
       }
-      ;(eventos[f.id] ??= []).push(ev(f.status, 'EM_TRANSITO', 'MOTORISTA', 0, f.exigirRostoNaSaida ? 'Rosto conferido na saída.' : null))
+      ;(eventos[f.id] ??= []).push({ ...ev(f.status, 'EM_TRANSITO', 'MOTORISTA', 0), observacao: f.exigirRostoNaSaida ? 'Rosto conferido na saída.' : null })
       f.status = 'EM_TRANSITO'
       const pg = pagamentos.find((x) => x.freteId === f.id)
       if (pg?.status === 'RETIDO') { pg.status = 'ADIANTAMENTO_LIBERADO'; pg.adiantamentoLiberadoEm = iso(0) }
@@ -241,7 +241,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       }
       const motivo = String(b.motivo ?? '').trim()
       if (!motivo) return json({ title: 'Dados inválidos', detail: 'Informe o motivo do cancelamento.', status: 400, erros: { motivo: 'Informe o motivo do cancelamento.' } }, 400)
-      ;(eventos[f.id] ??= []).push(ev(f.status, 'CANCELADO', token === 'demo-motorista' ? 'MOTORISTA' : token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA', 0, motivo))
+      ;(eventos[f.id] ??= []).push({ ...ev(f.status, 'CANCELADO', token === 'demo-motorista' ? 'MOTORISTA' : token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA', 0), observacao: motivo })
       Object.assign(f, { status: 'CANCELADO', motivoCancelamento: motivo, concluidoEm: iso(0) })
       const pg = pagamentos.find((x) => x.freteId === f.id)
       if (pg && pg.status !== 'PENDENTE') { pg.status = 'ESTORNADO'; pg.estornadoEm = iso(0) }
@@ -253,7 +253,7 @@ const rotasDoFrete: RotaDoFrete[] = [
 export const rotaDoFrete: Rota<Autenticado> = {
   caminho: /^\/api\/fretes\/([^/]+)(\/[a-z]+)?$/,
   responder: (c, m) => {
-    const f = fretes.find((x) => x.id === m![1])
+    const f = fretes.find((x) => x.id === m[1])
     if (!f) return problema(404, 'Frete não encontrado', 'Esse frete não existe ou foi removido.')
     const sub = m[2] ?? ''
     const rota = rotasDoFrete.find((r) => (!r.metodo || r.metodo === c.metodo) && r.sub === sub)

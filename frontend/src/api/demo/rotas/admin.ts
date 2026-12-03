@@ -19,7 +19,7 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
     responder: ({ token }, m) => {
       const negado = soAdmin(token)
       if (negado) return negado
-      const doc = documentos.find((x) => x.id === m![1])
+      const doc = documentos.find((x) => x.id === m[1])
       if (!doc) return problema(404, 'Documento não encontrado', 'Esse documento não existe.')
       if (doc.recusadoEm) return problema(422, 'Regra de negócio', 'Este documento foi recusado. O motorista precisa enviar outro.')
       Object.assign(doc, { verificado: true, verificadoEm: iso(0) })
@@ -33,7 +33,7 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
     responder: ({ b, token }, m) => {
       const negado = soAdmin(token)
       if (negado) return negado
-      const doc = documentos.find((x) => x.id === m![1])
+      const doc = documentos.find((x) => x.id === m[1])
       if (!doc) return problema(404, 'Documento não encontrado', 'Esse documento não existe.')
       if (doc.verificado) return problema(422, 'Regra de negócio', 'Este documento já foi verificado.')
       if (doc.recusadoEm) return problema(422, 'Regra de negócio', 'Este documento já foi recusado.')
@@ -79,7 +79,7 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
     responder: ({ b, token }, m) => {
       const negado = soAdmin(token)
       if (negado) return negado
-      const c = coeficientes.find((x) => x.tipoCarga === m![1] && x.numeroEixos === Number(m![2]))
+      const c = coeficientes.find((x) => x.tipoCarga === m[1] && x.numeroEixos === Number(m[2]))
       if (!c) return problema(404, 'Recurso não encontrado', 'Coeficiente não encontrado.')
       const erros: Record<string, string> = {}
       if (!(Number(b.ccd) >= 0)) erros.ccd = 'deve ser maior ou igual a 0'

@@ -29,12 +29,12 @@ export function FretesEmpresa() {
     // Frete aceito pode estar esperando o Pix da empresa: só para esses a cobrança é consultada.
     const aceitos = pagina.content.filter((f) => f.status === 'ACEITO')
     const cobrancas = await Promise.all(aceitos.map((f) => api<Pagamento>('GET', `/api/fretes/${f.id}/pagamento`).catch(() => null)))
-    const semPix = new Set(aceitos.filter((_, i) => !cobrancas[i] || cobrancas[i]!.status === 'PENDENTE').map((f) => f.id))
+    const semPix = new Set(aceitos.filter((_, i) => !cobrancas[i] || cobrancas[i]?.status === 'PENDENTE').map((f) => f.id))
     return { fretes: pagina.content, semPix }
   }, [tokens?.empresaId])
 
   const todos = estado.fase === 'pronto' ? estado.dados.fretes : []
-  const visiveis = filtro.status ? todos.filter((f) => filtro.status!.includes(f.status)) : todos
+  const visiveis = filtro.status ? todos.filter((f) => filtro.status?.includes(f.status)) : todos
   const contagem = (st: StatusFrete[] | null) => (st ? todos.filter((f) => st.includes(f.status)).length : todos.length)
 
   return (

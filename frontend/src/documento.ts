@@ -38,7 +38,7 @@ const kb = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
 const mb = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 /** Tamanho do arquivo como o admin pensa nele: "48 KB", "2,3 MB". */
 export const tamanhoArquivo = (bytes: number) =>
-  bytes < 1024 * 1024 ? `${kb.format(Math.max(1, bytes / 1024))} KB` : `${mb.format(bytes / (1024 * 1024))} MB`
+  bytes < 1024 * 1024 ? `${kb.format(Math.max(1, bytes / 1024))}\u00a0KB` : `${mb.format(bytes / (1024 * 1024))}\u00a0MB`
 
 /** Formato pelo tipo do arquivo, que a API confere pelos primeiros bytes. */
 export const formatoArquivo = (contentType: string) =>

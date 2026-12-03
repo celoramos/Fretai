@@ -241,7 +241,7 @@ export function AntesDoPix({ dados, recarregar }: { dados: DadosFrete; recarrega
         )}
         {pago && (
           <div className="pix-c__pago" role="status">
-            <span className="frete-c__estado frete-c__estado--garantido">Pix confirmado: {brl(pagamento!.valorTotal)} guardado</span>
+            <span className="frete-c__estado frete-c__estado--garantido">Pix confirmado: {brl(pagamento?.valorTotal ?? 0)} guardado</span>
             <h2 className="folha__titulo">{quem ? `Fechado com ${primeiro(quem.nome)}` : 'Fechado'}</h2>
             <p className="folha__texto">{quem ? `${primeiro(quem.nome)} já vê o pagamento garantido. No dia ${diaDaSemana(frete.dataColeta)}, vai até a coleta.` : 'O motorista já vê o pagamento garantido.'}</p>
             <button type="button" className="botao botao--primario botao--largo" onClick={() => { setPixAberto(false); recarregar() }}>Acompanhar frete</button>

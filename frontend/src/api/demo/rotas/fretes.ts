@@ -34,8 +34,7 @@ function liberarSaida(f: Frete, saida: Saida, { token }: Autenticado) {
   if (!f.exigirRostoNaSaida) return problema(422, 'Sem conferência', 'Este frete não pede a conferência do rosto na saída.')
   if (f.status !== 'ACEITO') return problema(409, 'Operação não permitida no status atual', 'Para iniciar o transporte, o frete deve estar aceito por um motorista.')
   if (!saida.falhou) return problema(422, 'Nada a liberar', 'Só dá para liberar a saída depois de uma conferência do rosto que falhou.')
-  ;(eventos[f.id] ??= []).push(ev(f.status, 'EM_TRANSITO', token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA', 0,
-    'Saída liberada pelo contratante, sem conferência facial.'))
+  ;(eventos[f.id] ??= []).push({ ...ev(f.status, 'EM_TRANSITO', token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA', 0), observacao: 'Saída liberada pelo contratante, sem conferência facial.' })
   f.status = 'EM_TRANSITO'
   const pg = pagamentos.find((x) => x.freteId === f.id)
   if (pg?.status === 'RETIDO') { pg.status = 'ADIANTAMENTO_LIBERADO'; pg.adiantamentoLiberadoEm = iso(0) }
@@ -66,14 +65,14 @@ export const rotasDeFretes: Rota<Autenticado>[] = [
   {
     metodo: 'GET', caminho: /^\/api\/fretes\/empresa\/([^/]+)$/,
     responder: (_c, m) => {
-      return json(pagina(fretes.filter((f) => f.empresa?.id === m![1]).sort((a, z) => z.criadoEm.localeCompare(a.criadoEm))))
+      return json(pagina(fretes.filter((f) => f.empresa?.id === m[1]).sort((a, z) => z.criadoEm.localeCompare(a.criadoEm))))
     },
   },
   {
     metodo: 'GET', caminho: /^\/api\/fretes\/cliente\/([^/]+)$/,
     responder: ({ token }, m) => {
       if (token !== 'demo-admin' && !(token === 'demo-cliente' && m[1] === U_CLIENTE)) return problema(403, 'Acesso negado', 'Você não tem permissão para esta ação.')
-      return json(pagina(fretes.filter((f) => f.cliente?.id === m![1]).sort((a, z) => z.criadoEm.localeCompare(a.criadoEm))))
+      return json(pagina(fretes.filter((f) => f.cliente?.id === m[1]).sort((a, z) => z.criadoEm.localeCompare(a.criadoEm))))
     },
   },
   {
@@ -96,7 +95,7 @@ export const rotasDeFretes: Rota<Autenticado>[] = [
   {
     caminho: /^\/api\/fretes\/([^/]+)\/(conferencia-facial|saida\/liberacao)$/,
     responder: (c, m) => {
-      const f = fretes.find((x) => x.id === m![1])
+      const f = fretes.find((x) => x.id === m[1])
       if (!f) return problema(404, 'Frete não encontrado', 'Esse frete não existe ou foi removido.')
       const saida = saidaDe(f.id)
       if (m[2] === 'conferencia-facial' && c.metodo === 'GET') return situacaoDaSaida(f, saida)

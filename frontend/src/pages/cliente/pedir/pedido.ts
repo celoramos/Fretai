@@ -98,7 +98,8 @@ export function useRascunho(chaveRascunho: string, params: URLSearchParams) {
     let vivo = true
     api<Frete>('GET', `/api/fretes/${de}`).then((f) => {
       if (!vivo) return
-      const faixa = f.pesoKg == null ? '' : FAIXAS_PESO.find((x) => x.kg != null && f.pesoKg! <= x.kg)?.kg?.toString() ?? MAIS
+      const peso = f.pesoKg
+      const faixa = peso == null ? '' : FAIXAS_PESO.find((x) => x.kg != null && peso <= x.kg)?.kg?.toString() ?? MAIS
       setR((x) => ({
         ...x, coleta: pontaDe(f.coleta), entrega: pontaDe(f.entrega), descricao: f.descricaoCarga ?? '', tipo: f.tipoCarga ?? x.tipo,
         categoria: f.categoriaVeiculo ?? x.categoria, faixa, pesoKg: faixa === MAIS ? String(f.pesoKg) : '',

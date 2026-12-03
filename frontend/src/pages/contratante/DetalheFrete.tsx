@@ -164,7 +164,7 @@ function Comparador({ frete, propostas, aoMudar }: { frete: Frete; propostas: Pr
   // Destaques só fazem sentido com mais de uma proposta para comparar.
   const melhorValor = abertas.length > 1 ? abertas.reduce((a, b) => (b.valor < a.valor ? b : a)).id : null
   const comNota = abertas.filter((p) => mapa[p.motorista.id]?.mediaNotas != null)
-  const melhorReputacao = comNota.length > 1 ? comNota.reduce((a, b) => (mapa[b.motorista.id].mediaNotas! > mapa[a.motorista.id].mediaNotas! ? b : a)).id : null
+  const melhorReputacao = comNota.length > 1 ? comNota.reduce((a, b) => ((mapa[b.motorista.id].mediaNotas ?? 0) > (mapa[a.motorista.id].mediaNotas ?? 0) ? b : a)).id : null
 
   return (
     <>
@@ -322,7 +322,7 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
             <p className="bloco__titulo">Pix copia e cola</p>
             {pagamento.pixCopiaECola && <code className="pix__codigo">{pagamento.pixCopiaECola}</code>}
             <div className="pix__acoes" aria-live="polite">
-              {pagamento.pixCopiaECola && <button type="button" className="botao botao--secundario" onClick={() => copiar(pagamento.pixCopiaECola!)}>{copiado ? 'Copiado' : 'Copiar código'}</button>}
+              {pagamento.pixCopiaECola && <button type="button" className="botao botao--secundario" onClick={() => copiar(pagamento.pixCopiaECola ?? '')}>{copiado ? 'Copiado' : 'Copiar código'}</button>}
               {pagamento.vencimento && <span className="detalhe">Vence {dataHora(pagamento.vencimento)}</span>}
             </div>
           </div>

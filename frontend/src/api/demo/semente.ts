@@ -15,7 +15,14 @@ export const dia = (d: number) => new Date(Date.now() + d * 86_400_000)
 export const iso = (d: number) => dia(d).toISOString()
 export const data = (d: number) => dia(d).toISOString().slice(0, 10)
 
-export function endereco(cidade: string, uf: string, cep: string, logradouro: string, lat: number, lng: number): Endereco {
+/** Endereço de exemplo: sempre com coordenadas, ao contrário do Endereco da API. */
+export type EnderecoComGps = Endereco & { latitude: number; longitude: number }
+
+/** A distância em linha reta que a demonstração usa (graus em km, sem curva da estrada). */
+export const distanciaReta = (a: Endereco, z: Endereco) =>
+  Math.hypot((Number(a.latitude) - Number(z.latitude)) * 111, (Number(a.longitude) - Number(z.longitude)) * 102)
+
+export function endereco({ cidade, uf, cep, logradouro, lat, lng }: { cidade: string; uf: string; cep: string; logradouro: string; lat: number; lng: number }): EnderecoComGps {
   return {
     cep, logradouro, numero: '1200', complemento: null, bairro: 'Distrito Industrial', cidade, uf,
     pontoReferencia: null, enderecoCompleto: `${logradouro}, 1200 - Distrito Industrial, ${cidade}/${uf}`,
@@ -24,7 +31,9 @@ export function endereco(cidade: string, uf: string, cep: string, logradouro: st
 }
 
 /** Endereço de casa, para os fretes do cliente pessoa física (o de cima é de galpão). */
-export function casa(cidade: string, uf: string, cep: string, logradouro: string, numero: string, complemento: string | null, bairro: string, lat: number, lng: number): Endereco {
+export function casa({ cidade, uf, cep, logradouro, numero, complemento, bairro, lat, lng }: {
+  cidade: string; uf: string; cep: string; logradouro: string; numero: string; complemento: string | null; bairro: string; lat: number; lng: number
+}): EnderecoComGps {
   return {
     cep, logradouro, numero, complemento, bairro, cidade, uf, pontoReferencia: null,
     enderecoCompleto: `${logradouro}, ${numero}${complemento ? `, ${complemento}` : ''} - ${bairro}, ${cidade}/${uf}`,
@@ -85,27 +94,27 @@ export function frete(parcial: Partial<Frete> & Pick<Frete, 'id' | 'coleta' | 'e
   }
 }
 
-export const campinas = endereco('Campinas', 'SP', '13069-380', 'Rod. Anhanguera, km 98', -22.85, -47.09)
-export const rio = endereco('Rio de Janeiro', 'RJ', '20931-000', 'Av. Brasil', -22.87, -43.26)
-export const jundiai = endereco('Jundiaí', 'SP', '13213-000', 'Av. Antonio Frederico Ozanan', -23.17, -46.9)
-export const curitiba = endereco('Curitiba', 'PR', '81460-000', 'Rod. BR-116', -25.5, -49.24)
-export const cuiaba = endereco('Cuiabá', 'MT', '78098-000', 'Av. Fernando Corrêa da Costa', -15.6, -56.06)
-export const belem = endereco('Belém', 'PA', '66640-000', 'Rod. Augusto Montenegro', -1.37, -48.45)
-export const sorocaba = endereco('Sorocaba', 'SP', '18087-000', 'Av. Ipanema', -23.47, -47.48)
-export const bh = endereco('Belo Horizonte', 'MG', '31270-000', 'Anel Rodoviário', -19.88, -43.97)
-export const limeira = endereco('Limeira', 'SP', '13486-000', 'Rod. Anhanguera, km 148', -22.58, -47.4)
-export const sjc = endereco('São José dos Campos', 'SP', '12238-000', 'Rod. Presidente Dutra, km 147', -23.2, -45.88)
-export const piracicaba = endereco('Piracicaba', 'SP', '13412-000', 'Av. Comendador Leopoldo Dedini', -22.73, -47.64)
-export const santos = endereco('Santos', 'SP', '11095-000', 'Av. Engenheiro Augusto Barata', -23.93, -46.33)
-export const joinville = endereco('Joinville', 'SC', '89219-000', 'Rua Dona Francisca', -26.26, -48.85)
-export const araucaria = endereco('Araucária', 'PR', '83707-000', 'Rod. do Xisto, km 18', -25.59, -49.4)
+export const campinas = endereco({ cidade: 'Campinas', uf: 'SP', cep: '13069-380', logradouro: 'Rod. Anhanguera, km 98', lat: -22.85, lng: -47.09 })
+export const rio = endereco({ cidade: 'Rio de Janeiro', uf: 'RJ', cep: '20931-000', logradouro: 'Av. Brasil', lat: -22.87, lng: -43.26 })
+export const jundiai = endereco({ cidade: 'Jundiaí', uf: 'SP', cep: '13213-000', logradouro: 'Av. Antonio Frederico Ozanan', lat: -23.17, lng: -46.9 })
+export const curitiba = endereco({ cidade: 'Curitiba', uf: 'PR', cep: '81460-000', logradouro: 'Rod. BR-116', lat: -25.5, lng: -49.24 })
+export const cuiaba = endereco({ cidade: 'Cuiabá', uf: 'MT', cep: '78098-000', logradouro: 'Av. Fernando Corrêa da Costa', lat: -15.6, lng: -56.06 })
+export const belem = endereco({ cidade: 'Belém', uf: 'PA', cep: '66640-000', logradouro: 'Rod. Augusto Montenegro', lat: -1.37, lng: -48.45 })
+export const sorocaba = endereco({ cidade: 'Sorocaba', uf: 'SP', cep: '18087-000', logradouro: 'Av. Ipanema', lat: -23.47, lng: -47.48 })
+export const bh = endereco({ cidade: 'Belo Horizonte', uf: 'MG', cep: '31270-000', logradouro: 'Anel Rodoviário', lat: -19.88, lng: -43.97 })
+export const limeira = endereco({ cidade: 'Limeira', uf: 'SP', cep: '13486-000', logradouro: 'Rod. Anhanguera, km 148', lat: -22.58, lng: -47.4 })
+export const sjc = endereco({ cidade: 'São José dos Campos', uf: 'SP', cep: '12238-000', logradouro: 'Rod. Presidente Dutra, km 147', lat: -23.2, lng: -45.88 })
+export const piracicaba = endereco({ cidade: 'Piracicaba', uf: 'SP', cep: '13412-000', logradouro: 'Av. Comendador Leopoldo Dedini', lat: -22.73, lng: -47.64 })
+export const santos = endereco({ cidade: 'Santos', uf: 'SP', cep: '11095-000', logradouro: 'Av. Engenheiro Augusto Barata', lat: -23.93, lng: -46.33 })
+export const joinville = endereco({ cidade: 'Joinville', uf: 'SC', cep: '89219-000', logradouro: 'Rua Dona Francisca', lat: -26.26, lng: -48.85 })
+export const araucaria = endereco({ cidade: 'Araucária', uf: 'PR', cep: '83707-000', logradouro: 'Rod. do Xisto, km 18', lat: -25.59, lng: -49.4 })
 
 export const exemplo = { coeficientesDeExemplo: true, eixosConsiderados: 5 }
 
-export const cambui = casa('Campinas', 'SP', '13025-320', 'Rua Coronel Quirino', '850', 'Apto 42', 'Cambuí', -22.896, -47.055)
-export const vergueiro = casa('Sorocaba', 'SP', '18035-400', 'Rua Padre Luiz', '311', null, 'Jardim Vergueiro', -23.49, -47.47)
-export const perdizes = casa('São Paulo', 'SP', '05014-000', 'Rua Monte Alegre', '1200', 'Apto 81', 'Perdizes', -23.536, -46.677)
-export const anhangabau = casa('Jundiaí', 'SP', '13208-090', 'Rua do Retiro', '47', 'Casa 2', 'Anhangabaú', -23.18, -46.89)
+export const cambui = casa({ cidade: 'Campinas', uf: 'SP', cep: '13025-320', logradouro: 'Rua Coronel Quirino', numero: '850', complemento: 'Apto 42', bairro: 'Cambuí', lat: -22.896, lng: -47.055 })
+export const vergueiro = casa({ cidade: 'Sorocaba', uf: 'SP', cep: '18035-400', logradouro: 'Rua Padre Luiz', numero: '311', complemento: null, bairro: 'Jardim Vergueiro', lat: -23.49, lng: -47.47 })
+export const perdizes = casa({ cidade: 'São Paulo', uf: 'SP', cep: '05014-000', logradouro: 'Rua Monte Alegre', numero: '1200', complemento: 'Apto 81', bairro: 'Perdizes', lat: -23.536, lng: -46.677 })
+export const anhangabau = casa({ cidade: 'Jundiaí', uf: 'SP', cep: '13208-090', logradouro: 'Rua do Retiro', numero: '47', complemento: 'Casa 2', bairro: 'Anhangabaú', lat: -23.18, lng: -46.89 })
 
 /** Frete pontual do cliente: qualquer veículo, sem carga ANTT e sem piso, como o da API. */
 export function freteCliente(parcial: Partial<Frete> & Pick<Frete, 'id' | 'coleta' | 'entrega'>): Frete {
@@ -214,22 +223,24 @@ export const fretes: Frete[] = [
 export const distanciaDaBase: Record<string, number> = { f1: 6, f3: 1290, f4: 46, f5: 22, f10: 38, f12: 4, f15: 12, f19: 18 }
 
 export const propostas: Proposta[] = [
-  proposta('p1', 'f1', M1, 'v1', 4850, 40, -0.5),
-  proposta('p2', 'f1', M2, 'v3', 4600, 30, -0.3, 'Posso carregar amanhã cedo.'),
-  proposta('p3', 'f1', M3, 'v4', 4390, 50, -0.1),
-  { ...proposta('p4', 'f2', M1, 'v1', 5100, 40, -2.2), status: 'ACEITA', respondidaEm: iso(-2) },
-  { ...proposta('p5', 'f6', M1, 'v1', 2900, 50, -0.4), status: 'ACEITA', respondidaEm: iso(-0.2) },
-  { ...proposta('p6', 'f8', M1, 'v1', 2300, 40, -2.6), status: 'ACEITA', respondidaEm: iso(-2.5) },
-  proposta('p7', 'f12', M3, 'v5', 850, 30, -0.4, 'Levo um ajudante para carregar. A geladeira vai em pé.'),
-  proposta('p8', 'f12', M2, 'v6', 980, 0, -0.2),
-  { ...proposta('p9', 'f13', M2, 'v6', 750, 30, -1.5), status: 'ACEITA', respondidaEm: iso(-0.1) },
-  { ...proposta('p10', 'f14', M3, 'v5', 380, 30, -4.8), status: 'ACEITA', respondidaEm: iso(-4.5) },
-  { ...proposta('p11', 'f20', M1, 'v1', 3200, 40, -8.8), status: 'ACEITA', respondidaEm: iso(-8.5) },
-  { ...proposta('p12', 'f21', M1, 'v1', 4100, 30, -44.5), status: 'ACEITA', respondidaEm: iso(-44) },
-  { ...proposta('p13', 'f22', M1, 'v1', 6800, 30, -19.5), status: 'ACEITA', respondidaEm: iso(-19) },
+  proposta({ id: 'p1', freteId: 'f1', motoristaId: M1, veiculoId: 'v1', valor: 4850, adiant: 40, quando: -0.5 }),
+  proposta({ id: 'p2', freteId: 'f1', motoristaId: M2, veiculoId: 'v3', valor: 4600, adiant: 30, quando: -0.3, obs: 'Posso carregar amanhã cedo.' }),
+  proposta({ id: 'p3', freteId: 'f1', motoristaId: M3, veiculoId: 'v4', valor: 4390, adiant: 50, quando: -0.1 }),
+  { ...proposta({ id: 'p4', freteId: 'f2', motoristaId: M1, veiculoId: 'v1', valor: 5100, adiant: 40, quando: -2.2 }), status: 'ACEITA', respondidaEm: iso(-2) },
+  { ...proposta({ id: 'p5', freteId: 'f6', motoristaId: M1, veiculoId: 'v1', valor: 2900, adiant: 50, quando: -0.4 }), status: 'ACEITA', respondidaEm: iso(-0.2) },
+  { ...proposta({ id: 'p6', freteId: 'f8', motoristaId: M1, veiculoId: 'v1', valor: 2300, adiant: 40, quando: -2.6 }), status: 'ACEITA', respondidaEm: iso(-2.5) },
+  proposta({ id: 'p7', freteId: 'f12', motoristaId: M3, veiculoId: 'v5', valor: 850, adiant: 30, quando: -0.4, obs: 'Levo um ajudante para carregar. A geladeira vai em pé.' }),
+  proposta({ id: 'p8', freteId: 'f12', motoristaId: M2, veiculoId: 'v6', valor: 980, adiant: 0, quando: -0.2 }),
+  { ...proposta({ id: 'p9', freteId: 'f13', motoristaId: M2, veiculoId: 'v6', valor: 750, adiant: 30, quando: -1.5 }), status: 'ACEITA', respondidaEm: iso(-0.1) },
+  { ...proposta({ id: 'p10', freteId: 'f14', motoristaId: M3, veiculoId: 'v5', valor: 380, adiant: 30, quando: -4.8 }), status: 'ACEITA', respondidaEm: iso(-4.5) },
+  { ...proposta({ id: 'p11', freteId: 'f20', motoristaId: M1, veiculoId: 'v1', valor: 3200, adiant: 40, quando: -8.8 }), status: 'ACEITA', respondidaEm: iso(-8.5) },
+  { ...proposta({ id: 'p12', freteId: 'f21', motoristaId: M1, veiculoId: 'v1', valor: 4100, adiant: 30, quando: -44.5 }), status: 'ACEITA', respondidaEm: iso(-44) },
+  { ...proposta({ id: 'p13', freteId: 'f22', motoristaId: M1, veiculoId: 'v1', valor: 6800, adiant: 30, quando: -19.5 }), status: 'ACEITA', respondidaEm: iso(-19) },
 ]
 
-export function proposta(id: string, freteId: string, motoristaId: string, veiculoId: string, valor: number, adiant: number, quando: number, obs: string | null = null): Proposta {
+export function proposta({ id, freteId, motoristaId, veiculoId, valor, adiant, quando, obs = null }: {
+  id: string; freteId: string; motoristaId: string; veiculoId: string; valor: number; adiant: number; quando: number; obs?: string | null
+}): Proposta {
   return {
     id, freteId, motorista: { id: motoristaId, nome: perfisMotorista[motoristaId].nome }, veiculo: resumoVeiculo(veiculoId),
     autorPapel: 'MOTORISTA', valor, adiantamentoPercentual: adiant, valorAdiantamento: Math.round(valor * adiant) / 100,
@@ -265,30 +276,31 @@ export function pagamento(freteId: string, total: number, adiant: number, status
 
 export const eventos: Record<string, EventoFrete[]> = {
   f1: [ev(null, 'PUBLICADO', 'EMPRESA', -1), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -0.5)],
-  f2: [ev(null, 'PUBLICADO', 'EMPRESA', -3), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -2.2), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -2), ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -1, 'Saída da coleta às 6h10.')],
+  f2: [ev(null, 'PUBLICADO', 'EMPRESA', -3), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -2.2), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -2), { ...ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -1), observacao: 'Saída da coleta às 6h10.' }],
   f6: [ev(null, 'PUBLICADO', 'EMPRESA', -1), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -0.4), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -0.2)],
   f7: [ev(null, 'PUBLICADO', 'EMPRESA', -12), ev('PUBLICADO', 'ACEITO', 'EMPRESA', -11), ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -10), ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -8), ev('ENTREGUE', 'PAGO', null, -7)],
   f12: [ev(null, 'PUBLICADO', 'CLIENTE', -0.6), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -0.4)],
   f13: [ev(null, 'PUBLICADO', 'CLIENTE', -2), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -1.5), ev('PROPOSTA_ENVIADA', 'ACEITO', 'CLIENTE', -0.1)],
   f14: [ev(null, 'PUBLICADO', 'CLIENTE', -5), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -4.8), ev('PROPOSTA_ENVIADA', 'ACEITO', 'CLIENTE', -4.5),
-    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -1), ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -0.3, 'Canhoto digital: recebido por Lúcia Andrade.')],
+    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -1), { ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -0.3), observacao: 'Canhoto digital: recebido por Lúcia Andrade.' }],
   f15: [ev(null, 'PUBLICADO', 'CLIENTE', -0.05)],
-  f16: [ev(null, 'PUBLICADO', 'CLIENTE', -3), ev('PUBLICADO', 'ACEITO', 'MOTORISTA', -2.5), ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -0.1, 'Saída da coleta às 8h.')],
+  f16: [ev(null, 'PUBLICADO', 'CLIENTE', -3), ev('PUBLICADO', 'ACEITO', 'MOTORISTA', -2.5), { ...ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -0.1), observacao: 'Saída da coleta às 8h.' }],
   f17: [ev(null, 'PUBLICADO', 'CLIENTE', -16), ev('PUBLICADO', 'ACEITO', 'MOTORISTA', -15.5), ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -14.2),
-    ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -14, 'Canhoto digital: recebido por Paula Andrade.'), ev('ENTREGUE', 'PAGO', null, -13)],
-  f18: [ev(null, 'PUBLICADO', 'CLIENTE', -9), ev('PUBLICADO', 'CANCELADO', 'CLIENTE', -8.8, 'Vou mudar a data')],
+    { ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -14), observacao: 'Canhoto digital: recebido por Paula Andrade.' }, ev('ENTREGUE', 'PAGO', null, -13)],
+  f18: [ev(null, 'PUBLICADO', 'CLIENTE', -9), { ...ev('PUBLICADO', 'CANCELADO', 'CLIENTE', -8.8), observacao: 'Vou mudar a data' }],
   f19: [ev(null, 'PUBLICADO', 'EMPRESA', -0.4)],
   f20: [ev(null, 'PUBLICADO', 'EMPRESA', -9), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -8.8), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -8.5),
-    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -7), ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -6, 'Canhoto digital: recebido por Sérgio Nunes.'), ev('ENTREGUE', 'PAGO', null, -5)],
+    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -7), { ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -6), observacao: 'Canhoto digital: recebido por Sérgio Nunes.' }, ev('ENTREGUE', 'PAGO', null, -5)],
   f21: [ev(null, 'PUBLICADO', 'EMPRESA', -45), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -44.5), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -44),
-    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -42), ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -41, 'Canhoto digital: recebido por Débora Lins.'), ev('ENTREGUE', 'PAGO', null, -40)],
+    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -42), { ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -41), observacao: 'Canhoto digital: recebido por Débora Lins.' }, ev('ENTREGUE', 'PAGO', null, -40)],
   f22: [ev(null, 'PUBLICADO', 'EMPRESA', -20), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -19.5), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -19),
-    ev('ACEITO', 'CANCELADO', 'EMPRESA', -18, 'A carga não ficou pronta na data')],
+    { ...ev('ACEITO', 'CANCELADO', 'EMPRESA', -18), observacao: 'A carga não ficou pronta na data' }],
   f8: [ev(null, 'PUBLICADO', 'EMPRESA', -3), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -2.6), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -2.5),
-    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -1), ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -0.2, 'Canhoto digital: recebido por Carlos Mendes.')],
+    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -1), { ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -0.2), observacao: 'Canhoto digital: recebido por Carlos Mendes.' }],
 }
-export function ev(de: StatusFrete | null, para: StatusFrete, papel: EventoFrete['autorPapel'], quando: number, observacao: string | null = null): EventoFrete {
-  return { de, para, autorId: null, autorPapel: papel, observacao, ocorridoEm: iso(quando) }
+/** Um evento do histórico; a observação, quando há, entra por cima: { ...ev(...), observacao }. */
+export function ev(de: StatusFrete | null, para: StatusFrete, papel: EventoFrete['autorPapel'], quando: number): EventoFrete {
+  return { de, para, autorId: null, autorPapel: papel, observacao: null, ocorridoEm: iso(quando) }
 }
 
 export function registrar(id: string, de: StatusFrete, para: StatusFrete, papel: EventoFrete['autorPapel']) {

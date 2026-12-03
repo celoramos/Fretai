@@ -22,7 +22,7 @@ export const rotasDeNegociacao: Rota<Autenticado>[] = [
   {
     metodo: 'POST', caminho: /^\/api\/propostas\/([^/]+)\/(aceite|recusa)$/,
     responder: (_c, m) => {
-      const pr = propostas.find((x) => x.id === m![1])
+      const pr = propostas.find((x) => x.id === m[1])
       if (!pr) return problema(404, 'Proposta não encontrada', 'Essa proposta não existe.')
       if (pr.status !== 'ENVIADA') return problema(409, 'Proposta já respondida', 'Essa proposta já foi respondida.')
       pr.respondidaEm = iso(0)
@@ -42,7 +42,7 @@ export const rotasDeNegociacao: Rota<Autenticado>[] = [
   {
     metodo: 'POST', caminho: /^\/api\/propostas\/([^/]+)\/retirada$/,
     responder: (_c, m) => {
-      const pr = propostas.find((x) => x.id === m![1])
+      const pr = propostas.find((x) => x.id === m[1])
       if (!pr) return problema(404, 'Proposta não encontrada', 'Essa proposta não existe.')
       if (pr.status !== 'ENVIADA') return problema(409, 'Proposta já respondida', 'Essa proposta já foi respondida.')
       Object.assign(pr, { status: 'RETIRADA', respondidaEm: iso(0) })
@@ -62,7 +62,7 @@ export const rotasDeNegociacao: Rota<Autenticado>[] = [
   {
     caminho: /^\/api\/documentos\/([^/]+)\/(link|acessos)$/,
     responder: (c, m) => {
-      const doc = documentos.find((x) => x.id === m![1])
+      const doc = documentos.find((x) => x.id === m[1])
       if (!doc) return problema(404, 'Documento não encontrado', 'Esse documento não existe.')
       if (c.metodo === 'GET' && m[2] === 'acessos') return acessosDoDocumento(doc, c)
       if (c.metodo === 'POST' && m[2] === 'link') return linkDoDocumento(doc, c)
