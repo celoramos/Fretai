@@ -192,23 +192,23 @@ function AvisoDoLogin({ problema }: { problema: Problema }) {
 
 function PreencherDemo({ preencher }: { preencher: (conta: string) => void }) {
   return (
-      <div className="entrar__demo">
-        <p>Demonstração: senha <code>demo123</code>.</p>
-        <div className="entrar__demo-botoes">
-          <button type="button" className="botao botao--secundario" onClick={() => preencher('motorista@demo.fretai')}>
-            Preencher motorista
-          </button>
-          <button type="button" className="botao botao--secundario" onClick={() => preencher('empresa@demo.fretai')}>
-            Preencher empresa
-          </button>
-          <button type="button" className="botao botao--secundario" onClick={() => preencher('cliente@demo.fretai')}>
-            Preencher cliente
-          </button>
-          <button type="button" className="botao botao--secundario" onClick={() => preencher('admin@demo.fretai')}>
-            Preencher administrador
-          </button>
-        </div>
+    <div className="entrar__demo">
+      <p>Demonstração: senha <code>demo123</code>.</p>
+      <div className="entrar__demo-botoes">
+        <button type="button" className="botao botao--secundario" onClick={() => preencher('motorista@demo.fretai')}>
+          Preencher motorista
+        </button>
+        <button type="button" className="botao botao--secundario" onClick={() => preencher('empresa@demo.fretai')}>
+          Preencher empresa
+        </button>
+        <button type="button" className="botao botao--secundario" onClick={() => preencher('cliente@demo.fretai')}>
+          Preencher cliente
+        </button>
+        <button type="button" className="botao botao--secundario" onClick={() => preencher('admin@demo.fretai')}>
+          Preencher administrador
+        </button>
       </div>
+    </div>
   )
 }
 

@@ -56,16 +56,7 @@ export function Perfil() {
     <div className="perfil-m">
       {computador ? <h1 className="titulo-pagina meus-m__titulo">Perfil</h1> : <CabecalhoPagina titulo="Perfil"><BotaoTema /></CabecalhoPagina>}
 
-      <section className="perfil-m__voce" aria-label="Você">
-        <Avatar nome={motorista.nome} grande />
-        <span className="quem__texto">
-          <strong>{motorista.nome}</strong>
-          {reputacao && <span>{reputacao.mediaNotas != null ? `Nota ${reputacao.mediaNotas.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}` : 'Sem nota ainda'} · {reputacao.fretesConcluidos} {reputacao.fretesConcluidos === 1 ? 'frete' : 'fretes'}</span>}
-          <span className={docs.length >= 2 ? 'perfil-m__docs perfil-m__docs--ok' : 'perfil-m__docs'}>
-            {docs.length >= 2 ? 'CNH e CRLV conferidos' : docs.length === 1 ? `${docs[0]} conferida; falta ${docs[0] === 'CNH' ? 'o CRLV' : 'a CNH'}` : 'Documentos ainda não conferidos'}
-          </span>
-        </span>
-      </section>
+      <Voce motorista={motorista} reputacao={reputacao} docs={docs} />
 
       <div className="perfil-m__grade">
         <Contato motorista={motorista} />
@@ -73,19 +64,41 @@ export function Perfil() {
         <Veiculos motoristaId={motorista.id} veiculos={veiculos} aoMudar={recarregar} />
         <Avisos motorista={motorista} />
         <ConferirRosto motoristaId={motorista.id} />
-        <Bloco id="t-docs" titulo="Documentos">
-          <ul className="perfil-m__lista">
-            {['CNH', 'CRLV'].map((d) => (
-              <li key={d} className="perfil-m__linha"><span>{d}</span><span className={docs.includes(d) ? 'perfil-m__ok' : 'perfil-m__pendente'}>{docs.includes(d) ? 'Conferido' : 'Pendente'}</span></li>
-            ))}
-          </ul>
-          <p className="frete-c__texto--menor">A CNH e o CRLV vão em cada frete fechado, pela tela do frete. Um administrador confere antes do primeiro frete.</p>
-          <Link to="/motorista/meus-fretes" className="botao botao--secundario">Enviar pelos meus fretes</Link>
-        </Bloco>
+        <DocumentosConferidos docs={docs} />
       </div>
 
       <button type="button" className="botao botao--secundario botao--largo perfil-m__sair" onClick={async () => { await sair(); navegar('/entrar') }}>Sair</button>
     </div>
+  )
+}
+
+/** Quem é o motorista, como a empresa vê: nota, fretes e documentos conferidos. */
+function Voce({ motorista, reputacao, docs }: { motorista: Motorista; reputacao: PerfilMotorista | null; docs: string[] }) {
+  return (
+    <section className="perfil-m__voce" aria-label="Você">
+      <Avatar nome={motorista.nome} grande />
+      <span className="quem__texto">
+        <strong>{motorista.nome}</strong>
+        {reputacao && <span>{reputacao.mediaNotas != null ? `Nota ${reputacao.mediaNotas.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}` : 'Sem nota ainda'} · {reputacao.fretesConcluidos} {reputacao.fretesConcluidos === 1 ? 'frete' : 'fretes'}</span>}
+        <span className={docs.length >= 2 ? 'perfil-m__docs perfil-m__docs--ok' : 'perfil-m__docs'}>
+          {docs.length >= 2 ? 'CNH e CRLV conferidos' : docs.length === 1 ? `${docs[0]} conferida; falta ${docs[0] === 'CNH' ? 'o CRLV' : 'a CNH'}` : 'Documentos ainda não conferidos'}
+        </span>
+      </span>
+    </section>
+  )
+}
+
+function DocumentosConferidos({ docs }: { docs: string[] }) {
+  return (
+    <Bloco id="t-docs" titulo="Documentos">
+      <ul className="perfil-m__lista">
+        {['CNH', 'CRLV'].map((d) => (
+          <li key={d} className="perfil-m__linha"><span>{d}</span><span className={docs.includes(d) ? 'perfil-m__ok' : 'perfil-m__pendente'}>{docs.includes(d) ? 'Conferido' : 'Pendente'}</span></li>
+        ))}
+      </ul>
+      <p className="frete-c__texto--menor">A CNH e o CRLV vão em cada frete fechado, pela tela do frete. Um administrador confere antes do primeiro frete.</p>
+      <Link to="/motorista/meus-fretes" className="botao botao--secundario">Enviar pelos meus fretes</Link>
+    </Bloco>
   )
 }
 
@@ -202,29 +215,43 @@ function ChavePix({ motorista }: { motorista: Motorista }) {
             {erro && <p id="chavePix-erro" className="campo__erro">{erro}</p>}
           </div>
         </div>
-        {motorista.temSenha ? (
-          <>
-            <div className="campo">
-              <label htmlFor="senhaPix" className="campo__rotulo">Sua senha</label>
-              <input id="senhaPix" type="password" className="campo__entrada" autoComplete="current-password" maxLength={72} aria-required="true"
-                value={senha} onChange={(e) => { setSenha(e.target.value); setErroProva(null) }}
-                aria-invalid={erroProva ? true : undefined} aria-describedby={erroProva ? 'senhaPix-erro' : 'senhaPix-ajuda'} />
-              {erroProva
-                ? <p id="senhaPix-erro" className="campo__erro">{erroProva}</p>
-                : <p id="senhaPix-ajuda" className="campo__ajuda">A senha confirma que é você: a chave decide para onde vai o seu dinheiro.</p>}
-            </div>
-            <button type="submit" className="botao botao--secundario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar chave Pix'}</button>
-          </>
-        ) : (
-          <div className="campo">
-            <p className="campo__ajuda">Para salvar, confirme que é você com a conta Google que você usa para entrar.</p>
-            {enviando ? <p role="status" className="campo__ajuda">Salvando…</p> : <BotaoGoogle texto="continue_with" aoReceber={confirmarComGoogle} />}
-            {erroProva && <p className="campo__erro" role="alert">{erroProva}</p>}
-          </div>
-        )}
+        {motorista.temSenha
+          ? <ProvaComSenha senha={senha} setSenha={setSenha} erroProva={erroProva} setErroProva={setErroProva} enviando={enviando} />
+          : <ProvaComGoogle enviando={enviando} erroProva={erroProva} confirmarComGoogle={confirmarComGoogle} />}
         {acabouDeSalvar && <p role="status" className="perfil-m__ok">Chave salva. O dinheiro dos fretes vai para ela.</p>}
       </form>
     </Bloco>
+  )
+}
+
+/** Quem tem senha confirma a troca da chave com ela. */
+function ProvaComSenha({ senha, setSenha, erroProva, setErroProva, enviando }: {
+  senha: string; setSenha: (s: string) => void; erroProva: string | null; setErroProva: (e: string | null) => void; enviando: boolean
+}) {
+  return (
+    <>
+      <div className="campo">
+        <label htmlFor="senhaPix" className="campo__rotulo">Sua senha</label>
+        <input id="senhaPix" type="password" className="campo__entrada" autoComplete="current-password" maxLength={72} aria-required="true"
+          value={senha} onChange={(e) => { setSenha(e.target.value); setErroProva(null) }}
+          aria-invalid={erroProva ? true : undefined} aria-describedby={erroProva ? 'senhaPix-erro' : 'senhaPix-ajuda'} />
+        {erroProva
+          ? <p id="senhaPix-erro" className="campo__erro">{erroProva}</p>
+          : <p id="senhaPix-ajuda" className="campo__ajuda">A senha confirma que é você: a chave decide para onde vai o seu dinheiro.</p>}
+      </div>
+      <button type="submit" className="botao botao--secundario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar chave Pix'}</button>
+    </>
+  )
+}
+
+/** Quem entra só com o Google confirma a troca com a conta Google. */
+function ProvaComGoogle({ enviando, erroProva, confirmarComGoogle }: { enviando: boolean; erroProva: string | null; confirmarComGoogle: (credencial: string) => void }) {
+  return (
+    <div className="campo">
+      <p className="campo__ajuda">Para salvar, confirme que é você com a conta Google que você usa para entrar.</p>
+      {enviando ? <p role="status" className="campo__ajuda">Salvando…</p> : <BotaoGoogle texto="continue_with" aoReceber={confirmarComGoogle} />}
+      {erroProva && <p className="campo__erro" role="alert">{erroProva}</p>}
+    </div>
   )
 }
 

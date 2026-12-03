@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api/cliente'
-import type { Contato, EventoFrete, FotoCarga, Frete, Pagamento, Pagina, PerfilEmpresa, Proposta } from '../../api/tipos'
+import type { Contato, EventoFrete, FotoCarga, Frete, Pagamento, Pagina, PerfilEmpresa, Proposta, Tokens } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { exigenciaDoFrete, tituloDoFrete } from '../../compatibilidade'
 import { Avaliar } from '../../components/Avaliar'
@@ -48,102 +48,23 @@ export function FreteMotorista() {
   if (estado.fase === 'erro') return <div className="frete-m"><ErroCarga problema={estado.problema} tentarDeNovo={recarregar} /></div>
 
   const { frete, eventos, perfil, minha, fotos } = estado.dados
-  const meu = frete.motorista?.id === tokens?.usuarioId
-  const aberto = frete.status === 'PUBLICADO' || frete.status === 'PROPOSTA_ENVIADA'
-  const fechado = meu && ['ACEITO', 'EM_TRANSITO', 'ENTREGUE'].includes(frete.status)
-  const valor = frete.valorAcordado ?? frete.valorTotal ?? frete.valor
+  const { meu, aberto, fechado, valor } = vistaDoFrete(frete, tokens?.usuarioId)
   const quem = contratante(frete)
   const titulo = tituloDoFrete(frete)
 
   return (
     <div className="frete-m">
-      {computador
-        ? <div className="pedido__topo"><Link to={meu ? '/motorista/meus-fretes' : '/motorista'} className="voltar">{meu ? 'Meus fretes' : 'Fretes perto'}</Link><h1 className="titulo-pagina">{titulo}</h1></div>
-        : <CabecalhoPagina titulo={titulo} voltar={meu ? '/motorista/meus-fretes' : '/motorista'} />}
+      <TopoDoFrete computador={computador} meu={meu} titulo={titulo} />
 
       <div className="frete-m__colunas">
         <div className="frete-m__corpo">
-          <section className="frete-m__bloco" aria-label="Rota">
-            <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} grande />
-            <p className="frete-m__quando">
-              {maiuscula(diaDaSemana(frete.dataColeta))}
-              {frete.feriado ? ` · feriado${frete.nomeFeriado ? ` (${frete.nomeFeriado})` : ''}` : ''}{frete.domingo ? ' · domingo' : ''}
-            </p>
-          </section>
-
-          <section className="frete-m__bloco" aria-label="Valor">
-            {valor == null || (frete.valorACombinar && !frete.valorAcordado) ? (
-              <p className="card-frete__combinar">A combinar</p>
-            ) : (
-              <div className="frete-m__numeros">
-                <Valor valor={valor} tamanho="grande" />
-                <span className="frete-m__de">{frete.valorAcordado ? 'valor fechado' : `oferta ${frete.cliente ? 'de quem pediu' : `d${quem.quem}`}`}</span>
-                {frete.distanciaKm ? <span className="card-frete__porkm">R$&nbsp;{porKm(valor, frete.distanciaKm)}/km</span> : null}
-              </div>
-            )}
-            <ChipPiso preco={frete.preco} valor={valor} />
-            {aberto && <p className="frete-c__texto--menor">Quando vocês fecham, {quem.quem} paga por Pix. O dinheiro fica guardado e vai para você depois da entrega confirmada.</p>}
-            {frete.distanciaKm != null && (
-              <Link className="frete-m__conta" to={`/motorista/calculadora?${new URLSearchParams(Object.entries({
-                km: String(frete.distanciaKm), valor: valor != null ? String(valor) : '', carga: frete.tipoCargaAntt ?? '',
-                eixos: frete.preco?.eixosConsiderados != null ? String(frete.preco.eixosConsiderados) : '',
-              }).filter(([, v]) => v))}`}>Esse frete paga a viagem? Fazer a conta</Link>
-            )}
-            {frete.preco?.acimaDaMedia && (
-              <Aviso tom="alerta" titulo="Valor muito acima da média desta rota.">Golpe comum: valor alto para atrair motorista. Confira {quem.quem} antes de carregar.</Aviso>
-            )}
-          </section>
-
-          <section className="frete-m__bloco" aria-labelledby="t-carga">
-            <h2 id="t-carga">O que vai</h2>
-            {frete.descricaoCarga && <p>{frete.descricaoCarga}{frete.especieCarga ? ` · ${frete.especieCarga}` : ''}</p>}
-            <p className="frete-c__texto--menor">
-              {[frete.pesoKg != null ? faixaDoPeso(frete.pesoKg) : null, exigenciaDoFrete(frete).toLowerCase(), frete.tipoCargaAntt ? carga(frete.tipoCargaAntt) : null,
-                frete.exigeRastreador ? 'rastreador obrigatório' : null, frete.exigirRostoNaSaida ? 'pede rosto na saída' : null].filter(Boolean).join(' · ')}
-            </p>
-            {fotos.length > 0 && (
-              <ul className="frete-m__fotos" aria-label="Fotos da carga">
-                {fotos.map((f, i) => <li key={f.id}><a href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt={`Foto ${i + 1} da carga`} /></a></li>)}
-              </ul>
-            )}
-          </section>
-
-          <section className="frete-m__bloco" aria-labelledby="t-quem">
-            <h2 id="t-quem">{frete.cliente ? 'Cliente' : frete.publicadoPorAgenciador ? 'Agenciador' : 'Empresa'}</h2>
-            {frete.cliente
-              ? <p>{abreviado(frete.cliente.nome)} · pessoa física</p>
-              : <Reputacao nome={frete.empresa?.razaoSocial ?? quem.nome} perfil={perfil ?? undefined} />}
-            {perfil && <p className="frete-c__texto--menor">Na plataforma desde {new Date(perfil.naPlataformaDesde).getFullYear()} · {contar(perfil.fretesConcluidos, 'frete concluído', 'fretes concluídos')}</p>}
-            {fechado && (
-              <div className="frete-m__enderecos">
-                <p>Coleta: {frete.coleta.enderecoCompleto}</p>
-                <p>Entrega: {frete.entrega.enderecoCompleto}</p>
-                {frete.nomeDestinatario && <p>Quem recebe: {frete.nomeDestinatario}{frete.telefoneDestinatario && <> · <a href={`tel:${frete.telefoneDestinatario.replace(/\D/g, '')}`}>{frete.telefoneDestinatario}</a></>}</p>}
-                <WhatsApp freteId={frete.id} nome={nomeCurto(frete)} />
-              </div>
-            )}
-          </section>
-
-          {meu && !aberto && frete.status !== 'CANCELADO' && (
-            <section className="frete-m__bloco" aria-labelledby="t-andamento">
-              <h2 id="t-andamento">Andamento</h2>
-              <Marcos status={frete.status} eventos={eventos} visao="motorista" orientacao="vertical" motivoCancelamento={frete.motivoCancelamento} />
-            </section>
-          )}
-
-          {meu && (frete.status === 'ENTREGUE' || frete.status === 'PAGO') && (
-            <section className="frete-m__bloco" aria-labelledby="t-avaliacao">
-              <h2 id="t-avaliacao">Como foi com {nomeCurto(frete)}?</h2>
-              <Avaliar freteId={frete.id} lado="MOTORISTA" nomeAvaliado={quem.nome} perguntaNoTitulo />
-            </section>
-          )}
-
-          {tokens && (minha || (meu && (frete.status === 'ACEITO' || frete.status === 'EM_TRANSITO'))) && (
-            <section className="frete-m__bloco" aria-labelledby="t-documentos">
-              <h2 id="t-documentos">Seus documentos para {quem.nome}</h2>
-              <DocumentosDoMotorista freteId={frete.id} motoristaId={tokens.usuarioId} />
-            </section>
-          )}
+          <BlocoRota frete={frete} />
+          <BlocoValor frete={frete} valor={valor} quem={quem} aberto={aberto} />
+          <BlocoCarga frete={frete} fotos={fotos} />
+          <BlocoQuem frete={frete} perfil={perfil} quem={quem} fechado={fechado} />
+          <Andamento frete={frete} eventos={eventos} meu={meu} aberto={aberto} />
+          <AvaliacaoDoFrete frete={frete} meu={meu} quem={quem} />
+          <SeusDocumentos frete={frete} tokens={tokens} meu={meu} minha={minha} quem={quem} />
 
           {meu && ['EM_TRANSITO', 'ENTREGUE', 'PAGO'].includes(frete.status) && <FretesDeVolta frete={frete} />}
         </div>
@@ -153,6 +74,152 @@ export function FreteMotorista() {
         </aside>
       </div>
     </div>
+  )
+}
+
+type Quem = ReturnType<typeof contratante>
+
+/** O que muda a tela: se o frete é deste motorista, se ainda está aberto, se já fechou com ele e o valor. */
+function vistaDoFrete(frete: Frete, usuarioId: string | undefined) {
+  const meu = frete.motorista?.id === usuarioId
+  return {
+    meu,
+    aberto: frete.status === 'PUBLICADO' || frete.status === 'PROPOSTA_ENVIADA',
+    fechado: meu && ['ACEITO', 'EM_TRANSITO', 'ENTREGUE'].includes(frete.status),
+    valor: frete.valorAcordado ?? frete.valorTotal ?? frete.valor,
+  }
+}
+
+function TopoDoFrete({ computador, meu, titulo }: { computador: boolean; meu: boolean; titulo: string }) {
+  return computador
+    ? <div className="pedido__topo"><Link to={meu ? '/motorista/meus-fretes' : '/motorista'} className="voltar">{meu ? 'Meus fretes' : 'Fretes perto'}</Link><h1 className="titulo-pagina">{titulo}</h1></div>
+    : <CabecalhoPagina titulo={titulo} voltar={meu ? '/motorista/meus-fretes' : '/motorista'} />
+}
+
+function BlocoRota({ frete }: { frete: Frete }) {
+  return (
+    <section className="frete-m__bloco" aria-label="Rota">
+      <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} grande />
+      <p className="frete-m__quando">
+        {maiuscula(diaDaSemana(frete.dataColeta))}
+        {frete.feriado ? ` · feriado${frete.nomeFeriado ? ` (${frete.nomeFeriado})` : ''}` : ''}{frete.domingo ? ' · domingo' : ''}
+      </p>
+    </section>
+  )
+}
+
+function BlocoValor({ frete, valor, quem, aberto }: { frete: Frete; valor: number | null; quem: Quem; aberto: boolean }) {
+  return (
+    <section className="frete-m__bloco" aria-label="Valor">
+      <ValorDoFrete frete={frete} valor={valor} quem={quem} />
+      <ChipPiso preco={frete.preco} valor={valor} />
+      {aberto && <p className="frete-c__texto--menor">Quando vocês fecham, {quem.quem} paga por Pix. O dinheiro fica guardado e vai para você depois da entrega confirmada.</p>}
+      <LinkDaCalculadora frete={frete} valor={valor} />
+      {frete.preco?.acimaDaMedia && (
+        <Aviso tom="alerta" titulo="Valor muito acima da média desta rota.">Golpe comum: valor alto para atrair motorista. Confira {quem.quem} antes de carregar.</Aviso>
+      )}
+    </section>
+  )
+}
+
+function ValorDoFrete({ frete, valor, quem }: { frete: Frete; valor: number | null; quem: Quem }) {
+  if (valor == null || (frete.valorACombinar && !frete.valorAcordado)) return <p className="card-frete__combinar">A combinar</p>
+  return (
+    <div className="frete-m__numeros">
+      <Valor valor={valor} tamanho="grande" />
+      <span className="frete-m__de">{frete.valorAcordado ? 'valor fechado' : `oferta ${frete.cliente ? 'de quem pediu' : `d${quem.quem}`}`}</span>
+      {frete.distanciaKm ? <span className="card-frete__porkm">R$&nbsp;{porKm(valor, frete.distanciaKm)}/km</span> : null}
+    </div>
+  )
+}
+
+/** A calculadora já preenchida com a distância, o valor, a carga e os eixos deste frete. */
+function LinkDaCalculadora({ frete, valor }: { frete: Frete; valor: number | null }) {
+  if (frete.distanciaKm == null) return null
+  return (
+    <Link className="frete-m__conta" to={`/motorista/calculadora?${new URLSearchParams(Object.entries({
+      km: String(frete.distanciaKm), valor: valor != null ? String(valor) : '', carga: frete.tipoCargaAntt ?? '',
+      eixos: frete.preco?.eixosConsiderados != null ? String(frete.preco.eixosConsiderados) : '',
+    }).filter(([, v]) => v))}`}>Esse frete paga a viagem? Fazer a conta</Link>
+  )
+}
+
+/** Peso, caminhão, tipo de carga e exigências, numa linha. */
+function detalhesDaCarga(frete: Frete) {
+  return [frete.pesoKg != null ? faixaDoPeso(frete.pesoKg) : null, exigenciaDoFrete(frete).toLowerCase(), frete.tipoCargaAntt ? carga(frete.tipoCargaAntt) : null,
+    frete.exigeRastreador ? 'rastreador obrigatório' : null, frete.exigirRostoNaSaida ? 'pede rosto na saída' : null].filter(Boolean).join(' · ')
+}
+
+function BlocoCarga({ frete, fotos }: { frete: Frete; fotos: FotoCarga[] }) {
+  return (
+    <section className="frete-m__bloco" aria-labelledby="t-carga">
+      <h2 id="t-carga">O que vai</h2>
+      {frete.descricaoCarga && <p>{frete.descricaoCarga}{frete.especieCarga ? ` · ${frete.especieCarga}` : ''}</p>}
+      <p className="frete-c__texto--menor">
+        {detalhesDaCarga(frete)}
+      </p>
+      {fotos.length > 0 && (
+        <ul className="frete-m__fotos" aria-label="Fotos da carga">
+          {fotos.map((f, i) => <li key={f.id}><a href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt={`Foto ${i + 1} da carga`} /></a></li>)}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function BlocoQuem({ frete, perfil, quem, fechado }: { frete: Frete; perfil: PerfilEmpresa | null; quem: Quem; fechado: boolean }) {
+  return (
+    <section className="frete-m__bloco" aria-labelledby="t-quem">
+      <h2 id="t-quem">{frete.cliente ? 'Cliente' : frete.publicadoPorAgenciador ? 'Agenciador' : 'Empresa'}</h2>
+      {frete.cliente
+        ? <p>{abreviado(frete.cliente.nome)} · pessoa física</p>
+        : <Reputacao nome={frete.empresa?.razaoSocial ?? quem.nome} perfil={perfil ?? undefined} />}
+      {perfil && <p className="frete-c__texto--menor">Na plataforma desde {new Date(perfil.naPlataformaDesde).getFullYear()} · {contar(perfil.fretesConcluidos, 'frete concluído', 'fretes concluídos')}</p>}
+      {fechado && <Enderecos frete={frete} />}
+    </section>
+  )
+}
+
+/** Depois de fechar: os endereços completos, quem recebe e o WhatsApp de quem contratou. */
+function Enderecos({ frete }: { frete: Frete }) {
+  return (
+    <div className="frete-m__enderecos">
+      <p>Coleta: {frete.coleta.enderecoCompleto}</p>
+      <p>Entrega: {frete.entrega.enderecoCompleto}</p>
+      {frete.nomeDestinatario && <p>Quem recebe: {frete.nomeDestinatario}{frete.telefoneDestinatario && <> · <a href={`tel:${frete.telefoneDestinatario.replace(/\D/g, '')}`}>{frete.telefoneDestinatario}</a></>}</p>}
+      <WhatsApp freteId={frete.id} nome={nomeCurto(frete)} />
+    </div>
+  )
+}
+
+function Andamento({ frete, eventos, meu, aberto }: { frete: Frete; eventos: EventoFrete[]; meu: boolean; aberto: boolean }) {
+  if (!meu || aberto || frete.status === 'CANCELADO') return null
+  return (
+    <section className="frete-m__bloco" aria-labelledby="t-andamento">
+      <h2 id="t-andamento">Andamento</h2>
+      <Marcos status={frete.status} eventos={eventos} visao="motorista" orientacao="vertical" motivoCancelamento={frete.motivoCancelamento} />
+    </section>
+  )
+}
+
+function AvaliacaoDoFrete({ frete, meu, quem }: { frete: Frete; meu: boolean; quem: Quem }) {
+  if (!meu || (frete.status !== 'ENTREGUE' && frete.status !== 'PAGO')) return null
+  return (
+    <section className="frete-m__bloco" aria-labelledby="t-avaliacao">
+      <h2 id="t-avaliacao">Como foi com {nomeCurto(frete)}?</h2>
+      <Avaliar freteId={frete.id} lado="MOTORISTA" nomeAvaliado={quem.nome} perguntaNoTitulo />
+    </section>
+  )
+}
+
+/** CNH e CRLV para quem contratou: com proposta enviada ou com o frete fechado e antes da entrega. */
+function SeusDocumentos({ frete, tokens, meu, minha, quem }: { frete: Frete; tokens: Tokens | null; meu: boolean; minha: Proposta | null; quem: Quem }) {
+  if (!tokens || !(minha || (meu && (frete.status === 'ACEITO' || frete.status === 'EM_TRANSITO')))) return null
+  return (
+    <section className="frete-m__bloco" aria-labelledby="t-documentos">
+      <h2 id="t-documentos">Seus documentos para {quem.nome}</h2>
+      <DocumentosDoMotorista freteId={frete.id} motoristaId={tokens.usuarioId} />
+    </section>
   )
 }
 

@@ -65,8 +65,7 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
 
   const lista = veiculos.fase === 'pronto' ? veiculos.dados : null
   const leva = lista?.find((v) => porQueNaoLeva(frete, v) == null) ?? null
-  const numero = Number(proposto.replace(/\./g, '').replace(',', '.'))
-  const valido = Number.isFinite(numero) && numero > 0
+  const { numero, valido } = lerProposto(proposto)
 
   async function executar(acao: 'aceite' | 'proposta', e?: FormEvent) {
     e?.preventDefault()
@@ -96,44 +95,85 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
         </p>
       )}
       {propondo ? (
-        <form className="frete-m__proposta" onSubmit={(e) => executar('proposta', e)} noValidate>
-          <div className="campo">
-            <label htmlFor="valor-proposta" className="campo__rotulo">Seu valor (R$)</label>
-            <input id="valor-proposta" inputMode="decimal" className="campo__entrada campo__entrada--numero" value={proposto} onChange={(e) => setProposto(e.target.value)} autoFocus />
-            {valido && frete.distanciaKm ? (
-              <p className="campo__ajuda">
-                R$&nbsp;{porKm(numero, frete.distanciaKm)}/km
-                {frete.preco?.pisoMinimo ? (numero < frete.preco.pisoMinimo ? `, abaixo do piso ANTT (R$ ${reais(frete.preco.pisoMinimo)})` : ', acima do piso ANTT') : ''}
-              </p>
-            ) : null}
-          </div>
-          {!frete.cliente && (
-            <div className="campo">
-              <label htmlFor="adiantamento" className="campo__rotulo">Adiantamento na saída: {adiantamento}%</label>
-              <input id="adiantamento" type="range" min={0} max={100} step={10} value={adiantamento} onChange={(e) => setAdiantamento(Number(e.target.value))} className="faixa-deslizante" />
-              {valido && (
-                <p className="campo__ajuda campo__ajuda--numeros">
-                  R$&nbsp;{reais((numero * adiantamento) / 100)} na saída e R$&nbsp;{reais(numero - (numero * adiantamento) / 100)} na entrega
-                </p>
-              )}
-            </div>
-          )}
-          {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
-          <button type="submit" className="botao botao--primario botao--largo" disabled={!valido || semVeiculo || enviando != null}>{enviando === 'proposta' ? 'Enviando…' : 'Enviar proposta'}</button>
-          <button type="button" className="botao botao--fantasma botao--largo" onClick={() => setPropondo(false)}>Voltar</button>
-        </form>
+        <FormularioDaProposta frete={frete} proposto={proposto} setProposto={setProposto} numero={numero} valido={valido}
+          adiantamento={adiantamento} setAdiantamento={setAdiantamento} falha={falha} semRosto={semRosto} semVeiculo={semVeiculo}
+          enviando={enviando} enviar={(e) => executar('proposta', e)} voltar={() => setPropondo(false)} />
       ) : (
-        <>
-          {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
-          {valor != null && !frete.valorACombinar && (
-            <button type="button" className="botao botao--primario botao--largo" disabled={lista == null || semVeiculo || enviando != null} onClick={() => executar('aceite')}>
-              {enviando === 'aceite' ? 'Aceitando…' : `Aceitar por ${brl(valor)}`}
-            </button>
-          )}
-          <button type="button" className="botao botao--secundario botao--largo" onClick={() => setPropondo(true)}>Propor outro valor</button>
-        </>
+        <AceitarOuPropor frete={frete} valor={valor} falha={falha} semRosto={semRosto} semLista={lista == null} semVeiculo={semVeiculo}
+          enviando={enviando} aceitar={() => executar('aceite')} propor={() => setPropondo(true)} />
       )}
     </div>
+  )
+}
+
+/** O valor digitado na proposta, com milhar e vírgula como a pessoa escreve. */
+function lerProposto(proposto: string) {
+  const numero = Number(proposto.replace(/\./g, '').replace(',', '.'))
+  return { numero, valido: Number.isFinite(numero) && numero > 0 }
+}
+
+type Enviando = 'aceite' | 'proposta' | null
+
+/** Propor outro valor: o valor, o adiantamento (só para empresa) e o envio. O que foi digitado fica no painel. */
+function FormularioDaProposta({ frete, proposto, setProposto, numero, valido, adiantamento, setAdiantamento, falha, semRosto, semVeiculo, enviando, enviar, voltar }: {
+  frete: Frete; proposto: string; setProposto: (v: string) => void; numero: number; valido: boolean
+  adiantamento: number; setAdiantamento: (v: number) => void; falha: string | null; semRosto: boolean; semVeiculo: boolean
+  enviando: Enviando; enviar: (e: FormEvent) => Promise<void>; voltar: () => void
+}) {
+  return (
+    <form className="frete-m__proposta" onSubmit={enviar} noValidate>
+      <div className="campo">
+        <label htmlFor="valor-proposta" className="campo__rotulo">Seu valor (R$)</label>
+        <input id="valor-proposta" inputMode="decimal" className="campo__entrada campo__entrada--numero" value={proposto} onChange={(e) => setProposto(e.target.value)} autoFocus />
+        <AjudaDoValor frete={frete} numero={numero} valido={valido} />
+      </div>
+      {!frete.cliente && <Adiantamento adiantamento={adiantamento} setAdiantamento={setAdiantamento} numero={numero} valido={valido} />}
+      {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
+      <button type="submit" className="botao botao--primario botao--largo" disabled={!valido || semVeiculo || enviando != null}>{enviando === 'proposta' ? 'Enviando…' : 'Enviar proposta'}</button>
+      <button type="button" className="botao botao--fantasma botao--largo" onClick={voltar}>Voltar</button>
+    </form>
+  )
+}
+
+/** O valor por km e a posição frente ao piso ANTT, enquanto a pessoa digita. */
+function AjudaDoValor({ frete, numero, valido }: { frete: Frete; numero: number; valido: boolean }) {
+  if (!valido || !frete.distanciaKm) return null
+  return (
+    <p className="campo__ajuda">
+      R$&nbsp;{porKm(numero, frete.distanciaKm)}/km
+      {frete.preco?.pisoMinimo ? (numero < frete.preco.pisoMinimo ? `, abaixo do piso ANTT (R$ ${reais(frete.preco.pisoMinimo)})` : ', acima do piso ANTT') : ''}
+    </p>
+  )
+}
+
+function Adiantamento({ adiantamento, setAdiantamento, numero, valido }: { adiantamento: number; setAdiantamento: (v: number) => void; numero: number; valido: boolean }) {
+  return (
+    <div className="campo">
+      <label htmlFor="adiantamento" className="campo__rotulo">Adiantamento na saída: {adiantamento}%</label>
+      <input id="adiantamento" type="range" min={0} max={100} step={10} value={adiantamento} onChange={(e) => setAdiantamento(Number(e.target.value))} className="faixa-deslizante" />
+      {valido && (
+        <p className="campo__ajuda campo__ajuda--numeros">
+          R$&nbsp;{reais((numero * adiantamento) / 100)} na saída e R$&nbsp;{reais(numero - (numero * adiantamento) / 100)} na entrega
+        </p>
+      )}
+    </div>
+  )
+}
+
+function AceitarOuPropor({ frete, valor, falha, semRosto, semLista, semVeiculo, enviando, aceitar, propor }: {
+  frete: Frete; valor: number | null; falha: string | null; semRosto: boolean; semLista: boolean; semVeiculo: boolean
+  enviando: Enviando; aceitar: () => void; propor: () => void
+}) {
+  return (
+    <>
+      {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
+      {valor != null && !frete.valorACombinar && (
+        <button type="button" className="botao botao--primario botao--largo" disabled={semLista || semVeiculo || enviando != null} onClick={aceitar}>
+          {enviando === 'aceite' ? 'Aceitando…' : `Aceitar por ${brl(valor)}`}
+        </button>
+      )}
+      <button type="button" className="botao botao--secundario botao--largo" onClick={propor}>Propor outro valor</button>
+    </>
   )
 }
 
