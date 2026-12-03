@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, comoProblema } from '../../../api/cliente'
-import type { Canhoto, Contato, PerfilMotorista } from '../../../api/tipos'
-import { ouNulo, useRecurso } from '../../../api/useRecurso'
+import type { Canhoto, Contato, EventoFrete, Frete, PerfilMotorista } from '../../../api/tipos'
+import { ouNulo, type Recurso, useRecurso } from '../../../api/useRecurso'
 import { Avaliar } from '../../../components/Avaliar'
 import { CabecalhoPagina } from '../../../components/CabecalhoPagina'
 import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
@@ -20,10 +20,13 @@ const MOTIVOS = ['Não preciso mais do frete', 'Vou mudar a data', 'Achei outro 
 const primeiro = (nome: string) => nome.split(' ')[0]
 const brl = (v: number) => `R$ ${reais(v)}`
 
+/** O valor que o cliente pagou (ou vai pagar): o do Pix, senão o combinado, senão o oferecido. */
+const valorDoFrete = ({ frete: f, pagamento }: DadosFrete) => pagamento?.valorTotal ?? f.valorAcordado ?? f.valor
+
 /** O que cada etapa diz no alto da tela: o rótulo pequeno, o título e a linha de baixo. */
 function cabecalho(d: DadosFrete, nome: string) {
-  const { frete: f, pagamento } = d
-  const valor = pagamento?.valorTotal ?? f.valorAcordado ?? f.valor
+  const { frete: f } = d
+  const valor = valorDoFrete(d)
   switch (f.status) {
     case 'ACEITO':
       return { rotulo: 'Fechado com o motorista', tom: 'info', titulo: `${nome} vai à coleta ${diaDaSemana(f.dataColeta)}`, texto: 'O Pix está guardado. Ele já sabe o endereço e o que vai no veículo.' }
@@ -45,7 +48,7 @@ function cabecalho(d: DadosFrete, nome: string) {
  */
 export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarregar: () => void }) {
   const computador = useComputador()
-  const { frete, pagamento, eventos } = dados
+  const { frete, eventos } = dados
   const quem = frete.motorista
   const nome = quem ? primeiro(quem.nome) : 'O motorista'
   const ativo = ['ACEITO', 'EM_TRANSITO', 'ENTREGUE'].includes(frete.status)
@@ -70,8 +73,7 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
   }
 
   const c = cabecalho(dados, nome)
-  const valor = pagamento?.valorTotal ?? frete.valorAcordado ?? frete.valor
-  const zap = contato.fase === 'pronto' && contato.dados ? contato.dados : null
+  const valor = valorDoFrete(dados)
 
   return (
     <div className="frete-c">
@@ -84,30 +86,13 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
 
       <div className="frete-c__colunas">
         <div className="frete-c__principal">
-          <section className="frete-c__cartao" aria-labelledby="t-status">
-            <span className={`frete-c__estado frete-c__estado--${c.tom}`}><span className="andamento__ponto" aria-hidden="true" />{c.rotulo}</span>
-            <h2 id="t-status">{c.titulo}</h2>
-            <p className="frete-c__texto">{c.texto}</p>
-            {frete.status === 'CANCELADO' ? (
-              <div className="frete-c__acoes">
-                <Link to="/cliente/fretes/novo" className="botao botao--primario">Fazer outro pedido</Link>
-                <Link to="/cliente" className="botao botao--secundario">Voltar ao início</Link>
-              </div>
-            ) : (
-              <Marcos status={frete.status} eventos={eventos} visao="contratante" orientacao={computador ? 'horizontal' : 'vertical'} />
-            )}
-          </section>
+          <EtapaDoFrete c={c} frete={frete} eventos={eventos} computador={computador} />
 
           <LiberarSaida frete={frete} aoMudar={recarregar} className="frete-c__cartao" />
 
           {frete.status === 'ENTREGUE' && <CanhotoDoCliente freteId={frete.id} nome={nome} />}
 
-          {frete.status === 'ENTREGUE' && frete.nomeDestinatario && (
-            <section className="frete-c__cartao" aria-labelledby="t-codigo">
-              <h2 id="t-codigo">Código de quem recebe</h2>
-              <p className="frete-c__texto">Mandamos por mensagem para {frete.nomeDestinatario}, que recebe, um código de 8 letras e números. Se algo chegar errado, essa pessoa usa o código para contestar em até 24 h, mesmo sem conta no Fretaí.</p>
-            </section>
-          )}
+          {frete.status === 'ENTREGUE' && frete.nomeDestinatario && <CodigoDeQuemRecebe nomeDestinatario={frete.nomeDestinatario} />}
 
           {frete.status === 'PAGO' && quem && (
             <section className="frete-c__cartao" aria-labelledby="t-avaliar">
@@ -118,32 +103,7 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
         </div>
 
         {frete.status !== 'CANCELADO' && (
-          <aside className="frete-c__resumo" aria-label="Motorista e rota">
-            {quem && <Motorista nome={quem.nome} perfil={perfil.fase === 'pronto' ? perfil.dados ?? undefined : undefined} veiculo={frete.veiculo} />}
-            <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} pontas="bairro-cidade" empilhada />
-            {valor != null && (
-              <p className="frete-c__dinheiro">
-                <strong>{frete.status === 'PAGO' ? `${brl(valor)} pagos` : `${brl(valor)} guardado`}</strong>
-                <span>{frete.status === 'PAGO' ? (frete.pagoEm ? `em ${diaMes(frete.pagoEm)}` : '') : 'sai depois da entrega'}</span>
-              </p>
-            )}
-            {ativo && (
-              <div className="frete-c__zap">
-                {zap ? (
-                  <a className="botao botao--secundario botao--largo" href={linkWhatsApp(zap.telefone)} target="_blank" rel="noreferrer">Chamar {nome} no WhatsApp</a>
-                ) : contato.fase === 'carregando' ? null : (
-                  <p className="frete-c__texto--menor">O contato do motorista não está disponível agora.</p>
-                )}
-                <p className="frete-c__texto--menor">Pagamento e comprovantes ficam no Fretaí, fora do WhatsApp. Não combine pagamento por fora.</p>
-              </div>
-            )}
-            {frete.status === 'ACEITO' && (
-              <div className="frete-c__cancelar-bloco">
-                <button type="button" className="botao botao--fantasma frete-c__cancelar" aria-haspopup="dialog" onClick={() => setCancelarAberto(true)}>Cancelar frete</button>
-                <span className="frete-c__texto--menor">Antes da saída, o Pix volta para você.</span>
-              </div>
-            )}
-          </aside>
+          <ResumoDoFrete frete={frete} nome={nome} perfil={perfil} contato={contato} valor={valor} ativo={ativo} abrirCancelar={() => setCancelarAberto(true)} />
         )}
       </div>
 
@@ -160,6 +120,78 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
         aoConfirmar={cancelar}
         aoFechar={() => setCancelarAberto(false)}
       />
+    </div>
+  )
+}
+
+/** A etapa no alto: o rótulo, o título e o texto; cancelado, os caminhos de volta; senão, os marcos. */
+function EtapaDoFrete({ c, frete, eventos, computador }: { c: ReturnType<typeof cabecalho>; frete: Frete; eventos: EventoFrete[]; computador: boolean }) {
+  return (
+    <section className="frete-c__cartao" aria-labelledby="t-status">
+      <span className={`frete-c__estado frete-c__estado--${c.tom}`}><span className="andamento__ponto" aria-hidden="true" />{c.rotulo}</span>
+      <h2 id="t-status">{c.titulo}</h2>
+      <p className="frete-c__texto">{c.texto}</p>
+      {frete.status === 'CANCELADO' ? (
+        <div className="frete-c__acoes">
+          <Link to="/cliente/fretes/novo" className="botao botao--primario">Fazer outro pedido</Link>
+          <Link to="/cliente" className="botao botao--secundario">Voltar ao início</Link>
+        </div>
+      ) : (
+        <Marcos status={frete.status} eventos={eventos} visao="contratante" orientacao={computador ? 'horizontal' : 'vertical'} />
+      )}
+    </section>
+  )
+}
+
+function CodigoDeQuemRecebe({ nomeDestinatario }: { nomeDestinatario: string }) {
+  return (
+    <section className="frete-c__cartao" aria-labelledby="t-codigo">
+      <h2 id="t-codigo">Código de quem recebe</h2>
+      <p className="frete-c__texto">Mandamos por mensagem para {nomeDestinatario}, que recebe, um código de 8 letras e números. Se algo chegar errado, essa pessoa usa o código para contestar em até 24 h, mesmo sem conta no Fretaí.</p>
+    </section>
+  )
+}
+
+/** A coluna do lado: o motorista, a rota, o dinheiro, o WhatsApp e, antes da saída, cancelar. */
+function ResumoDoFrete({ frete, nome, perfil, contato, valor, ativo, abrirCancelar }: {
+  frete: Frete; nome: string; perfil: Recurso<PerfilMotorista | null>; contato: Recurso<Contato | null>; valor: number | null; ativo: boolean; abrirCancelar: () => void
+}) {
+  const quem = frete.motorista
+  return (
+    <aside className="frete-c__resumo" aria-label="Motorista e rota">
+      {quem && <Motorista nome={quem.nome} perfil={perfil.fase === 'pronto' ? perfil.dados ?? undefined : undefined} veiculo={frete.veiculo} />}
+      <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} pontas="bairro-cidade" empilhada />
+      {valor != null && <DinheiroDoFrete frete={frete} valor={valor} />}
+      {ativo && <ZapDoMotorista contato={contato} nome={nome} />}
+      {frete.status === 'ACEITO' && (
+        <div className="frete-c__cancelar-bloco">
+          <button type="button" className="botao botao--fantasma frete-c__cancelar" aria-haspopup="dialog" onClick={abrirCancelar}>Cancelar frete</button>
+          <span className="frete-c__texto--menor">Antes da saída, o Pix volta para você.</span>
+        </div>
+      )}
+    </aside>
+  )
+}
+
+function DinheiroDoFrete({ frete, valor }: { frete: Frete; valor: number }) {
+  return (
+    <p className="frete-c__dinheiro">
+      <strong>{frete.status === 'PAGO' ? `${brl(valor)} pagos` : `${brl(valor)} guardado`}</strong>
+      <span>{frete.status === 'PAGO' ? (frete.pagoEm ? `em ${diaMes(frete.pagoEm)}` : '') : 'sai depois da entrega'}</span>
+    </p>
+  )
+}
+
+function ZapDoMotorista({ contato, nome }: { contato: Recurso<Contato | null>; nome: string }) {
+  const zap = contato.fase === 'pronto' && contato.dados ? contato.dados : null
+  return (
+    <div className="frete-c__zap">
+      {zap ? (
+        <a className="botao botao--secundario botao--largo" href={linkWhatsApp(zap.telefone)} target="_blank" rel="noreferrer">Chamar {nome} no WhatsApp</a>
+      ) : contato.fase === 'carregando' ? null : (
+        <p className="frete-c__texto--menor">O contato do motorista não está disponível agora.</p>
+      )}
+      <p className="frete-c__texto--menor">Pagamento e comprovantes ficam no Fretaí, fora do WhatsApp. Não combine pagamento por fora.</p>
     </div>
   )
 }
