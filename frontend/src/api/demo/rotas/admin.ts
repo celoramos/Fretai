@@ -1,0 +1,94 @@
+/** O que só o administrador faz: documentos, contestações e o piso ANTT. */
+import { documentos, semUrl } from '../cadastros'
+import { soAdmin } from '../contas'
+import { canhotos } from '../entrega'
+import { coeficientes } from '../regras'
+import { invalido, json, problema } from '../resposta'
+import type { Autenticado, Rota } from '../roteador'
+import { fretes, iso, pagamentos, perfisMotorista, registrar } from '../semente'
+
+export const rotasDoAdmin: Rota<Autenticado>[] = [
+  {
+    metodo: 'GET', caminho: '/api/documentos/pendentes',
+    responder: ({ token }) => {
+      return soAdmin(token) ?? json(documentos.filter((d) => !d.verificado && !d.recusadoEm).sort((a, z) => a.criadoEm.localeCompare(z.criadoEm)).map(semUrl))
+    },
+  },
+  {
+    metodo: 'POST', caminho: /^\/api\/documentos\/([^/]+)\/verificacao$/,
+    responder: ({ token }, m) => {
+      const negado = soAdmin(token)
+      if (negado) return negado
+      const doc = documentos.find((x) => x.id === m![1])
+      if (!doc) return problema(404, 'Documento não encontrado', 'Esse documento não existe.')
+      if (doc.recusadoEm) return problema(422, 'Regra de negócio', 'Este documento foi recusado. O motorista precisa enviar outro.')
+      Object.assign(doc, { verificado: true, verificadoEm: iso(0) })
+      const perfil = perfisMotorista[doc.motoristaId]
+      if (perfil && doc.tipo !== 'COMPROVANTE' && !perfil.documentosVerificados.includes(doc.tipo)) perfil.documentosVerificados.push(doc.tipo)
+      return json(semUrl(doc))
+    },
+  },
+  {
+    metodo: 'POST', caminho: /^\/api\/documentos\/([^/]+)\/recusa$/,
+    responder: ({ b, token }, m) => {
+      const negado = soAdmin(token)
+      if (negado) return negado
+      const doc = documentos.find((x) => x.id === m![1])
+      if (!doc) return problema(404, 'Documento não encontrado', 'Esse documento não existe.')
+      if (doc.verificado) return problema(422, 'Regra de negócio', 'Este documento já foi verificado.')
+      if (doc.recusadoEm) return problema(422, 'Regra de negócio', 'Este documento já foi recusado.')
+      const motivo = String(b.motivo ?? '').trim()
+      if (!motivo) return invalido({ motivo: 'Diga ao motorista por que o documento foi recusado.' })
+      if (motivo.length > 300) return invalido({ motivo: 'O motivo deve ter até 300 caracteres.' })
+      Object.assign(doc, { recusadoEm: iso(0), motivoRecusa: motivo })
+      return json(semUrl(doc))
+    },
+  },
+  {
+    metodo: 'GET', caminho: '/api/canhotos/contestacoes',
+    responder: ({ token }) => {
+      return soAdmin(token) ?? json(Object.values(canhotos).filter((c) => c.contestado && !c.resolucao))
+    },
+  },
+  {
+    metodo: 'POST', caminho: /^\/api\/fretes\/([^/]+)\/canhoto\/resolucao$/,
+    responder: ({ b, token }, m) => {
+      const negado = soAdmin(token)
+      if (negado) return negado
+      const c = canhotos[m[1]]
+      if (!c) return problema(404, 'Recurso não encontrado', 'Este frete ainda não tem canhoto.')
+      if (b.resolucao !== 'ENTREGA_CONFIRMADA' && b.resolucao !== 'CONTESTACAO_PROCEDENTE') return invalido({ resolucao: 'Informe a resolução.' })
+      c.resolucao = b.resolucao
+      // Confirmada, o saldo destrava; a janela de contestação já passou, então ele sai na hora, como na API.
+      const pg = pagamentos.find((x) => x.freteId === c.freteId)
+      const f = fretes.find((x) => x.id === c.freteId)
+      if (b.resolucao === 'ENTREGA_CONFIRMADA' && pg && f) {
+        Object.assign(pg, { saldoBloqueado: false, status: 'LIBERADO', saldoLiberadoEm: iso(0) })
+        registrar(f.id, f.status, 'PAGO', null)
+        Object.assign(f, { status: 'PAGO', pagoEm: iso(0) })
+      }
+      return json(c)
+    },
+  },
+  {
+    metodo: 'GET', caminho: '/api/piso-antt',
+    responder: (_c) => json(coeficientes),
+  },
+  {
+    metodo: 'PUT', caminho: /^\/api\/piso-antt\/([A-Z_]+)\/(\d+)$/,
+    responder: ({ b, token }, m) => {
+      const negado = soAdmin(token)
+      if (negado) return negado
+      const c = coeficientes.find((x) => x.tipoCarga === m![1] && x.numeroEixos === Number(m![2]))
+      if (!c) return problema(404, 'Recurso não encontrado', 'Coeficiente não encontrado.')
+      const erros: Record<string, string> = {}
+      if (!(Number(b.ccd) >= 0)) erros.ccd = 'deve ser maior ou igual a 0'
+      if (!(Number(b.cc) >= 0)) erros.cc = 'deve ser maior ou igual a 0'
+      if (!String(b.fonte ?? '').trim()) erros.fonte = 'Informe a fonte dos coeficientes.'
+      if (Object.keys(erros).length) return invalido(erros)
+      const fonte = String(b.fonte).trim()
+      Object.assign(c, { ccd: Number(b.ccd), cc: Number(b.cc), fonte, exemplo: fonte === 'EXEMPLO', atualizadoEm: iso(0) })
+      return json(c)
+    },
+  },
+]
