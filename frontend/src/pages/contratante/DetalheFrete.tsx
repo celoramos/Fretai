@@ -34,7 +34,7 @@ export function DetalheFrete() {
   const [params, setParams] = useSearchParams()
   const aba = (params.get('aba') as Aba | null) ?? 'propostas'
   // Vindo de "Publicar frete" ou de "Editar frete": a confirmação aparece uma vez, no lugar onde o frete já está.
-  const vindo = useLocation().state as { publicado?: boolean; editado?: boolean } | null
+  const vindo = useLocation().state as Vindo | null
 
   const [estado, recarregar] = useRecurso(async () => {
     const [frete, eventos, propostas, pagamento] = await Promise.all([
@@ -52,77 +52,120 @@ export function DetalheFrete() {
   if (estado.fase === 'erro') return <div className="detalhe-e"><ErroCarga problema={estado.problema} tentarDeNovo={recarregar} /></div>
 
   const { frete, eventos, propostas, pagamento } = estado.dados
-  const valor = frete.valorAcordado ?? frete.valorTotal ?? frete.valor
   const garantido = pagamento != null && ['RETIDO', 'ADIANTAMENTO_LIBERADO', 'LIBERADO'].includes(pagamento.status)
-  const abertas = propostas.filter((p) => p.status === 'ENVIADA').length
   const doCliente = frete.cliente != null
 
   return (
     <div className="detalhe-e">
       <Link to={doCliente ? '/cliente' : '/empresa'} className="voltar">{doCliente ? 'Seus fretes' : 'Todos os fretes'}</Link>
-      {(vindo?.publicado || vindo?.editado) && (
-        <div aria-live="polite">
-          {vindo.publicado
-            ? <Aviso tom="info" titulo="Frete publicado.">Motoristas perto da coleta já recebem o aviso. As propostas aparecem aqui.</Aviso>
-            : <Aviso tom="info" titulo="Frete atualizado.">A distância e o piso ANTT abaixo já são os dos dados novos.</Aviso>}
-        </div>
-      )}
-      <header className="detalhe-e__cabeca cartao">
-        <div className="detalhe-e__linha-status">
-          <StatusFreteEtiqueta status={frete.status} visao="contratante" />
-          {garantido && <SeloGarantido />}
-          <span className="detalhe">Coleta {dataCurta(frete.dataColeta)}</span>
-          {/* Só anúncio de empresa, e só antes da primeira proposta: é o que a API aceita (Frete.revisar). */}
-          {frete.empresa && frete.status === 'PUBLICADO' && (
-            <Link to={`/empresa/fretes/${frete.id}/editar`} className="botao botao--secundario detalhe-e__editar">Editar frete</Link>
-          )}
-        </div>
-        <h1 className="visualmente-oculto">Frete de {frete.coleta.cidade} para {frete.entrega.cidade}</h1>
-        <div className="detalhe-e__rota-valor">
-          <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} grande />
-          <div className="detalhe-e__valor">
-            {valor != null && !(frete.valorACombinar && !frete.valorAcordado) ? <Valor valor={valor} tamanho="grande" /> : <span className="card-frete__combinar">A combinar</span>}
-            <ChipPiso preco={frete.preco} valor={valor} />
-          </div>
-        </div>
-        {doCliente && <Pedido frete={frete} />}
-        <Marcos status={frete.status} eventos={eventos} visao="contratante" orientacao="horizontal" motivoCancelamento={frete.motivoCancelamento} />
-      </header>
+      <AvisoDeVolta vindo={vindo} />
+      <CabecaDoFrete frete={frete} eventos={eventos} garantido={garantido} />
 
       <LiberarSaida frete={frete} aoMudar={recarregar} className="cartao bloco" />
 
-      <div className="abas" role="tablist" aria-label="Detalhes do frete">
-        {ABAS.map((a) => (
-          <button key={a.id} type="button" role="tab" id={`aba-${a.id}`} aria-selected={aba === a.id} aria-controls="painel-frete" className="abas__aba"
-            onClick={() => setParams({ aba: a.id })}>
-            {aba === a.id && <Indicador id="aba-frete" forma="linha" />}
-            {a.rotulo}
-            {a.id === 'propostas' && abertas > 0 && <span className="abas__n">{abertas}</span>}
-          </button>
-        ))}
-      </div>
-
-      <div id="painel-frete" role="tabpanel" aria-labelledby={`aba-${aba}`} className="detalhe-e__painel">
-        {aba === 'propostas' && <Comparador frete={frete} propostas={propostas} aoMudar={recarregar} />}
-        {aba === 'pagamento' && <PainelPagamento frete={frete} pagamento={pagamento} aoMudar={recarregar} />}
-        {aba === 'entrega' && <PainelEntrega frete={frete} aoMudar={recarregar} />}
-        {aba === 'entrega' && (frete.status === 'ENTREGUE' || frete.status === 'PAGO') && frete.motorista && (
-          <section className="bloco cartao" aria-labelledby="avaliacao-motorista">
-            <h2 id="avaliacao-motorista" className="bloco__titulo">Avaliação do motorista</h2>
-            <Avaliar freteId={frete.id} lado="CONTRATANTE" nomeAvaliado={frete.motorista.nome.split(' ')[0]} />
-          </section>
-        )}
-        {aba === 'documentos' && (
-          <section className="cartao bloco" aria-label="Documentos dos motoristas">
-            <DocumentosParaContratante freteId={frete.id} status={frete.status}
-              nomes={Object.fromEntries([...propostas.map((p) => [p.motorista.id, p.motorista.nome]), ...(frete.motorista ? [[frete.motorista.id, frete.motorista.nome]] : [])])} />
-          </section>
-        )}
-        {aba === 'historico' && <Historico eventos={eventos} />}
-      </div>
+      <AbasDoFrete aba={aba} abertas={propostas.filter((p) => p.status === 'ENVIADA').length} aoEscolher={(a) => setParams({ aba: a })} />
+      <PainelDaAba aba={aba} dados={estado.dados} aoMudar={recarregar} />
 
       <CancelarFrete frete={frete} pago={garantido} aoCancelar={recarregar} />
     </div>
+  )
+}
+
+type Vindo = { publicado?: boolean; editado?: boolean }
+type Dados = { frete: Frete; eventos: EventoFrete[]; propostas: Proposta[]; pagamento: Pagamento | null }
+
+/** A confirmação de quem acabou de publicar ou editar o frete. */
+function AvisoDeVolta({ vindo }: { vindo: Vindo | null }) {
+  if (!(vindo?.publicado || vindo?.editado)) return null
+  return (
+    <div aria-live="polite">
+      {vindo.publicado
+        ? <Aviso tom="info" titulo="Frete publicado.">Motoristas perto da coleta já recebem o aviso. As propostas aparecem aqui.</Aviso>
+        : <Aviso tom="info" titulo="Frete atualizado.">A distância e o piso ANTT abaixo já são os dos dados novos.</Aviso>}
+    </div>
+  )
+}
+
+/** O topo do frete: situação, rota, valor, o pedido do cliente e os marcos. */
+function CabecaDoFrete({ frete, eventos, garantido }: { frete: Frete; eventos: EventoFrete[]; garantido: boolean }) {
+  return (
+    <header className="detalhe-e__cabeca cartao">
+      <div className="detalhe-e__linha-status">
+        <StatusFreteEtiqueta status={frete.status} visao="contratante" />
+        {garantido && <SeloGarantido />}
+        <span className="detalhe">Coleta {dataCurta(frete.dataColeta)}</span>
+        {/* Só anúncio de empresa, e só antes da primeira proposta: é o que a API aceita (Frete.revisar). */}
+        {frete.empresa && frete.status === 'PUBLICADO' && (
+          <Link to={`/empresa/fretes/${frete.id}/editar`} className="botao botao--secundario detalhe-e__editar">Editar frete</Link>
+        )}
+      </div>
+      <h1 className="visualmente-oculto">Frete de {frete.coleta.cidade} para {frete.entrega.cidade}</h1>
+      <div className="detalhe-e__rota-valor">
+        <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} grande />
+        <ValorDoFrete frete={frete} />
+      </div>
+      {frete.cliente != null && <Pedido frete={frete} />}
+      <Marcos status={frete.status} eventos={eventos} visao="contratante" orientacao="horizontal" motivoCancelamento={frete.motivoCancelamento} />
+    </header>
+  )
+}
+
+function ValorDoFrete({ frete }: { frete: Frete }) {
+  const valor = frete.valorAcordado ?? frete.valorTotal ?? frete.valor
+  return (
+    <div className="detalhe-e__valor">
+      {valor != null && !(frete.valorACombinar && !frete.valorAcordado) ? <Valor valor={valor} tamanho="grande" /> : <span className="card-frete__combinar">A combinar</span>}
+      <ChipPiso preco={frete.preco} valor={valor} />
+    </div>
+  )
+}
+
+function AbasDoFrete({ aba, abertas, aoEscolher }: { aba: Aba; abertas: number; aoEscolher: (aba: Aba) => void }) {
+  return (
+    <div className="abas" role="tablist" aria-label="Detalhes do frete">
+      {ABAS.map((a) => (
+        <button key={a.id} type="button" role="tab" id={`aba-${a.id}`} aria-selected={aba === a.id} aria-controls="painel-frete" className="abas__aba"
+          onClick={() => aoEscolher(a.id)}>
+          {aba === a.id && <Indicador id="aba-frete" forma="linha" />}
+          {a.rotulo}
+          {a.id === 'propostas' && abertas > 0 && <span className="abas__n">{abertas}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function PainelDaAba({ aba, dados, aoMudar }: { aba: Aba; dados: Dados; aoMudar: () => void }) {
+  const { frete, eventos, propostas, pagamento } = dados
+  return (
+    <div id="painel-frete" role="tabpanel" aria-labelledby={`aba-${aba}`} className="detalhe-e__painel">
+      {aba === 'propostas' && <Comparador frete={frete} propostas={propostas} aoMudar={aoMudar} />}
+      {aba === 'pagamento' && <PainelPagamento frete={frete} pagamento={pagamento} aoMudar={aoMudar} />}
+      {aba === 'entrega' && <PainelEntrega frete={frete} aoMudar={aoMudar} />}
+      {aba === 'entrega' && <AvaliacaoDoMotorista frete={frete} />}
+      {aba === 'documentos' && (
+        <section className="cartao bloco" aria-label="Documentos dos motoristas">
+          <DocumentosParaContratante freteId={frete.id} status={frete.status} nomes={nomesDosMotoristas(frete, propostas)} />
+        </section>
+      )}
+      {aba === 'historico' && <Historico eventos={eventos} />}
+    </div>
+  )
+}
+
+/** Nome de cada motorista que propôs ou leva o frete, pelo id. */
+function nomesDosMotoristas(frete: Frete, propostas: Proposta[]) {
+  return Object.fromEntries([...propostas.map((p) => [p.motorista.id, p.motorista.nome]), ...(frete.motorista ? [[frete.motorista.id, frete.motorista.nome]] : [])])
+}
+
+/** Depois da entrega, quem contratou avalia o motorista. */
+function AvaliacaoDoMotorista({ frete }: { frete: Frete }) {
+  if ((frete.status !== 'ENTREGUE' && frete.status !== 'PAGO') || !frete.motorista) return null
+  return (
+    <section className="bloco cartao" aria-labelledby="avaliacao-motorista">
+      <h2 id="avaliacao-motorista" className="bloco__titulo">Avaliação do motorista</h2>
+      <Avaliar freteId={frete.id} lado="CONTRATANTE" nomeAvaliado={frete.motorista.nome.split(' ')[0]} />
+    </section>
   )
 }
 
@@ -189,27 +232,38 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
   return (
     <div className="pagamento-e cartao">
       <MedidorGarantia pagamento={pagamento} />
-      {pagamento.status === 'PENDENTE' && (
-        <div className="pix">
-          {pagamento.pixQrCodeBase64 && <img className="pix__qr" src={`data:image/png;base64,${pagamento.pixQrCodeBase64}`} width={220} height={220} alt="QR Code do Pix" />}
-          <div className="pix__texto">
-            <p className="bloco__titulo">Pix copia e cola</p>
-            {pagamento.pixCopiaECola && <code className="pix__codigo">{pagamento.pixCopiaECola}</code>}
-            <div className="pix__acoes" aria-live="polite">
-              {pagamento.pixCopiaECola && <button type="button" className="botao botao--secundario" onClick={() => copiar(pagamento.pixCopiaECola ?? '')}>{copiado ? 'Copiado' : 'Copiar código'}</button>}
-              {pagamento.vencimento && <span className="detalhe">Vence {dataHora(pagamento.vencimento)}</span>}
-            </div>
-          </div>
-        </div>
-      )}
-      <dl className="ficha ficha--compacta">
-        <div><dt>Total</dt><dd>R$&nbsp;{reais(pagamento.valorTotal)}</dd></div>
-        {pagamento.pagoEm && <div><dt>Pago em</dt><dd>{dataHora(pagamento.pagoEm)}</dd></div>}
-        {pagamento.adiantamentoLiberadoEm && <div><dt>Adiantamento liberado</dt><dd>{dataHora(pagamento.adiantamentoLiberadoEm)}</dd></div>}
-        {pagamento.saldoLiberadoEm && <div><dt>Saldo liberado</dt><dd>{dataHora(pagamento.saldoLiberadoEm)}</dd></div>}
-        {pagamento.estornadoEm && <div><dt>Estornado</dt><dd>{dataHora(pagamento.estornadoEm)}</dd></div>}
-      </dl>
+      {pagamento.status === 'PENDENTE' && <PixPendente pagamento={pagamento} copiado={copiado} copiar={copiar} />}
+      <DatasDoPagamento pagamento={pagamento} />
     </div>
+  )
+}
+
+/** O QR Code e o copia e cola de um Pix ainda não pago. O "copiado" fica no painel, que não sai da tela. */
+function PixPendente({ pagamento, copiado, copiar }: { pagamento: Pagamento; copiado: boolean; copiar: (texto: string) => Promise<void> }) {
+  return (
+    <div className="pix">
+      {pagamento.pixQrCodeBase64 && <img className="pix__qr" src={`data:image/png;base64,${pagamento.pixQrCodeBase64}`} width={220} height={220} alt="QR Code do Pix" />}
+      <div className="pix__texto">
+        <p className="bloco__titulo">Pix copia e cola</p>
+        {pagamento.pixCopiaECola && <code className="pix__codigo">{pagamento.pixCopiaECola}</code>}
+        <div className="pix__acoes" aria-live="polite">
+          {pagamento.pixCopiaECola && <button type="button" className="botao botao--secundario" onClick={() => copiar(pagamento.pixCopiaECola ?? '')}>{copiado ? 'Copiado' : 'Copiar código'}</button>}
+          {pagamento.vencimento && <span className="detalhe">Vence {dataHora(pagamento.vencimento)}</span>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function DatasDoPagamento({ pagamento }: { pagamento: Pagamento }) {
+  return (
+    <dl className="ficha ficha--compacta">
+      <div><dt>Total</dt><dd>R$&nbsp;{reais(pagamento.valorTotal)}</dd></div>
+      {pagamento.pagoEm && <div><dt>Pago em</dt><dd>{dataHora(pagamento.pagoEm)}</dd></div>}
+      {pagamento.adiantamentoLiberadoEm && <div><dt>Adiantamento liberado</dt><dd>{dataHora(pagamento.adiantamentoLiberadoEm)}</dd></div>}
+      {pagamento.saldoLiberadoEm && <div><dt>Saldo liberado</dt><dd>{dataHora(pagamento.saldoLiberadoEm)}</dd></div>}
+      {pagamento.estornadoEm && <div><dt>Estornado</dt><dd>{dataHora(pagamento.estornadoEm)}</dd></div>}
+    </dl>
   )
 }
 

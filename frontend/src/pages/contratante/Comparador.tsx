@@ -57,7 +57,7 @@ export function Comparador({ frete, propostas, aoMudar }: { frete: Frete; propos
 }
 
 function ColunaProposta({ frete, proposta: p, perfil, destaques, aoMudar }: { frete: Frete; proposta: Proposta; perfil?: PerfilMotorista; destaques: string[]; aoMudar: () => void }) {
-  const [fase, setFase] = useState<'parado' | 'confirmar-recusa' | 'enviando'>('parado')
+  const [fase, setFase] = useState<Fase>('parado')
   const [problema, setProblema] = useState<Problema | null>(null)
   const piso = frete.preco?.pisoMinimo
 
@@ -78,58 +78,85 @@ function ColunaProposta({ frete, proposta: p, perfil, destaques, aoMudar }: { fr
     <article className="proposta cartao" aria-labelledby={`prop-${p.id}`}>
       <p className="proposta__destaques">{destaques.map((d) => <span key={d} className="proposta__destaque">{d}</span>)}</p>
       <h3 id={`prop-${p.id}`} className="proposta__nome">{p.motorista.nome}</h3>
-      <p className="proposta__reputacao">
-        {perfil ? (
-          <>
-            {perfil.mediaNotas != null ? `★ ${perfil.mediaNotas.toFixed(1).replace('.', ',')}` : 'Sem avaliações'} · {contar(perfil.fretesConcluidos, 'frete', 'fretes')}
-          </>
-        ) : 'Carregando reputação…'}
-      </p>
-      {perfil && (
-        <p className="proposta__docs">
-          {['CNH', 'CRLV'].map((d) => (
-            <span key={d} className={perfil.documentosVerificados.includes(d) ? 'doc doc--ok' : 'doc'}>
-              {d} {perfil.documentosVerificados.includes(d) ? 'verificada' : 'pendente'}
-            </span>
-          ))}
-        </p>
-      )}
+      <Reputacao perfil={perfil} />
+      {perfil && <DocumentosDoMotorista perfil={perfil} />}
 
       <div className="proposta__valor">
         <Valor valor={p.valor} tamanho="grande" />
         {piso != null && p.valor < piso && <span className="proposta__abaixo">abaixo do piso</span>}
       </div>
 
-      <dl className="ficha ficha--compacta">
-        <div><dt>Adiantamento</dt><dd>{p.adiantamentoPercentual}% · R$&nbsp;{reais(p.valorAdiantamento)}</dd></div>
-        <div><dt>Na entrega</dt><dd>R$&nbsp;{reais(p.valor - p.valorAdiantamento)}</dd></div>
-        {p.prazoEntrega && <div><dt>Entrega até</dt><dd>{dataCurta(p.prazoEntrega)}</dd></div>}
-        {p.veiculo && (
-          <div>
-            <dt>Caminhão</dt>
-            <dd className="proposta__caminhao"><Placa placa={p.veiculo.placa} />{veiculo(p.veiculo.tipo)} · {p.veiculo.numeroEixos} eixos · {carroceria(p.veiculo.carroceria)}{p.veiculo.rastreador ? ' · rastreador' : ''}</dd>
-          </div>
-        )}
-      </dl>
+      <FichaDaProposta proposta={p} />
       {p.observacao && <blockquote className="proposta__obs">“{p.observacao}”</blockquote>}
 
-      <div className="proposta__acoes" aria-live="polite">
-        {problema && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
-        {fase === 'confirmar-recusa' ? (
-          <>
-            <p className="proposta__confirmar">Recusar a proposta de {p.motorista.nome.split(' ')[0]}? Não dá para desfazer.</p>
-            <button type="button" className="botao botao--perigo" onClick={() => responder('recusa')}>Recusar</button>
-            <button type="button" className="botao botao--fantasma" onClick={() => setFase('parado')}>Manter</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="botao botao--primario" disabled={fase === 'enviando'} onClick={() => responder('aceite')}>
-              {fase === 'enviando' ? 'Enviando…' : `Aceitar por R$ ${reais(p.valor)}`}
-            </button>
-            <button type="button" className="botao botao--fantasma" disabled={fase === 'enviando'} onClick={() => setFase('confirmar-recusa')}>Recusar</button>
-          </>
-        )}
-      </div>
+      <AcoesDaProposta proposta={p} fase={fase} setFase={setFase} problema={problema} responder={responder} />
     </article>
+  )
+}
+
+type Fase = 'parado' | 'confirmar-recusa' | 'enviando'
+
+function Reputacao({ perfil }: { perfil?: PerfilMotorista }) {
+  return (
+    <p className="proposta__reputacao">
+      {perfil ? (
+        <>
+          {perfil.mediaNotas != null ? `★ ${perfil.mediaNotas.toFixed(1).replace('.', ',')}` : 'Sem avaliações'} · {contar(perfil.fretesConcluidos, 'frete', 'fretes')}
+        </>
+      ) : 'Carregando reputação…'}
+    </p>
+  )
+}
+
+function DocumentosDoMotorista({ perfil }: { perfil: PerfilMotorista }) {
+  return (
+    <p className="proposta__docs">
+      {['CNH', 'CRLV'].map((d) => (
+        <span key={d} className={perfil.documentosVerificados.includes(d) ? 'doc doc--ok' : 'doc'}>
+          {d} {perfil.documentosVerificados.includes(d) ? 'verificada' : 'pendente'}
+        </span>
+      ))}
+    </p>
+  )
+}
+
+function FichaDaProposta({ proposta: p }: { proposta: Proposta }) {
+  return (
+    <dl className="ficha ficha--compacta">
+      <div><dt>Adiantamento</dt><dd>{p.adiantamentoPercentual}% · R$&nbsp;{reais(p.valorAdiantamento)}</dd></div>
+      <div><dt>Na entrega</dt><dd>R$&nbsp;{reais(p.valor - p.valorAdiantamento)}</dd></div>
+      {p.prazoEntrega && <div><dt>Entrega até</dt><dd>{dataCurta(p.prazoEntrega)}</dd></div>}
+      {p.veiculo && (
+        <div>
+          <dt>Caminhão</dt>
+          <dd className="proposta__caminhao"><Placa placa={p.veiculo.placa} />{veiculo(p.veiculo.tipo)} · {p.veiculo.numeroEixos} eixos · {carroceria(p.veiculo.carroceria)}{p.veiculo.rastreador ? ' · rastreador' : ''}</dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
+/** Aceitar ou recusar; a fase fica na coluna, que segue na tela enquanto a resposta vai. */
+function AcoesDaProposta({ proposta: p, fase, setFase, problema, responder }: {
+  proposta: Proposta; fase: Fase; setFase: (fase: Fase) => void; problema: Problema | null; responder: (acao: 'aceite' | 'recusa') => Promise<void>
+}) {
+  return (
+    <div className="proposta__acoes" aria-live="polite">
+      {problema && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
+      {fase === 'confirmar-recusa' ? (
+        <>
+          <p className="proposta__confirmar">Recusar a proposta de {p.motorista.nome.split(' ')[0]}? Não dá para desfazer.</p>
+          <button type="button" className="botao botao--perigo" onClick={() => responder('recusa')}>Recusar</button>
+          <button type="button" className="botao botao--fantasma" onClick={() => setFase('parado')}>Manter</button>
+        </>
+      ) : (
+        <>
+          <button type="button" className="botao botao--primario" disabled={fase === 'enviando'} onClick={() => responder('aceite')}>
+            {fase === 'enviando' ? 'Enviando…' : `Aceitar por R$ ${reais(p.valor)}`}
+          </button>
+          <button type="button" className="botao botao--fantasma" disabled={fase === 'enviando'} onClick={() => setFase('confirmar-recusa')}>Recusar</button>
+        </>
+      )}
+    </div>
   )
 }

@@ -62,7 +62,8 @@ export function PagamentosEmpresa() {
   )
 }
 
-function Tabela({ linhas }: { linhas: Linha[] }) {
+/** Os totais do resumo: o que já foi pago, o que está em garantia, o que falta pagar e o que voltou. */
+function somar(linhas: Linha[]) {
   let pago = 0
   let garantia = 0
   let aPagar = 0
@@ -76,6 +77,11 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
       if (p.status === 'ADIANTAMENTO_LIBERADO') garantia += p.valorSaldo
     }
   }
+  return { pago, garantia, aPagar, devolvido }
+}
+
+function Tabela({ linhas }: { linhas: Linha[] }) {
+  const { pago, garantia, aPagar, devolvido } = somar(linhas)
   return (
     <>
       <section className="cartao pagamentos-e__resumo" aria-label="Resumo">
@@ -116,31 +122,40 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
             </tr>
           </thead>
           <tbody>
-            {linhas.map((l) => {
-              const { frete: f, pagamento: p } = l
-              const situacao = SITUACAO[p?.status ?? 'SEM_PIX']
-              const valor = p?.valorTotal ?? f.valorAcordado ?? f.valorTotal
-              const aPagar = !p || p.status === 'PENDENTE'
-              return (
-                <tr key={f.id}>
-                  <td>
-                    <div className="tabela__rota-cel">
-                      <Link to={`/empresa/fretes/${f.id}${aPagar ? '?aba=pagamento' : ''}`} className="tabela__rota">
-                        {f.coleta.cidade}/{f.coleta.uf} → {f.entrega.cidade}/{f.entrega.uf}
-                      </Link>
-                      {f.distanciaKm != null && <Km km={f.distanciaKm} />}
-                    </div>
-                  </td>
-                  <td className="tabela__data">{p?.pagoEm ? dataCurta(p.pagoEm) : '—'}</td>
-                  <td className="tabela__num">{valor != null ? `R$ ${reaisCentavos(valor)}` : '—'}</td>
-                  <td><Etiqueta tom={situacao.tom}>{situacao.rotulo}</Etiqueta></td>
-                  <td className="tabela__sub">{aPagar ? <Link to={`/empresa/fretes/${f.id}?aba=pagamento`} className="pagamentos-e__pagar">Pagar o Pix</Link> : repasse(l)}</td>
-                </tr>
-              )
-            })}
+            {linhas.map((l) => <LinhaDoPagamento key={l.frete.id} linha={l} />)}
           </tbody>
         </table>
       </div>
     </>
+  )
+}
+
+/** A situação, o valor e se ainda falta o Pix, de uma linha da tabela. */
+function resumoDaLinha({ frete: f, pagamento: p }: Linha) {
+  return {
+    situacao: SITUACAO[p?.status ?? 'SEM_PIX'],
+    valor: p?.valorTotal ?? f.valorAcordado ?? f.valorTotal,
+    aPagar: !p || p.status === 'PENDENTE',
+  }
+}
+
+function LinhaDoPagamento({ linha }: { linha: Linha }) {
+  const { frete: f, pagamento: p } = linha
+  const { situacao, valor, aPagar } = resumoDaLinha(linha)
+  return (
+    <tr>
+      <td>
+        <div className="tabela__rota-cel">
+          <Link to={`/empresa/fretes/${f.id}${aPagar ? '?aba=pagamento' : ''}`} className="tabela__rota">
+            {f.coleta.cidade}/{f.coleta.uf} → {f.entrega.cidade}/{f.entrega.uf}
+          </Link>
+          {f.distanciaKm != null && <Km km={f.distanciaKm} />}
+        </div>
+      </td>
+      <td className="tabela__data">{p?.pagoEm ? dataCurta(p.pagoEm) : '—'}</td>
+      <td className="tabela__num">{valor != null ? `R$ ${reaisCentavos(valor)}` : '—'}</td>
+      <td><Etiqueta tom={situacao.tom}>{situacao.rotulo}</Etiqueta></td>
+      <td className="tabela__sub">{aPagar ? <Link to={`/empresa/fretes/${f.id}?aba=pagamento`} className="pagamentos-e__pagar">Pagar o Pix</Link> : repasse(linha)}</td>
+    </tr>
   )
 }

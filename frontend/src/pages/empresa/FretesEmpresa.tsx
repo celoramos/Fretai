@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../../api/cliente'
 import type { Frete, Pagamento, Pagina, StatusFrete } from '../../api/tipos'
-import { useRecurso } from '../../api/useRecurso'
+import { useRecurso, type Recurso } from '../../api/useRecurso'
 import { useTitulo } from '../../useTitulo'
 import { ErroCarga, Esqueleto, Indicador, Km, Placa, StatusFreteEtiqueta, Vazio } from '../../components/ui'
 import { dataCurta, reais } from '../../formato'
@@ -57,16 +57,7 @@ export function FretesEmpresa() {
         ))}
       </div>
 
-      {estado.fase === 'carregando' && (estado.mostrarEsqueleto ? <Esqueleto linhas={6} /> : <div className="reserva-tabela" />)}
-      {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
-      {estado.fase === 'pronto' && todos.length === 0 && (
-        <Vazio titulo="Nenhum frete publicado ainda." acao={<Link to="/empresa/fretes/novo" className="botao botao--primario">Publicar o primeiro frete</Link>}>
-          Os fretes que a empresa publicar aparecem aqui, com as propostas dos motoristas.
-        </Vazio>
-      )}
-      {estado.fase === 'pronto' && todos.length > 0 && visiveis.length === 0 && (
-        <Vazio titulo={`Nada em “${filtro.rotulo}”.`} acao={<button type="button" className="botao botao--secundario" onClick={() => setParams({})}>Ver todos</button>} />
-      )}
+      <SituacaoDaLista estado={estado} recarregar={recarregar} total={todos.length} visiveis={visiveis.length} rotulo={filtro.rotulo} verTodos={() => setParams({})} />
       {visiveis.length > 0 && (
         <div className="tabela-rolagem cartao">
           <table className="tabela">
@@ -106,6 +97,26 @@ export function FretesEmpresa() {
         </div>
       )}
     </div>
+  )
+}
+
+/** O que aparece no lugar da tabela: carregando, falha ou nenhum frete (no todo ou no filtro). */
+function SituacaoDaLista({ estado, recarregar, total, visiveis, rotulo, verTodos }: {
+  estado: Recurso<unknown>; recarregar: () => void; total: number; visiveis: number; rotulo: string; verTodos: () => void
+}) {
+  return (
+    <>
+      {estado.fase === 'carregando' && (estado.mostrarEsqueleto ? <Esqueleto linhas={6} /> : <div className="reserva-tabela" />)}
+      {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
+      {estado.fase === 'pronto' && total === 0 && (
+        <Vazio titulo="Nenhum frete publicado ainda." acao={<Link to="/empresa/fretes/novo" className="botao botao--primario">Publicar o primeiro frete</Link>}>
+          Os fretes que a empresa publicar aparecem aqui, com as propostas dos motoristas.
+        </Vazio>
+      )}
+      {estado.fase === 'pronto' && total > 0 && visiveis === 0 && (
+        <Vazio titulo={`Nada em “${rotulo}”.`} acao={<button type="button" className="botao botao--secundario" onClick={verTodos}>Ver todos</button>} />
+      )}
+    </>
   )
 }
 
