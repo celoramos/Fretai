@@ -76,7 +76,8 @@ class FreteServiceTest {
         freteService = new FreteService(freteRepository, clienteRepository, motoristaRepository,
                 veiculoRepository, propostaRepository,
                 new PreparacaoFrete(enderecoGateway, geocodificacaoGateway, rotaGateway, calendarioService,
-                        new BigDecimal("20"), avaliacaoPreco), garantia, identidade, eventos);
+                        new BigDecimal("20"), avaliacaoPreco), garantia, identidade,
+                new DocumentosEmDia(motoristaId -> java.util.List.of()), eventos);
         cliente = new Cliente("52998224725", "Carlos Silva", "carlos@email.com", "hash", "11999998888");
     }
 

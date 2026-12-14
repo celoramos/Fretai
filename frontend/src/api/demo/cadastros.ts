@@ -66,16 +66,25 @@ export const saidaDe = (id: string) => (saidas[id] ??= { tentativas: 0, conferid
 export const DOC_EXEMPLO = (titulo: string) => URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#F2F0EA"/><rect x="20" y="20" width="360" height="260" fill="none" stroke="#5B6270" stroke-width="3"/><text x="200" y="150" font-family="sans-serif" font-size="26" text-anchor="middle" fill="#1C1F24">${titulo} (exemplo)</text></svg>`], { type: 'image/svg+xml' }))
 /** Os sete primeiros nasceram sem recusa; d8 foi recusado, para o motorista ver como a recusa chega. */
 export const semRecusa = { recusadoEm: null, motivoRecusa: null }
+/** Data daqui a N dias, como a API manda a validade (AAAA-MM-DD). */
+export const dataDaqui = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10)
+/** Verificado e longe de vencer; ou ainda sem validade conferida. */
+const emDia = { validoAte: dataDaqui(900), vencido: false }
+export const semValidade = { validoAte: null, vencido: false }
 export const documentos: (Documento & { url: string })[] = [
-  { id: 'd1', motoristaId: M1, freteId: 'f1', tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 48_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, criadoEm: iso(-0.5), url: DOC_EXEMPLO('CNH') },
-  { id: 'd2', motoristaId: M1, freteId: 'f1', tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 52_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, criadoEm: iso(-0.5), url: DOC_EXEMPLO('CRLV') },
-  { id: 'd3', motoristaId: M2, freteId: 'f1', tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 45_000, verificado: true, verificadoEm: iso(-90), ...semRecusa, criadoEm: iso(-0.3), url: DOC_EXEMPLO('CNH') },
-  { id: 'd4', motoristaId: M1, freteId: 'f8', tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 48_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, criadoEm: iso(-2.6), url: DOC_EXEMPLO('CNH') },
-  { id: 'd5', motoristaId: M1, freteId: 'f8', tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 52_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, criadoEm: iso(-2.6), url: DOC_EXEMPLO('CRLV') },
-  { id: 'd6', motoristaId: M3, freteId: 'f1', tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 61_000, verificado: false, verificadoEm: null, ...semRecusa, criadoEm: iso(-0.1), url: DOC_EXEMPLO('CRLV') },
-  { id: 'd7', motoristaId: M1, freteId: 'f2', tipo: 'COMPROVANTE', contentType: 'image/png', tamanhoBytes: 233_000, verificado: false, verificadoEm: null, ...semRecusa, criadoEm: iso(-1.8), url: DOC_EXEMPLO('Comprovante de residência') },
+  { id: 'd1', motoristaId: M1, freteId: 'f1', tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 48_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, ...emDia, criadoEm: iso(-0.5), url: DOC_EXEMPLO('CNH') },
+  { id: 'd2', motoristaId: M1, freteId: 'f1', tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 52_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, ...emDia, criadoEm: iso(-0.5), url: DOC_EXEMPLO('CRLV') },
+  { id: 'd3', motoristaId: M2, freteId: 'f1', tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 45_000, verificado: true, verificadoEm: iso(-90), ...semRecusa, ...emDia, criadoEm: iso(-0.3), url: DOC_EXEMPLO('CNH') },
+  { id: 'd4', motoristaId: M1, freteId: 'f8', tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 48_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, ...emDia, criadoEm: iso(-2.6), url: DOC_EXEMPLO('CNH') },
+  { id: 'd5', motoristaId: M1, freteId: 'f8', tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 52_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, ...emDia, criadoEm: iso(-2.6), url: DOC_EXEMPLO('CRLV') },
+  { id: 'd6', motoristaId: M3, freteId: 'f1', tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 61_000, verificado: false, verificadoEm: null, ...semRecusa, ...semValidade, criadoEm: iso(-0.1), url: DOC_EXEMPLO('CRLV') },
+  { id: 'd7', motoristaId: M1, freteId: 'f2', tipo: 'COMPROVANTE', contentType: 'image/png', tamanhoBytes: 233_000, verificado: false, verificadoEm: null, ...semRecusa, ...semValidade, criadoEm: iso(-1.8), url: DOC_EXEMPLO('Comprovante de residência') },
   { id: 'd8', motoristaId: M1, freteId: 'f6', tipo: 'CRLV', contentType: 'image/jpeg', tamanhoBytes: 38_000, verificado: false, verificadoEm: null,
-    recusadoEm: iso(-0.05), motivoRecusa: 'A foto cortou a placa e o ano do licenciamento. Mande o documento inteiro.', criadoEm: iso(-0.15), url: DOC_EXEMPLO('CRLV') },
+    recusadoEm: iso(-0.05), motivoRecusa: 'A foto cortou a placa e o ano do licenciamento. Mande o documento inteiro.', criadoEm: iso(-0.15), ...semValidade, url: DOC_EXEMPLO('CRLV') },
+  // O cofre do motorista da demonstração: CNH em dia, RNTRC perto de vencer, apólice esperando o administrador.
+  { id: 'd9', motoristaId: M1, freteId: null, tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 48_000, verificado: true, verificadoEm: iso(-30), ...semRecusa, criadoEm: iso(-31), ...emDia, url: DOC_EXEMPLO('CNH') },
+  { id: 'd10', motoristaId: M1, freteId: null, tipo: 'RNTRC', contentType: 'application/pdf', tamanhoBytes: 120_000, verificado: true, verificadoEm: iso(-30), ...semRecusa, criadoEm: iso(-31), validoAte: dataDaqui(18), vencido: false, url: DOC_EXEMPLO('RNTRC') },
+  { id: 'd11', motoristaId: M1, freteId: null, tipo: 'APOLICE_RCTRC', contentType: 'application/pdf', tamanhoBytes: 310_000, verificado: false, verificadoEm: null, ...semRecusa, criadoEm: iso(-0.2), ...semValidade, url: DOC_EXEMPLO('Apólice RCTR-C') },
 ]
 /** A regra da API (Documento.podeSerVistoPor): admin vê tudo, o motorista vê os dele, quem contratou só os do motorista aceito. */
 export const CONTRATANTE_VE: StatusFrete[] = ['ACEITO', 'EM_TRANSITO', 'ENTREGUE', 'PAGO']

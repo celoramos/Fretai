@@ -1,11 +1,19 @@
 /** O que só o administrador faz: documentos, contestações e o piso ANTT. */
-import { documentos, semUrl } from '../cadastros'
+import { dataDaqui, documentos, semUrl } from '../cadastros'
+import { rotuloDocumento, temValidade } from '../../../documento'
 import { soAdmin } from '../contas'
 import { canhotos } from '../entrega'
 import { coeficientes } from '../regras'
 import { invalido, json, problema } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
 import { fretes, iso, pagamentos, perfisMotorista, registrar } from '../semente'
+
+/** A regra da API (Documento.verificar): quem vence pede a validade, e vencido não se verifica. */
+function validadeRecusada(tipo: string, validoAte: string | null) {
+  if (temValidade(tipo) && !validoAte) return problema(422, 'Regra de negócio', `Informe a validade impressa no documento (${rotuloDocumento(tipo)}).`)
+  if (validoAte && validoAte < dataDaqui(0)) return problema(422, 'Regra de negócio', 'Documento vencido. Recuse-o para o motorista enviar um em dia.')
+  return null
+}
 
 export const rotasDoAdmin: Rota<Autenticado>[] = [
   {
@@ -16,13 +24,16 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
   },
   {
     metodo: 'POST', caminho: /^\/api\/documentos\/([^/]+)\/verificacao$/,
-    responder: ({ token }, m) => {
+    responder: ({ b, token }, m) => {
       const negado = soAdmin(token)
       if (negado) return negado
       const doc = documentos.find((x) => x.id === m[1])
       if (!doc) return problema(404, 'Documento não encontrado', 'Esse documento não existe.')
       if (doc.recusadoEm) return problema(422, 'Regra de negócio', 'Este documento foi recusado. O motorista precisa enviar outro.')
-      Object.assign(doc, { verificado: true, verificadoEm: iso(0) })
+      const validoAte = typeof b?.validoAte === 'string' && b.validoAte ? b.validoAte : null
+      const recusa = validadeRecusada(doc.tipo, validoAte)
+      if (recusa) return recusa
+      Object.assign(doc, { verificado: true, verificadoEm: iso(0), validoAte })
       const perfil = perfisMotorista[doc.motoristaId]
       if (perfil && doc.tipo !== 'COMPROVANTE' && !perfil.documentosVerificados.includes(doc.tipo)) perfil.documentosVerificados.push(doc.tipo)
       return json(semUrl(doc))

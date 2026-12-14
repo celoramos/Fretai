@@ -1,6 +1,6 @@
 /** Perfis e cadastros: calculadora, motorista, cliente, veículos, empresa e conferência facial. */
-import type { Empresa, Veiculo } from '../../tipos'
-import { DOC_EXEMPLO, PLACA, TELEFONE, clienteDemo, dadosDoVeiculo, dadosEmpresa, identidadeDe, identidades, motoristaDemo, pendentesRosto } from '../cadastros'
+import type { Documento, Empresa, Veiculo } from '../../tipos'
+import { documentos, semRecusa, semUrl, semValidade, DOC_EXEMPLO, PLACA, TELEFONE, clienteDemo, dadosDoVeiculo, dadosEmpresa, identidadeDe, identidades, motoristaDemo, pendentesRosto } from '../cadastros'
 import { soAdmin } from '../contas'
 import { telefones } from '../entrega'
 import { calcular } from '../regras'
@@ -199,6 +199,30 @@ export const rotasDePerfis: Rota<Autenticado>[] = [
       identidades[item.motoristaId] = { status: m[2] === 'aprovacao' ? 'APROVADA' : 'RECUSADA',
         motivoRecusa: m[2] === 'recusa' ? motivo : null, enviadaEm: item.enviadaEm, decididaEm: iso(0) }
       return json(identidades[item.motoristaId])
+    },
+  },
+  {
+    metodo: 'GET', caminho: /^\/api\/motoristas\/([^/]+)\/documentos$/,
+    responder: ({ token }, m) => {
+      if (token !== 'demo-admin' && !(token === 'demo-motorista' && m[1] === M1)) return problema(403, 'Acesso negado', 'Só o motorista e o administrador veem o cofre de documentos.')
+      return json(documentos.filter((d) => d.motoristaId === m[1] && d.freteId == null).sort((a, z) => z.criadoEm.localeCompare(a.criadoEm)).map(semUrl))
+    },
+  },
+  {
+    metodo: 'POST', caminho: /^\/api\/motoristas\/([^/]+)\/documentos$/,
+    responder: ({ corpo, token }, m) => {
+      if (token !== 'demo-motorista' || m[1] !== M1) return problema(403, 'Acesso negado', 'Cada motorista envia só para o próprio cofre.')
+      const dados = corpo as FormData
+      const arquivo = dados.get('arquivo')
+      if (!(arquivo instanceof Blob)) return problema(400, 'Sem arquivo', 'Envie PDF, PNG ou JPEG.')
+      if (arquivo.size > 10 * 1024 * 1024) return problema(422, 'Arquivo grande', 'O arquivo deve ter até 10 MB.')
+      const novo = {
+        id: `d${documentos.length + 1}`, motoristaId: M1, freteId: null, tipo: String(dados.get('tipo')) as Documento['tipo'],
+        contentType: arquivo.type, tamanhoBytes: arquivo.size, verificado: false, verificadoEm: null, ...semRecusa, ...semValidade,
+        criadoEm: iso(0), url: URL.createObjectURL(arquivo),
+      }
+      documentos.push(novo)
+      return json(semUrl(novo), 201)
     },
   },
   {

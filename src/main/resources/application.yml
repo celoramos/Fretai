@@ -137,6 +137,10 @@ fretai:
     # Só os coeficientes de exemplo não bloqueiam. Desligar volta ao aviso de antes.
     bloquear-abaixo-do-piso: ${FRETAI_BLOQUEAR_ABAIXO_PISO:true}
     revisao-tabela-cron: "0 0 8 * * *"
+  documentos:
+    # Quantos dias antes de vencer o motorista é avisado (uma vez) de que a CNH, o CRLV, o RNTRC ou a apólice vence.
+    aviso-vencimento-dias: 30
+    aviso-vencimento-cron: "0 0 9 * * *"
   frete:
     # Percentual somado ao valor oferecido quando a coleta cai em feriado nacional (20 = 20%).
     adicional-feriado-percentual: 20

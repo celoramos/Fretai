@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { api, comoProblema } from '../../api/cliente'
 import type { Motorista, PerfilMotorista, Veiculo } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
@@ -14,6 +14,7 @@ import { useComputador } from '../../largura'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 import { Bloco } from './perfil/Bloco'
+import { Cofre } from './perfil/Cofre'
 import { Veiculos } from './perfil/Veiculos'
 
 const RAIOS = [10, 25, 50] as const
@@ -64,7 +65,7 @@ export function Perfil() {
         <Veiculos motoristaId={motorista.id} veiculos={veiculos} aoMudar={recarregar} />
         <Avisos motorista={motorista} />
         <ConferirRosto motoristaId={motorista.id} />
-        <DocumentosConferidos docs={docs} />
+        <Cofre motoristaId={motorista.id} />
       </div>
 
       <button type="button" className="botao botao--secundario botao--largo perfil-m__sair" onClick={async () => { await sair(); navegar('/entrar') }}>Sair</button>
@@ -85,20 +86,6 @@ function Voce({ motorista, reputacao, docs }: { motorista: Motorista; reputacao:
         </span>
       </span>
     </section>
-  )
-}
-
-function DocumentosConferidos({ docs }: { docs: string[] }) {
-  return (
-    <Bloco id="t-docs" titulo="Documentos">
-      <ul className="perfil-m__lista">
-        {['CNH', 'CRLV'].map((d) => (
-          <li key={d} className="perfil-m__linha"><span>{d}</span><span className={docs.includes(d) ? 'perfil-m__ok' : 'perfil-m__pendente'}>{docs.includes(d) ? 'Conferido' : 'Pendente'}</span></li>
-        ))}
-      </ul>
-      <p className="frete-c__texto--menor">A CNH e o CRLV vão em cada frete fechado, pela tela do frete. Um administrador confere antes do primeiro frete.</p>
-      <Link to="/motorista/meus-fretes" className="botao botao--secundario">Enviar pelos meus fretes</Link>
-    </Bloco>
   )
 }
 

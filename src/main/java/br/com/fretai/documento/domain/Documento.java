@@ -16,14 +16,19 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Documento de um motorista, enviado para um frete específico. A regra de quem
- * pode ver mora aqui ({@link #podeSerVistoPor}), para não depender de cada
- * endpoint lembrar dela.
+ * Documento de um motorista: enviado para um frete específico ou guardado no cofre dele (sem frete),
+ * valendo para todos. A regra de quem pode ver mora aqui ({@link #podeSerVistoPor}), para não depender
+ * de cada endpoint lembrar dela.
+ * <p>
+ * CNH, CRLV, RNTRC e apólices vencem: o administrador lê a validade ao verificar, e documento vencido
+ * impede o motorista de negociar até ele enviar outro.
  */
 @Entity
 public class Documento {
@@ -31,6 +36,8 @@ public class Documento {
     /** Depois do aceite a empresa já escolheu este motorista: só aí os documentos dele aparecem para ela. */
     private static final Set<StatusFrete> CONTRATANTE_VE = Set.of(StatusFrete.ACEITO, StatusFrete.EM_TRANSITO,
             StatusFrete.ENTREGUE, StatusFrete.PAGO);
+
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -40,7 +47,8 @@ public class Documento {
     @JoinColumn(name = "motorista_id")
     private Motorista motorista;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    /** Null = documento do cofre do motorista. */
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "frete_id")
     private Frete frete;
 
@@ -69,16 +77,21 @@ public class Documento {
     @Column(length = 300)
     private String motivoRecusa;
 
+    private LocalDate validoAte;
+
+    private Instant avisoVencimentoEm;
+
     @Column(nullable = false)
     private Instant criadoEm;
 
     protected Documento() {
     }
 
+    /** @param frete null para o cofre do motorista */
     public Documento(Motorista motorista, Frete frete, TipoDocumento tipo, String chave, String contentType,
                      long tamanhoBytes) {
         this.motorista = Objects.requireNonNull(motorista);
-        this.frete = Objects.requireNonNull(frete);
+        this.frete = frete;
         this.tipo = Objects.requireNonNull(tipo);
         this.chave = Objects.requireNonNull(chave);
         this.contentType = Objects.requireNonNull(contentType);
@@ -95,18 +108,29 @@ public class Documento {
         if (quem.isAdmin() || motorista.getId().equals(quem.id())) {
             return true;
         }
-        return recusadoEm == null
+        return recusadoEm == null && frete != null
                 && frete.ehContratante(quem)
                 && frete.getMotorista() != null
                 && frete.getMotorista().getId().equals(motorista.getId())
                 && CONTRATANTE_VE.contains(frete.getStatus());
     }
 
-    /** @throws RegraNegocioException se já foi recusado: o motorista precisa enviar outro arquivo */
-    public void verificar(UUID administradorId) {
+    /**
+     * @param validoAte a validade impressa no documento; obrigatória para os tipos que vencem
+     * @throws RegraNegocioException se já foi recusado, se falta a validade ou se ele já venceu
+     */
+    public void verificar(UUID administradorId, LocalDate validoAte, LocalDate hoje) {
         if (recusadoEm != null) {
             throw new RegraNegocioException("Este documento foi recusado. O motorista precisa enviar outro.");
         }
+        if (tipo.isTemValidade() && validoAte == null) {
+            throw new RegraNegocioException("Informe a validade impressa no documento (" + tipo.getDescricao() + ").");
+        }
+        if (validoAte != null && validoAte.isBefore(hoje)) {
+            throw new RegraNegocioException("Documento vencido em " + validoAte.format(DATA)
+                    + ". Recuse-o para o motorista enviar um em dia.");
+        }
+        this.validoAte = validoAte;
         this.verificado = true;
         this.verificadoPor = administradorId;
         this.verificadoEm = Instant.now();
@@ -129,6 +153,19 @@ public class Documento {
         this.motivoRecusa = Objects.requireNonNull(motivo);
     }
 
+    /** Verificado e com a validade já passada. */
+    public boolean vencidoEm(LocalDate hoje) {
+        return verificado && validoAte != null && validoAte.isBefore(hoje);
+    }
+
+    public boolean isDoCofre() {
+        return frete == null;
+    }
+
+    public void registrarAvisoDeVencimento() {
+        this.avisoVencimentoEm = Instant.now();
+    }
+
     public UUID getId() {return id;}
     public Motorista getMotorista() {return motorista;}
     public Frete getFrete() {return frete;}
@@ -141,4 +178,6 @@ public class Documento {
     public Instant getRecusadoEm() {return recusadoEm;}
     public String getMotivoRecusa() {return motivoRecusa;}
     public Instant getCriadoEm() {return criadoEm;}
+    public LocalDate getValidoAte() {return validoAte;}
+    public Instant getAvisoVencimentoEm() {return avisoVencimentoEm;}
 }

@@ -428,11 +428,14 @@ export interface ResultadoCalculo {
 }
 
 /** Metadados de um documento do motorista. O arquivo só abre por POST /api/documentos/{id}/link, que registra o acesso. */
+export type TipoDocumento = 'CNH' | 'CRLV' | 'RNTRC' | 'APOLICE_RCTRC' | 'APOLICE_RCDC' | 'APOLICE_RCV' | 'COMPROVANTE'
+
 export interface Documento {
   id: string
   motoristaId: string
-  freteId: string
-  tipo: 'CNH' | 'CRLV' | 'COMPROVANTE'
+  /** Nulo para documento do cofre do motorista: vale para todos os fretes. */
+  freteId: string | null
+  tipo: TipoDocumento
   contentType: string
   tamanhoBytes: number
   verificado: boolean
@@ -441,6 +444,10 @@ export interface Documento {
   recusadoEm: string | null
   motivoRecusa: string | null
   criadoEm: string
+  /** Validade conferida pelo admin (AAAA-MM-DD); nula antes da verificação e no comprovante. */
+  validoAte: string | null
+  /** Verificado e com a validade já passada: o motorista não negocia até mandar outro. */
+  vencido: boolean
 }
 
 /** Link temporário: depois de expiraEm é preciso pedir outro. */

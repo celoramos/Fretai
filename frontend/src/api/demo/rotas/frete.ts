@@ -1,6 +1,6 @@
 /** Um frete pelo id: detalhe, edição e tudo o que acontece com ele (propostas, aceite, viagem, canhoto, Pix). */
 import type { Avaliacao, Canhoto, Documento, Endereco, Frete } from '../../tipos'
-import { documentos, podeVer, rostoConferido, saidaDe, semRecusa, semUrl } from '../cadastros'
+import { documentos, podeVer, rostoConferido, saidaDe, semRecusa, semUrl, semValidade } from '../cadastros'
 import { avaliacoes, canhotos, consultasPix, fotosCarga, paraQuem, publico, telefones } from '../entrega'
 import { errosDaPublicacao, montarFrete } from '../regras'
 import { invalido, json, pagina, problema, rostoNecessario } from '../resposta'
@@ -103,7 +103,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       if (arquivo.size > 10 * 1024 * 1024) return problema(422, 'Arquivo grande', 'O arquivo deve ter até 10 MB.')
       const novo = {
         id: `d${documentos.length + 1}`, motoristaId: M1, freteId: f.id, tipo: String(dados.get('tipo')) as Documento['tipo'],
-        contentType: arquivo.type, tamanhoBytes: arquivo.size, verificado: false, verificadoEm: null, ...semRecusa, criadoEm: iso(0), url: URL.createObjectURL(arquivo),
+        contentType: arquivo.type, tamanhoBytes: arquivo.size, verificado: false, verificadoEm: null, ...semRecusa, ...semValidade, criadoEm: iso(0), url: URL.createObjectURL(arquivo),
       }
       documentos.push(novo)
       return json(semUrl(novo), 201)
