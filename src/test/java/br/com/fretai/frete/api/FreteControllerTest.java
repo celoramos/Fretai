@@ -171,10 +171,17 @@ class FreteControllerTest {
         UUID id = UUID.randomUUID();
         when(freteService.buscar(eq(id), any())).thenThrow(new NullPointerException("frete.motorista é nulo"));
 
-        mvc.perform(get("/api/fretes/{id}", id))
+        // Aqui os filtros estão desligados: o código que o IdDaRequisicaoFilter poria no MDC vem do teste.
+        org.slf4j.MDC.put("requestId", "balanceador-1234");
+        try {
+            mvc.perform(get("/api/fretes/{id}", id))
                 .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.requestId").value("balanceador-1234"))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.title").value("Erro interno"))
                 .andExpect(jsonPath("$.detail").value("Algo deu errado do nosso lado. Tente de novo em instantes."));
+        } finally {
+            org.slf4j.MDC.remove("requestId");
+        }
     }
 }

@@ -12,7 +12,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,5 +47,15 @@ class LiquidezIntegrationTest {
                 .andExpect(jsonPath("$.travados").isArray());
         mvc.perform(get("/api/admin/liquidez").param("dias", "91").with(admin))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Toda resposta leva o código da requisição; o do balanceador vale se for limpo")
+    void codigoDaRequisicao() throws Exception {
+        mvc.perform(get("/actuator/health").header("X-Request-Id", "balanceador-1234"))
+                .andExpect(header().string("X-Request-Id", "balanceador-1234"));
+        mvc.perform(get("/actuator/health").header("X-Request-Id", "x injetado=1"))
+                .andExpect(header().string("X-Request-Id", matchesPattern("[0-9a-f-]{36}")));
+        mvc.perform(get("/actuator/health")).andExpect(header().exists("X-Request-Id"));
     }
 }

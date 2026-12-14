@@ -82,6 +82,7 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 | `FRETAI_BLOQUEAR_ABAIXO_PISO` | frete de empresa abaixo do piso ANTT não publica, não recebe proposta e não fecha | `true`; com `false`, só avisa |
 | `FRETAI_EXIGIR_HABILITACAO_ANTT` | frete de empresa só fecha com motorista habilitado (RNTRC, seguros RCTR-C/RC-DC/RC-V, CNH, CRLV, categoria, enquadramento fiscal, Pix e rosto) | `true`; com `false`, o checklist só informa |
 | `FRETAI_ESTADIA_VALOR_TONELADA_HORA` | valor da estadia por tonelada de capacidade por hora ou fração, depois de 5 h na coleta ou na entrega (Lei 11.442/2007, art. 11). A ANTT corrige pelo INPC todo abril | `2.50` (Nota Técnica SUROC 4102/2026) |
+| `FRETAI_LOG_FORMATO` | log estruturado no console, uma linha JSON por evento com o `requestId` | vazio (texto); em produção, `ecs` |
 | `FRETAI_ESTADIA_RAIO_KM` | distância máxima do endereço para o motorista marcar a chegada pelo GPS | `1.0` |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Cloud API, com `fretai.whatsapp.habilitado=true` | notificações no log |
 | `FRETAI_JANELA_CONTESTACAO` | prazo para contestar a entrega | 24 h |

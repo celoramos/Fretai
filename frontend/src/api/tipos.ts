@@ -253,6 +253,8 @@ export interface Problema {
   detail: string
   status: number
   erros?: Record<string, string>
+  /** No erro 500: o código para o suporte achar o log. */
+  requestId?: string
   /** CADASTRO_NECESSARIO: entrou com Google, mas ainda não tem conta. Vem com o e-mail e o nome do Google. */
   codigo?: string
   email?: string

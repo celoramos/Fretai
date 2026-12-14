@@ -202,6 +202,15 @@ fretai:
     chave: ${GRAPHHOPPER_CHAVE:}
     perfil: car
 
+logging:
+  # O código da requisição (IdDaRequisicaoFilter) em toda linha do log de texto.
+  pattern:
+    correlation: "[%X{requestId:-}] "
+  structured:
+    format:
+      # Em produção, ecs: uma linha JSON por evento, com o requestId, para o coletor de logs.
+      console: ${FRETAI_LOG_FORMATO:}
+
 management:
   endpoints:
     web:
