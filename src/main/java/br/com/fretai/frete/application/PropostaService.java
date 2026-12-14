@@ -94,6 +94,8 @@ public class PropostaService {
             throw new ConflitoException("Já existe uma proposta em aberto entre este motorista e este frete.");
         }
 
+        preparacao.conferirProposta(frete, request.valor(), veiculo);
+
         Autor autor = Autor.de(quem);
         frete.receberProposta(autor);
         Proposta proposta = propostaRepository.save(new Proposta(frete, motorista, veiculo, autor, request.valor(),

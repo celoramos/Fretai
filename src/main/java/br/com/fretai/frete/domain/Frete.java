@@ -318,11 +318,16 @@ public class Frete {
      * os tipos aceitos, que dá o piso mais baixo possível (o anúncio não pode ficar abaixo nem dele).
      */
     public int eixosParaPiso() {
-        if (veiculo != null && veiculo.getNumeroEixos() != null) {
-            return veiculo.getNumeroEixos();
+        return eixosParaPiso(veiculo);
+    }
+
+    /** Eixos para o piso se o frete fosse feito com este caminhão (null = ainda não escolhido). */
+    public int eixosParaPiso(Veiculo candidato) {
+        if (candidato != null && candidato.getNumeroEixos() != null) {
+            return candidato.getNumeroEixos();
         }
-        if (veiculo != null && veiculo.getTipo() != null) {
-            return veiculo.getTipo().getEixosTipicos();
+        if (candidato != null && candidato.getTipo() != null) {
+            return candidato.getTipo().getEixosTipicos();
         }
         return veiculosAceitos.stream().mapToInt(TipoVeiculo::getEixosTipicos).min().orElse(Veiculo.EIXOS_MINIMO);
     }

@@ -132,6 +132,11 @@ fretai:
     # Parecidos = mesma UF de origem e de destino, distância até 30% diferente, publicados nos últimos 180 dias.
     janela-media: 180d
     tolerancia-distancia: 0.3
+    # Todo dia às 8h (Brasília) confere se a tabela de piso ANTT venceu ou se o diesel já pede tabela nova.
+    # Frete de empresa abaixo do piso ANTT não publica, não recebe proposta e não fecha (Lei 13.703/2018).
+    # Só os coeficientes de exemplo não bloqueiam. Desligar volta ao aviso de antes.
+    bloquear-abaixo-do-piso: ${FRETAI_BLOQUEAR_ABAIXO_PISO:true}
+    revisao-tabela-cron: "0 0 8 * * *"
   frete:
     # Percentual somado ao valor oferecido quando a coleta cai em feriado nacional (20 = 20%).
     adicional-feriado-percentual: 20
