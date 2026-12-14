@@ -79,6 +79,12 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 | `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` | S3/MinIO | — |
 | `ASAAS_CHAVE`, `ASAAS_WEBHOOK_TOKEN` | PSP Asaas (sandbox), com o profile `asaas` | PSP falso |
 | `FRETAI_FAKE_WEBHOOK_TOKEN` | token do webhook do PSP falso | `fake-dev` (veja o aviso abaixo) |
+| `FRETAI_BLOQUEAR_ABAIXO_PISO` | frete de empresa abaixo do piso ANTT não publica, não recebe proposta e não fecha | `true`; com `false`, só avisa |
+| `FRETAI_EXIGIR_HABILITACAO_ANTT` | frete de empresa só fecha com motorista habilitado (RNTRC, seguros RCTR-C/RC-DC/RC-V, CNH, CRLV, categoria, enquadramento fiscal, Pix e rosto) | `true`; com `false`, o checklist só informa |
+| `FRETAI_ESTADIA_VALOR_TONELADA_HORA` | valor da estadia por tonelada de capacidade por hora ou fração, depois de 5 h na coleta ou na entrega (Lei 11.442/2007, art. 11). A ANTT corrige pelo INPC todo abril | `2.50` (Nota Técnica SUROC 4102/2026) |
+| `FRETAI_SUPORTE_TELEFONE` | WhatsApp do plantão que recebe cada ocorrência na estrada | vazio (só a fila em `/admin/ocorrencias`) |
+| `FRETAI_LOG_FORMATO` | log estruturado no console, uma linha JSON por evento com o `requestId` | vazio (texto); em produção, `ecs` |
+| `FRETAI_ESTADIA_RAIO_KM` | distância máxima do endereço para o motorista marcar a chegada pelo GPS | `1.0` |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Cloud API, com `fretai.whatsapp.habilitado=true` | notificações no log |
 | `FRETAI_JANELA_CONTESTACAO` | prazo para contestar a entrega | 24 h |
 | `GRAPHHOPPER_CHAVE` | distância de estrada | linha reta × 1,3 |
@@ -90,11 +96,12 @@ Outros números de negócio ficam em `application.yml`, como o raio do canhoto, 
 
 > **Fora dos profiles `dev` e `test`, a aplicação só sobe com a configuração de produção completa.** Os substitutos de desenvolvimento (o PSP falso, cujo webhook aceita o token `fake-dev` do código; o verificador facial que aprova todo rosto; o link de senha nova no log) só existem em `dev` e `test`. Sem profile, a subida para e lista o que falta (`ValidadorConfiguracaoProducao`):
 >
-> - o profile `asaas`;
-> - `FRETAI_ROSTO_PROVEDOR=uniface` e `FRETAI_ROSTO_CHAVE`;
+> - o profile `asaas`, com `ASAAS_WEBHOOK_TOKEN` de 32 caracteres ou mais;
+> - `FRETAI_ROSTO_PROVEDOR=uniface`, `FRETAI_ROSTO_TOKEN` e `FRETAI_ROSTO_CHAVE` (base64 de exatamente 32 bytes);
 > - `FRETAI_EMAIL_HABILITADO=true`;
-> - `FRETAI_JWT_SEGREDO`;
-> - `FRETAI_ARQUIVOS_SEGREDO`, no provedor `local`;
+> - `FRETAI_JWT_SEGREDO`, com 32 bytes ou mais;
+> - `FRETAI_ARQUIVOS_SEGREDO` (32 bytes ou mais) e `FRETAI_URL_PUBLICA` em https, no provedor `local`;
+> - `FRETAI_URL_FRONT` em https;
 > - `DB_PASSWORD` diferente da padrão.
 >
 > Antes, uma variável esquecida fazia o sistema cair calado no modo de desenvolvimento.

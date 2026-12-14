@@ -5,6 +5,7 @@ import br.com.fretai.documento.application.dto.AcessoDocumentoResponse;
 import br.com.fretai.documento.application.dto.DocumentoResponse;
 import br.com.fretai.documento.application.dto.LinkDocumentoResponse;
 import br.com.fretai.documento.application.dto.RecusaDocumentoRequest;
+import br.com.fretai.documento.application.dto.VerificacaoDocumentoRequest;
 import br.com.fretai.documento.domain.TipoDocumento;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,6 +46,21 @@ public class DocumentoController {
         return documentoService.enviar(freteId, tipo, arquivo.getBytes(), quem);
     }
 
+    /** Cofre do motorista: CNH, CRLV, RNTRC e apólices enviados uma vez, valendo para todos os fretes. */
+    @PostMapping(value = "/api/motoristas/{motoristaId}/documentos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('MOTORISTA')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DocumentoResponse enviarAoCofre(@PathVariable UUID motoristaId, @RequestParam TipoDocumento tipo,
+                                           @RequestPart MultipartFile arquivo,
+                                           @AuthenticationPrincipal UsuarioLogado quem) throws IOException {
+        return documentoService.enviarAoCofre(motoristaId, tipo, arquivo.getBytes(), quem);
+    }
+
+    @GetMapping("/api/motoristas/{motoristaId}/documentos")
+    public List<DocumentoResponse> doCofre(@PathVariable UUID motoristaId, @AuthenticationPrincipal UsuarioLogado quem) {
+        return documentoService.doCofre(motoristaId, quem);
+    }
+
     @GetMapping("/api/fretes/{freteId}/documentos")
     public List<DocumentoResponse> doFrete(@PathVariable UUID freteId, @AuthenticationPrincipal UsuarioLogado quem) {
         return documentoService.doFrete(freteId, quem);
@@ -69,10 +85,13 @@ public class DocumentoController {
         return documentoService.pendentes();
     }
 
+    /** Corpo opcional {"validoAte": "AAAA-MM-DD"}, obrigatório para CNH, CRLV, RNTRC e apólices. */
     @PostMapping("/api/documentos/{id}/verificacao")
     @PreAuthorize("hasRole('ADMIN')")
-    public DocumentoResponse verificar(@PathVariable UUID id, @AuthenticationPrincipal UsuarioLogado quem) {
-        return documentoService.verificar(id, quem);
+    public DocumentoResponse verificar(@PathVariable UUID id,
+                                       @RequestBody(required = false) VerificacaoDocumentoRequest request,
+                                       @AuthenticationPrincipal UsuarioLogado quem) {
+        return documentoService.verificar(id, request == null ? null : request.validoAte(), quem);
     }
 
     /** Foto ilegível, documento vencido ou de outra pessoa: sai da fila, e o motorista lê o motivo. */

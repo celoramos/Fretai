@@ -17,11 +17,15 @@ class ValidadorConfiguracaoProducaoTest {
     private static final String[] PRODUCAO = {
             "spring.profiles.active=asaas",
             "fretai.rosto.provedor=uniface",
-            "fretai.rosto.chave=Y2hhdmUtZGUtdGVzdGUtY29tLTMyLWJ5dGVzLW9rIQ==",
+            "fretai.rosto.chave=Y2hhdmUtZGUtdGVzdGUtY29tLTMyLWJ5dGVzLW9rISE=",
             "fretai.email.habilitado=true",
             "fretai.jwt.segredo=segredo-de-teste-com-mais-de-32-bytes-ok",
-            "fretai.arquivos.segredo=segredo-dos-links",
+            "fretai.arquivos.segredo=segredo-dos-links-com-mais-de-32-bytes",
             "spring.datasource.password=senha-propria-do-banco",
+            "fretai.rosto.token=token-do-servico-de-rosto",
+            "fretai.pagamento.asaas.webhook-token=token-do-webhook-com-mais-de-32-chars",
+            "fretai.front.url=https://app.fretai.com.br",
+            "fretai.arquivos.local.url-base=https://api.fretai.com.br",
     };
 
     private final ApplicationContextRunner contexto = new ApplicationContextRunner()
@@ -70,6 +74,38 @@ class ValidadorConfiguracaoProducaoTest {
     void comArquivosNoS3NaoExigeOSegredoDosLinksLocais() {
         contexto.withPropertyValues(sem("fretai.arquivos.segredo")).withPropertyValues("fretai.arquivos.provedor=s3")
                 .run(ctx -> assertThat(ctx).hasNotFailed());
+    }
+
+    @Test
+    void comSegredosCurtosNaoSobe() {
+        contexto.withPropertyValues(trocando("fretai.arquivos.segredo=curto")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("FRETAI_ARQUIVOS_SEGREDO"));
+        contexto.withPropertyValues(trocando("fretai.pagamento.asaas.webhook-token=token-fraco")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("ASAAS_WEBHOOK_TOKEN"));
+        contexto.withPropertyValues(trocando("fretai.jwt.segredo=curto")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("FRETAI_JWT_SEGREDO"));
+    }
+
+    @Test
+    void comChaveDaBiometriaQueNaoTem32BytesNaoSobe() {
+        contexto.withPropertyValues(trocando("fretai.rosto.chave=bm9wZQ==")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("FRETAI_ROSTO_CHAVE"));
+        contexto.withPropertyValues(trocando("fretai.rosto.chave=isto não é base64")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("FRETAI_ROSTO_CHAVE"));
+    }
+
+    @Test
+    void semTokenDoServicoDeRostoNaoSobe() {
+        contexto.withPropertyValues(sem("fretai.rosto.token")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("FRETAI_ROSTO_TOKEN"));
+    }
+
+    @Test
+    void semHttpsNosEnderecosPublicosNaoSobe() {
+        contexto.withPropertyValues(trocando("fretai.front.url=http://localhost:5173")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("FRETAI_URL_FRONT"));
+        contexto.withPropertyValues(trocando("fretai.arquivos.local.url-base=http://api.fretai.com.br")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("FRETAI_URL_PUBLICA"));
     }
 
     @Test

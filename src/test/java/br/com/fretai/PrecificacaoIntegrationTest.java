@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest(properties = {
         "fretai.admin.email=admin.preco@fretai.dev", "fretai.admin.senha=senhaDoAdmin123",
-        "fretai.admin.cpf=23012345760"})
+        "fretai.admin.cpf=23012345760", "fretai.preco.bloquear-abaixo-do-piso=true"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DisplayName("Piso ANTT e alertas de preço nos fretes")
@@ -86,29 +86,70 @@ class PrecificacaoIntegrationTest {
     }
 
     @Test
-    @DisplayName("Piso calculado com os coeficientes de EXEMPLO e o menor eixo aceito; abaixo dele, alerta")
+    @DisplayName("Piso calculado com a tabela vigente da ANTT e o menor eixo aceito; abaixo dele, não publica")
     void piso() throws Exception {
-        // Carreta = 5 eixos. Coeficientes de exemplo para 5 eixos: CCD 3,50 e CC 350,00.
-        // 2000 km × 3,50 + 350 = 7.350,00.
+        // Carreta = 5 eixos. Granel sólido, 5 eixos (Portaria SUROC 22/2026): CCD 6,8548 e CC 664,83.
+        // 2000 km × 6,8548 + 664,83 = 14.374,43.
         mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
-                        .contentType(MediaType.APPLICATION_JSON).content(frete("5000.00", "GRANEL_SOLIDO")))
+                        .contentType(MediaType.APPLICATION_JSON).content(frete("14374.42", "GRANEL_SOLIDO")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.title").value("Abaixo do piso ANTT"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("14.374,43")));
+
+        mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content(frete("14374.43", "GRANEL_SOLIDO")))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.preco.pisoMinimo").value(7350.00))
+                .andExpect(jsonPath("$.preco.pisoMinimo").value(14374.43))
                 .andExpect(jsonPath("$.preco.eixosConsiderados").value(5))
-                .andExpect(jsonPath("$.preco.coeficientesDeExemplo").value(true))
-                .andExpect(jsonPath("$.preco.abaixoDoPiso").value(true));
+                .andExpect(jsonPath("$.preco.coeficientesDeExemplo").value(false))
+                .andExpect(jsonPath("$.preco.abaixoDoPiso").value(false));
     }
 
     @Test
-    @DisplayName("Com 5 fretes parecidos a ~R$ 5/km, um de R$ 25/km é marcado como suspeito")
+    @DisplayName("Proposta abaixo do piso do caminhão do motorista não chega à empresa")
+    void propostaAbaixoDoPiso() throws Exception {
+        String freteId = JsonPath.read(mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content(frete("null", "CARGA_GERAL")
+                                .replace("\"valor\": null", "\"valorACombinar\": true")))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        String motoristaId = JsonPath.read(mvc.perform(post("/api/motoristas").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cpf": "41827365080", "nome": "Motorista Piso", "email": "piso@motorista.com",
+                                 "senha": "senhaForte1", "telefone": "65988887777", "tipoVeiculo": "CAMINHAO",
+                                 "placa": "PIS0A11"}"""))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        RequestPostProcessor motorista = Login.como(mvc, "piso@motorista.com");
+        String carreta = JsonPath.read(mvc.perform(post("/api/motoristas/{id}/veiculos", motoristaId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"placa": "PIS0A12", "categoria": "CAMINHAO", "rntrc": "12345678", "tipo": "CARRETA",
+                                 "carroceria": "SIDER", "numeroEixos": 6, "rastreador": true}"""))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        // Carga geral, 6 eixos: 2000 × 7,5347 + 671,93 = 15.741,33.
+        String proposta = """
+                {"veiculoId": "%s", "valor": %s, "adiantamentoPercentual": 0, "prazoEntrega": "2099-03-14"}""";
+        mvc.perform(post("/api/fretes/{id}/propostas", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content(proposta.formatted(carreta, "15741.32")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("6 eixos")));
+        mvc.perform(post("/api/fretes/{id}/propostas", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content(proposta.formatted(carreta, "15741.33")))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("Com 5 fretes parecidos a ~R$ 10/km, um de R$ 50/km é marcado como suspeito")
     void fretao() throws Exception {
         for (int i = 0; i < 5; i++) {
             mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
-                            .contentType(MediaType.APPLICATION_JSON).content(frete("10000.00", "NEOGRANEL")))
+                            .contentType(MediaType.APPLICATION_JSON).content(frete("20000.00", "NEOGRANEL")))
                     .andExpect(jsonPath("$.preco.acimaDaMedia").value(false));
         }
         mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
-                        .contentType(MediaType.APPLICATION_JSON).content(frete("50000.00", "NEOGRANEL")))
+                        .contentType(MediaType.APPLICATION_JSON).content(frete("100000.00", "NEOGRANEL")))
                 .andExpect(jsonPath("$.preco.acimaDaMedia").value(true))
                 .andExpect(jsonPath("$.preco.mediaRotaPorKm").exists());
     }
@@ -146,12 +187,54 @@ class PrecificacaoIntegrationTest {
                 .andExpect(jsonPath("$.custo.combustivel").value(2400.00))
                 .andExpect(jsonPath("$.custo.total").value(2800.00))
                 .andExpect(jsonPath("$.margem").value(200.00))
-                // Exemplo, 2 eixos: 1000 × 2,00 + 200 = 2.200,00.
-                .andExpect(jsonPath("$.piso.valor").value(2200.00))
-                .andExpect(jsonPath("$.abaixoDoPiso").value(false));
+                // Carga geral, 2 eixos: 1000 × 4,0738 + 451,84 = 4.525,64. R$ 3.000 fica abaixo.
+                .andExpect(jsonPath("$.piso.valor").value(4525.64))
+                .andExpect(jsonPath("$.piso.fonte").value("Portaria SUROC nº 22/2026, Tabela A"))
+                .andExpect(jsonPath("$.abaixoDoPiso").value(true));
 
+        // 12 tipos × 7 configurações de eixos, menos as 6 células vazias da portaria.
         mvc.perform(get("/api/piso-antt").with(empresa))
-                .andExpect(jsonPath("$.length()").value(84));
+                .andExpect(jsonPath("$.length()").value(78));
+    }
+
+    @Test
+    @DisplayName("Configuração de eixos sem coeficiente na portaria: sem piso")
+    void semCoeficiente() throws Exception {
+        mvc.perform(get("/api/piso-antt/CONTEINERIZADA/2").with(empresa))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Norma vigente: qualquer um consulta; só o administrador registra diesel e norma nova")
+    void norma() throws Exception {
+        mvc.perform(get("/api/piso-antt/norma").with(empresa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.norma").value("Portaria SUROC nº 22/2026, Tabela A"))
+                .andExpect(jsonPath("$.vigenteDesde").value("2026-09-30"))
+                .andExpect(jsonPath("$.dieselReferencia").value(7.33))
+                .andExpect(jsonPath("$.proximaRevisao").value("2027-01-20"));
+
+        String diesel = """
+                {"preco": 7.70, "data": "2026-11-28"}""";
+        mvc.perform(put("/api/piso-antt/diesel").with(empresa).contentType(MediaType.APPLICATION_JSON)
+                        .content(diesel))
+                .andExpect(status().isForbidden());
+
+        RequestPostProcessor admin = Login.como(mvc, "admin.preco@fretai.dev", "senhaDoAdmin123");
+        // 7,70 ÷ 7,33 − 1 = 5,05%: passou do gatilho.
+        mvc.perform(put("/api/piso-antt/diesel").with(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content(diesel))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.variacaoDiesel").value(0.0505))
+                .andExpect(jsonPath("$.gatilhoDiesel").value(true));
+
+        // Norma nova carregada: o diesel observado antes dela não conta mais.
+        mvc.perform(put("/api/piso-antt/norma").with(admin).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"norma": "Portaria SUROC nº 22/2026, Tabela A", "vigenteDesde": "2026-09-30",
+                         "dieselReferencia": 7.33}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dieselObservado").doesNotExist())
+                .andExpect(jsonPath("$.gatilhoDiesel").value(false));
     }
 
     private static String frete(String valor, String tipoCarga) {

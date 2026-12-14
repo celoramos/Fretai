@@ -1,7 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { type FormEvent, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, comoProblema } from '../../api/cliente'
-import type { CategoriaVeiculo, Motorista, NovoVeiculo, PerfilMotorista, Veiculo } from '../../api/tipos'
+import type { Motorista, PerfilMotorista, Veiculo } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { Avatar } from '../../components/Avatar'
 import { BotaoGoogle } from '../../components/BotaoGoogle'
@@ -9,14 +9,16 @@ import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { ConferirRosto } from '../../components/ConferirRosto'
 import { BotaoTema } from '../../components/Layouts'
 import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
-import { CARROCERIAS, CATEGORIAS, ORDEM_CATEGORIAS, TIPOS_CAMINHAO, telefone as comMascara } from '../../formato'
+import { telefone as comMascara } from '../../formato'
 import { useComputador } from '../../largura'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
+import { Bloco } from './perfil/Bloco'
+import { Cofre } from './perfil/Cofre'
+import { Habilitacao } from './perfil/Habilitacao'
+import { Veiculos } from './perfil/Veiculos'
 
 const RAIOS = [10, 25, 50] as const
-const PLACA = /^[A-Z]{3}\d[A-Z0-9]\d{2}$/
-const PLACA_INVALIDA = 'Placa inválida. Use o formato ABC1234 ou ABC1D23.'
 
 /** O tipo de chave Pix só ajuda a pessoa a digitar e a conferir o formato; a API recebe a chave. */
 const TIPOS_PIX = {
@@ -26,15 +28,6 @@ const TIPOS_PIX = {
   ALEATORIA: { rotulo: 'Chave aleatória', exemplo: '123e4567-e89b-12d3-a456-426614174000', modo: 'text', valida: (s: string) => /^[0-9a-f-]{32,36}$/i.test(s.trim()) },
 } as const
 type TipoPix = keyof typeof TIPOS_PIX
-
-function Bloco({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
-  return (
-    <section className="perfil-m__bloco" aria-labelledby={id}>
-      <h2 id={id}>{titulo}</h2>
-      {children}
-    </section>
-  )
-}
 
 /*
  * O perfil do motorista, como no canvas: quem ele é (nota, fretes e documentos), contato, a chave Pix
@@ -65,16 +58,7 @@ export function Perfil() {
     <div className="perfil-m">
       {computador ? <h1 className="titulo-pagina meus-m__titulo">Perfil</h1> : <CabecalhoPagina titulo="Perfil"><BotaoTema /></CabecalhoPagina>}
 
-      <section className="perfil-m__voce" aria-label="Você">
-        <Avatar nome={motorista.nome} grande />
-        <span className="quem__texto">
-          <strong>{motorista.nome}</strong>
-          {reputacao && <span>{reputacao.mediaNotas != null ? `Nota ${reputacao.mediaNotas.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}` : 'Sem nota ainda'} · {reputacao.fretesConcluidos} {reputacao.fretesConcluidos === 1 ? 'frete' : 'fretes'}</span>}
-          <span className={docs.length >= 2 ? 'perfil-m__docs perfil-m__docs--ok' : 'perfil-m__docs'}>
-            {docs.length >= 2 ? 'CNH e CRLV conferidos' : docs.length === 1 ? `${docs[0]} conferida; falta ${docs[0] === 'CNH' ? 'o CRLV' : 'a CNH'}` : 'Documentos ainda não conferidos'}
-          </span>
-        </span>
-      </section>
+      <Voce motorista={motorista} reputacao={reputacao} docs={docs} />
 
       <div className="perfil-m__grade">
         <Contato motorista={motorista} />
@@ -82,19 +66,28 @@ export function Perfil() {
         <Veiculos motoristaId={motorista.id} veiculos={veiculos} aoMudar={recarregar} />
         <Avisos motorista={motorista} />
         <ConferirRosto motoristaId={motorista.id} />
-        <Bloco id="t-docs" titulo="Documentos">
-          <ul className="perfil-m__lista">
-            {['CNH', 'CRLV'].map((d) => (
-              <li key={d} className="perfil-m__linha"><span>{d}</span><span className={docs.includes(d) ? 'perfil-m__ok' : 'perfil-m__pendente'}>{docs.includes(d) ? 'Conferido' : 'Pendente'}</span></li>
-            ))}
-          </ul>
-          <p className="frete-c__texto--menor">A CNH e o CRLV vão em cada frete fechado, pela tela do frete. Um administrador confere antes do primeiro frete.</p>
-          <Link to="/motorista/meus-fretes" className="botao botao--secundario">Enviar pelos meus fretes</Link>
-        </Bloco>
+        <Habilitacao motorista={motorista} aoMudar={recarregar} />
+        <Cofre motoristaId={motorista.id} />
       </div>
 
       <button type="button" className="botao botao--secundario botao--largo perfil-m__sair" onClick={async () => { await sair(); navegar('/entrar') }}>Sair</button>
     </div>
+  )
+}
+
+/** Quem é o motorista, como a empresa vê: nota, fretes e documentos conferidos. */
+function Voce({ motorista, reputacao, docs }: { motorista: Motorista; reputacao: PerfilMotorista | null; docs: string[] }) {
+  return (
+    <section className="perfil-m__voce" aria-label="Você">
+      <Avatar nome={motorista.nome} grande />
+      <span className="quem__texto">
+        <strong>{motorista.nome}</strong>
+        {reputacao && <span>{reputacao.mediaNotas != null ? `Nota ${reputacao.mediaNotas.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}` : 'Sem nota ainda'} · {reputacao.fretesConcluidos} {reputacao.fretesConcluidos === 1 ? 'frete' : 'fretes'}</span>}
+        <span className={docs.length >= 2 ? 'perfil-m__docs perfil-m__docs--ok' : 'perfil-m__docs'}>
+          {docs.length >= 2 ? 'CNH e CRLV conferidos' : docs.length === 1 ? `${docs[0]} conferida; falta ${docs[0] === 'CNH' ? 'o CRLV' : 'a CNH'}` : 'Documentos ainda não conferidos'}
+        </span>
+      </span>
+    </section>
   )
 }
 
@@ -211,197 +204,43 @@ function ChavePix({ motorista }: { motorista: Motorista }) {
             {erro && <p id="chavePix-erro" className="campo__erro">{erro}</p>}
           </div>
         </div>
-        {motorista.temSenha ? (
-          <>
-            <div className="campo">
-              <label htmlFor="senhaPix" className="campo__rotulo">Sua senha</label>
-              <input id="senhaPix" type="password" className="campo__entrada" autoComplete="current-password" maxLength={72} aria-required="true"
-                value={senha} onChange={(e) => { setSenha(e.target.value); setErroProva(null) }}
-                aria-invalid={erroProva ? true : undefined} aria-describedby={erroProva ? 'senhaPix-erro' : 'senhaPix-ajuda'} />
-              {erroProva
-                ? <p id="senhaPix-erro" className="campo__erro">{erroProva}</p>
-                : <p id="senhaPix-ajuda" className="campo__ajuda">A senha confirma que é você: a chave decide para onde vai o seu dinheiro.</p>}
-            </div>
-            <button type="submit" className="botao botao--secundario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar chave Pix'}</button>
-          </>
-        ) : (
-          <div className="campo">
-            <p className="campo__ajuda">Para salvar, confirme que é você com a conta Google que você usa para entrar.</p>
-            {enviando ? <p role="status" className="campo__ajuda">Salvando…</p> : <BotaoGoogle texto="continue_with" aoReceber={confirmarComGoogle} />}
-            {erroProva && <p className="campo__erro" role="alert">{erroProva}</p>}
-          </div>
-        )}
+        {motorista.temSenha
+          ? <ProvaComSenha senha={senha} setSenha={setSenha} erroProva={erroProva} setErroProva={setErroProva} enviando={enviando} />
+          : <ProvaComGoogle enviando={enviando} erroProva={erroProva} confirmarComGoogle={confirmarComGoogle} />}
         {acabouDeSalvar && <p role="status" className="perfil-m__ok">Chave salva. O dinheiro dos fretes vai para ela.</p>}
       </form>
     </Bloco>
   )
 }
 
-function Veiculos({ motoristaId, veiculos, aoMudar }: { motoristaId: string; veiculos: Veiculo[]; aoMudar: () => void }) {
-  const [novo, setNovo] = useState(false)
+/** Quem tem senha confirma a troca da chave com ela. */
+function ProvaComSenha({ senha, setSenha, erroProva, setErroProva, enviando }: {
+  senha: string; setSenha: (s: string) => void; erroProva: string | null; setErroProva: (e: string | null) => void; enviando: boolean
+}) {
   return (
-    <Bloco id="t-veic" titulo="Veículos">
-      {veiculos.length === 0 && <p className="frete-c__texto">Cadastre um veículo para poder aceitar fretes.</p>}
-      {veiculos.length > 0 && <ul className="perfil-m__lista">{veiculos.map((v) => <LinhaVeiculo key={v.id} motoristaId={motoristaId} veiculo={v} aoMudar={aoMudar} />)}</ul>}
-      {novo
-        ? <NovoVeiculoForm motoristaId={motoristaId} aoSalvar={() => { setNovo(false); aoMudar() }} aoCancelar={() => setNovo(false)} />
-        : <button type="button" className="botao botao--secundario" onClick={() => setNovo(true)}>Adicionar veículo</button>}
-    </Bloco>
-  )
-}
-
-function LinhaVeiculo({ motoristaId, veiculo: v, aoMudar }: { motoristaId: string; veiculo: Veiculo; aoMudar: () => void }) {
-  const [fase, setFase] = useState<'parado' | 'confirmar' | 'enviando' | 'completar'>('parado')
-  const [erro, setErro] = useState<string | null>(null)
-  const incompleto = v.categoria === 'CAMINHAO' && (!v.tipo || !v.carroceria || !v.numeroEixos)
-
-  async function remover() {
-    setFase('enviando')
-    setErro(null)
-    try {
-      await api('DELETE', `/api/motoristas/${motoristaId}/veiculos/${v.id}`)
-      aoMudar()
-    } catch (falha) {
-      setErro(comoProblema(falha).detail)
-      setFase('parado')
-    }
-  }
-
-  return (
-    <li className="perfil-m__veiculo">
-      <div className="perfil-m__linha">
-        <span className="quem__texto"><strong>{v.modelo ?? CATEGORIAS[v.categoria].nome}</strong><span>{CATEGORIAS[v.categoria].nome} <span className="placa-mono">{v.placa}</span></span></span>
-        {fase === 'confirmar' ? (
-          <span className="perfil-m__acoes">
-            <button type="button" className="botao botao--perigo" onClick={remover}>Remover {v.placa}</button>
-            <button type="button" className="botao botao--fantasma" onClick={() => setFase('parado')}>Manter</button>
-          </span>
-        ) : (
-          <button type="button" className="botao botao--fantasma" disabled={fase === 'enviando'} onClick={() => setFase('confirmar')} aria-label={`Remover o veículo ${v.placa}`}>
-            {fase === 'enviando' ? 'Removendo…' : 'Remover'}
-          </button>
-        )}
-      </div>
-      {erro && <p className="campo__erro" role="alert">{erro}</p>}
-      {incompleto && fase !== 'completar' && (
-        <button type="button" className="botao botao--fantasma perfil-m__completar" onClick={() => setFase('completar')}>Completar dados do caminhão</button>
-      )}
-      {fase === 'completar' && <DadosCaminhao motoristaId={motoristaId} veiculo={v} aoSalvar={aoMudar} aoCancelar={() => setFase('parado')} />}
-    </li>
-  )
-}
-
-function NovoVeiculoForm({ motoristaId, aoSalvar, aoCancelar }: { motoristaId: string; aoSalvar: () => void; aoCancelar: () => void }) {
-  const [categoria, setCategoria] = useState<CategoriaVeiculo>('VAN')
-  const [modelo, setModelo] = useState('')
-  const [placa, setPlaca] = useState('')
-  const [enviando, setEnviando] = useState(false)
-  const [erro, setErro] = useState<string | null>(null)
-
-  async function salvar(e: FormEvent) {
-    e.preventDefault()
-    setErro(null)
-    const p = placa.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
-    if (!PLACA.test(p)) return setErro(PLACA_INVALIDA)
-    setEnviando(true)
-    const pedido: NovoVeiculo = { placa: p, categoria, modelo: modelo.trim() || null, rastreador: false }
-    try {
-      await api('POST', `/api/motoristas/${motoristaId}/veiculos`, pedido)
-      aoSalvar()
-    } catch (falha) {
-      const pr = comoProblema(falha)
-      setErro(pr.erros?.placa ?? pr.detail)
-      setEnviando(false)
-    }
-  }
-
-  return (
-    <form className="perfil-m__form perfil-m__novo" onSubmit={salvar} noValidate aria-label="Novo veículo">
+    <>
       <div className="campo">
-        <label htmlFor="novoCategoria" className="campo__rotulo">Tipo</label>
-        <select id="novoCategoria" className="campo__entrada" value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaVeiculo)}>
-          {ORDEM_CATEGORIAS.map((c) => <option key={c} value={c}>{CATEGORIAS[c].nome}</option>)}
-        </select>
+        <label htmlFor="senhaPix" className="campo__rotulo">Sua senha</label>
+        <input id="senhaPix" type="password" className="campo__entrada" autoComplete="current-password" maxLength={72} aria-required="true"
+          value={senha} onChange={(e) => { setSenha(e.target.value); setErroProva(null) }}
+          aria-invalid={erroProva ? true : undefined} aria-describedby={erroProva ? 'senhaPix-erro' : 'senhaPix-ajuda'} />
+        {erroProva
+          ? <p id="senhaPix-erro" className="campo__erro">{erroProva}</p>
+          : <p id="senhaPix-ajuda" className="campo__ajuda">A senha confirma que é você: a chave decide para onde vai o seu dinheiro.</p>}
       </div>
-      <div className="perfil-m__par">
-        <div className="campo">
-          <label htmlFor="novoModelo" className="campo__rotulo">Modelo</label>
-          <input id="novoModelo" className="campo__entrada" maxLength={60} placeholder="Ex.: Fiat Fiorino" value={modelo} onChange={(e) => setModelo(e.target.value)} />
-        </div>
-        <div className="campo">
-          <label htmlFor="novaPlaca" className="campo__rotulo">Placa</label>
-          <input id="novaPlaca" className="campo__entrada campo__entrada--placa" maxLength={8} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="ABC1D23"
-            value={placa} onChange={(e) => setPlaca(e.target.value)} aria-invalid={erro ? true : undefined} aria-describedby={erro ? 'novaPlaca-erro' : undefined} />
-          {erro && <p id="novaPlaca-erro" className="campo__erro" role="alert">{erro}</p>}
-        </div>
-      </div>
-      <p className="frete-c__texto--menor">Carro de passeio e moto não fazem frete no Fretaí.</p>
-      <div className="perfil-m__acoes">
-        <button type="submit" className="botao botao--primario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar veículo'}</button>
-        <button type="button" className="botao botao--fantasma" onClick={aoCancelar}>Cancelar</button>
-      </div>
-    </form>
+      <button type="submit" className="botao botao--secundario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar chave Pix'}</button>
+    </>
   )
 }
 
-/** Os dados que o frete de empresa exige do caminhão: RNTRC, tipo, carroceria, eixos e rastreador. */
-function DadosCaminhao({ motoristaId, veiculo: v, aoSalvar, aoCancelar }: { motoristaId: string; veiculo: Veiculo; aoSalvar: () => void; aoCancelar: () => void }) {
-  const [rntrc, setRntrc] = useState('')
-  const [tipo, setTipo] = useState(v.tipo ?? 'TRES_QUARTOS')
-  const [carroceria, setCarroceria] = useState(v.carroceria ?? 'BAU')
-  const [eixos, setEixos] = useState(v.numeroEixos ?? TIPOS_CAMINHAO.find((t) => t.valor === tipo)?.eixos ?? 2)
-  const [rastreador, setRastreador] = useState(v.rastreador)
-  const [enviando, setEnviando] = useState(false)
-  const [erro, setErro] = useState<string | null>(null)
-
-  async function salvar(e: FormEvent) {
-    e.preventDefault()
-    setErro(null)
-    setEnviando(true)
-    const pedido: NovoVeiculo = { placa: v.placa, categoria: 'CAMINHAO', modelo: v.modelo, rntrc: rntrc.trim() || null, tipo, carroceria, numeroEixos: eixos, rastreador }
-    try {
-      await api('PUT', `/api/motoristas/${motoristaId}/veiculos/${v.id}`, pedido)
-      aoSalvar()
-    } catch (falha) {
-      setErro(comoProblema(falha).detail)
-      setEnviando(false)
-    }
-  }
-
+/** Quem entra só com o Google confirma a troca com a conta Google. */
+function ProvaComGoogle({ enviando, erroProva, confirmarComGoogle }: { enviando: boolean; erroProva: string | null; confirmarComGoogle: (credencial: string) => void }) {
   return (
-    <form className="perfil-m__form perfil-m__novo" onSubmit={salvar} noValidate aria-label={`Dados do caminhão ${v.placa}`}>
-      <div className="perfil-m__par">
-        <div className="campo">
-          <label htmlFor={`rntrc-${v.id}`} className="campo__rotulo">RNTRC</label>
-          <input id={`rntrc-${v.id}`} className="campo__entrada" inputMode="numeric" maxLength={9} value={rntrc} onChange={(e) => setRntrc(e.target.value.replace(/\D/g, ''))} placeholder="045821937" />
-        </div>
-        <div className="campo">
-          <label htmlFor={`tipo-${v.id}`} className="campo__rotulo">Tipo</label>
-          <select id={`tipo-${v.id}`} className="campo__entrada" value={tipo}
-            onChange={(e) => { setTipo(e.target.value); setEixos(TIPOS_CAMINHAO.find((t) => t.valor === e.target.value)?.eixos ?? eixos) }}>
-            {TIPOS_CAMINHAO.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
-          </select>
-        </div>
-        <div className="campo">
-          <label htmlFor={`carroceria-${v.id}`} className="campo__rotulo">Carroceria</label>
-          <select id={`carroceria-${v.id}`} className="campo__entrada" value={carroceria} onChange={(e) => setCarroceria(e.target.value)}>
-            {CARROCERIAS.map((c) => <option key={c.valor} value={c.valor}>{c.rotulo}</option>)}
-          </select>
-        </div>
-        <div className="campo">
-          <label htmlFor={`eixos-${v.id}`} className="campo__rotulo">Eixos</label>
-          <select id={`eixos-${v.id}`} className="campo__entrada" value={eixos} onChange={(e) => setEixos(Number(e.target.value))}>
-            {[2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </div>
-      </div>
-      <label className="opcao"><input type="checkbox" checked={rastreador} onChange={(e) => setRastreador(e.target.checked)} /><span>Tem rastreador</span></label>
-      {erro && <p className="campo__erro" role="alert">{erro}</p>}
-      <div className="perfil-m__acoes">
-        <button type="submit" className="botao botao--primario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar dados do caminhão'}</button>
-        <button type="button" className="botao botao--fantasma" onClick={aoCancelar}>Cancelar</button>
-      </div>
-    </form>
+    <div className="campo">
+      <p className="campo__ajuda">Para salvar, confirme que é você com a conta Google que você usa para entrar.</p>
+      {enviando ? <p role="status" className="campo__ajuda">Salvando…</p> : <BotaoGoogle texto="continue_with" aoReceber={confirmarComGoogle} />}
+      {erroProva && <p className="campo__erro" role="alert">{erroProva}</p>}
+    </div>
   )
 }
 

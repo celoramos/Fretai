@@ -1,6 +1,8 @@
 package br.com.fretai.shared.infra;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -27,6 +29,9 @@ public class ValidadorConfiguracaoProducao implements BeanFactoryPostProcessor, 
     /** Senha que o docker-compose usa quando DB_PASSWORD não vem: serve na sua máquina, nunca no ar. */
     private static final String SENHA_PADRAO_DO_BANCO = "fretai";
 
+    /** Segredos de assinatura (JWT, links de arquivo) e o token do webhook: 32 bytes ou mais. */
+    private static final int SEGREDO_MINIMO = 32;
+
     private Environment ambiente;
 
     @Override
@@ -51,24 +56,59 @@ public class ValidadorConfiguracaoProducao implements BeanFactoryPostProcessor, 
         if (!"uniface".equals(env.getProperty("fretai.rosto.provedor"))) {
             faltas.add("conferência facial: defina FRETAI_ROSTO_PROVEDOR=uniface");
         }
-        if (vazio(env, "fretai.rosto.chave")) {
+        if (!chaveAes(env.getProperty("fretai.rosto.chave"))) {
             faltas.add("biometria: defina FRETAI_ROSTO_CHAVE (base64 de 32 bytes)");
+        }
+        if ("uniface".equals(env.getProperty("fretai.rosto.provedor")) && vazio(env, "fretai.rosto.token")) {
+            faltas.add("conferência facial: defina FRETAI_ROSTO_TOKEN (sem ele, qualquer um na rede chama o serviço de rosto)");
+        }
+        if (env.acceptsProfiles(Profiles.of("asaas")) && curto(env, "fretai.pagamento.asaas.webhook-token")) {
+            faltas.add("pagamento: defina ASAAS_WEBHOOK_TOKEN com " + SEGREDO_MINIMO
+                    + " caracteres ou mais (é ele que prova que o aviso de pagamento veio do Asaas)");
         }
         if (!env.getProperty("fretai.email.habilitado", Boolean.class, false)) {
             faltas.add("senha nova: ligue o e-mail com FRETAI_EMAIL_HABILITADO=true (sem ele, o link vai para o log)");
         }
-        if (vazio(env, "fretai.jwt.segredo")) {
+        if (curto(env, "fretai.jwt.segredo")) {
             faltas.add("login: defina FRETAI_JWT_SEGREDO (32 bytes ou mais)");
         }
         // O segredo assina os links de arquivo do disco local; com S3 os links vêm assinados pelo próprio S3.
-        if ("local".equals(env.getProperty("fretai.arquivos.provedor", "local")) && vazio(env, "fretai.arquivos.segredo")) {
-            faltas.add("arquivos: defina FRETAI_ARQUIVOS_SEGREDO");
+        boolean arquivosLocais = "local".equals(env.getProperty("fretai.arquivos.provedor", "local"));
+        if (arquivosLocais && curto(env, "fretai.arquivos.segredo")) {
+            faltas.add("arquivos: defina FRETAI_ARQUIVOS_SEGREDO (32 bytes ou mais)");
+        }
+        if (arquivosLocais && !https(env.getProperty("fretai.arquivos.local.url-base"))) {
+            faltas.add("arquivos: FRETAI_URL_PUBLICA precisa começar com https:// (os links de documento passam por ela)");
+        }
+        if (!https(env.getProperty("fretai.front.url"))) {
+            faltas.add("endereço: FRETAI_URL_FRONT precisa começar com https:// (o link de senha nova vai por e-mail)");
         }
         String senhaBanco = env.getProperty("spring.datasource.password", "");
         if (senhaBanco.isBlank() || SENHA_PADRAO_DO_BANCO.equals(senhaBanco)) {
             faltas.add("banco: defina DB_PASSWORD com uma senha própria (vazia ou a padrão do docker-compose não vale)");
         }
         return faltas;
+    }
+
+    private static boolean curto(Environment env, String propriedade) {
+        String valor = env.getProperty(propriedade);
+        return valor == null || valor.getBytes(StandardCharsets.UTF_8).length < SEGREDO_MINIMO;
+    }
+
+    private static boolean https(String url) {
+        return url != null && url.startsWith("https://");
+    }
+
+    /** Base64 válido de exatamente 32 bytes (AES-256). */
+    private static boolean chaveAes(String base64) {
+        if (base64 == null || base64.isBlank()) {
+            return false;
+        }
+        try {
+            return Base64.getDecoder().decode(base64.trim()).length == 32;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private static boolean vazio(Environment env, String propriedade) {

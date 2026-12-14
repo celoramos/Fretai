@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { type FormEvent, type RefObject, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, comoProblema } from '../api/cliente'
 import type { Problema } from '../api/tipos'
@@ -63,17 +63,7 @@ export function NovaSenha() {
             </Aviso>
           ) : (
             <>
-              <div className="campo">
-                <label htmlFor="senha-nova" className="campo__rotulo">Senha nova</label>
-                <input
-                  ref={campo} id="senha-nova" type="password" autoComplete="new-password" value={senha}
-                  onChange={(e) => setSenha(e.target.value)} className="campo__entrada"
-                  aria-invalid={erroSenha ? true : undefined} aria-describedby={erroSenha ? 'senha-nova-erro' : 'senha-nova-ajuda'}
-                />
-                {erroSenha
-                  ? <p id="senha-nova-erro" className="campo__erro">{erroSenha}</p>
-                  : <p id="senha-nova-ajuda" className="campo__ajuda">De 8 a 72 caracteres.</p>}
-              </div>
+              <CampoSenhaNova refCampo={campo} senha={senha} mudar={setSenha} erro={erroSenha} />
               <div aria-live="polite">
                 {problema && !erroSenha && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
               </div>
@@ -85,5 +75,21 @@ export function NovaSenha() {
         </form>
       </div>
     </main>
+  )
+}
+
+function CampoSenhaNova({ refCampo, senha, mudar, erro }: { refCampo: RefObject<HTMLInputElement | null>; senha: string; mudar: (senha: string) => void; erro?: string }) {
+  return (
+    <div className="campo">
+      <label htmlFor="senha-nova" className="campo__rotulo">Senha nova</label>
+      <input
+        ref={refCampo} id="senha-nova" type="password" autoComplete="new-password" value={senha}
+        onChange={(e) => mudar(e.target.value)} className="campo__entrada"
+        aria-invalid={erro ? true : undefined} aria-describedby={erro ? 'senha-nova-erro' : 'senha-nova-ajuda'}
+      />
+      {erro
+        ? <p id="senha-nova-erro" className="campo__erro">{erro}</p>
+        : <p id="senha-nova-ajuda" className="campo__ajuda">De 8 a 72 caracteres.</p>}
+    </div>
   )
 }

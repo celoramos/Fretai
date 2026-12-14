@@ -106,9 +106,19 @@ fretai:
   retorno:
     # Sugestões de frete de volta: saindo a até 150 km do destino do motorista.
     raio-km: 150
+    # Até quantos dias antes do prazo de entrega o motorista em trânsito é avisado (uma vez) de frete de volta.
+    alerta-dias-antes: 2
+    alerta-cron: "0 0 8,14,20 * * *"
   canhoto:
     # O GPS do canhoto precisa estar a até 500 m do endereço de entrega.
     raio-maximo-km: 0.5
+  estadia:
+    # Lei 11.442/2007, art. 11: 5 h livres na carga e na descarga; depois, R$ por tonelada de capacidade por hora
+    # ou fração. A ANTT corrige pelo INPC todo abril (Nota Técnica SUROC 4102/2026: R$ 2,50 desde abril de 2026).
+    valor-tonelada-hora: ${FRETAI_ESTADIA_VALOR_TONELADA_HORA:2.50}
+    franquia-horas: 5
+    # Pátio e fila de portaria ficam longe do número da rua: 1 km de folga para marcar a chegada.
+    raio-maximo-km: ${FRETAI_ESTADIA_RAIO_KM:1.0}
   pagamento:
     # Prazo do Pix gerado no aceite.
     prazo-cobranca: 2d
@@ -132,6 +142,22 @@ fretai:
     # Parecidos = mesma UF de origem e de destino, distância até 30% diferente, publicados nos últimos 180 dias.
     janela-media: 180d
     tolerancia-distancia: 0.3
+    # Todo dia às 8h (Brasília) confere se a tabela de piso ANTT venceu ou se o diesel já pede tabela nova.
+    # Frete de empresa abaixo do piso ANTT não publica, não recebe proposta e não fecha (Lei 13.703/2018).
+    # Só os coeficientes de exemplo não bloqueiam. Desligar volta ao aviso de antes.
+    bloquear-abaixo-do-piso: ${FRETAI_BLOQUEAR_ABAIXO_PISO:true}
+    revisao-tabela-cron: "0 0 8 * * *"
+  habilitacao:
+    # Frete de empresa só fecha com motorista habilitado: RNTRC, seguros RCTR-C/RC-DC/RC-V, CNH e CRLV em dia,
+    # categoria, enquadramento fiscal, chave Pix e rosto. Desligar deixa o checklist só como informação.
+    exigir-em-frete-de-empresa: ${FRETAI_EXIGIR_HABILITACAO_ANTT:true}
+  suporte:
+    # WhatsApp do plantão: recebe cada ocorrência na estrada assim que é aberta. Vazio = só a fila do painel.
+    telefone: ${FRETAI_SUPORTE_TELEFONE:}
+  documentos:
+    # Quantos dias antes de vencer o motorista é avisado (uma vez) de que a CNH, o CRLV, o RNTRC ou a apólice vence.
+    aviso-vencimento-dias: 30
+    aviso-vencimento-cron: "0 0 9 * * *"
   frete:
     # Percentual somado ao valor oferecido quando a coleta cai em feriado nacional (20 = 20%).
     adicional-feriado-percentual: 20
@@ -181,6 +207,15 @@ fretai:
     timeout: 5s
     chave: ${GRAPHHOPPER_CHAVE:}
     perfil: car
+
+logging:
+  # O código da requisição (IdDaRequisicaoFilter) em toda linha do log de texto.
+  pattern:
+    correlation: "[%X{requestId:-}] "
+  structured:
+    format:
+      # Em produção, ecs: uma linha JSON por evento, com o requestId, para o coletor de logs.
+      console: ${FRETAI_LOG_FORMATO:}
 
 management:
   endpoints:

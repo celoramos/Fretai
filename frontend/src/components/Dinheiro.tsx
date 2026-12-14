@@ -39,17 +39,9 @@ export function ChipPiso({ preco, valor }: { preco: Preco | null; valor: number 
  */
 export function MedidorGarantia({ pagamento }: { pagamento: Pagamento | null }) {
   const s = pagamento?.status
-  const cheio = !s || s === 'PENDENTE' || s === 'ESTORNADO' ? 0 : s === 'RETIDO' ? 1 : s === 'ADIANTAMENTO_LIBERADO' ? 2 : 3
-  const trechos = [
-    { nome: 'Retido', valor: pagamento?.valorTotal },
-    { nome: 'Adiantamento', valor: pagamento?.valorAdiantamento },
-    { nome: 'Saldo', valor: pagamento?.valorSaldo },
-  ]
-  const legenda = !pagamento
-    ? 'Cobrança ainda não gerada'
-    : pagamento.saldoBloqueado
-      ? 'Entrega contestada, saldo em análise'
-      : STATUS_PAGAMENTO[pagamento.status]
+  const cheio = trechosCheios(s)
+  const trechos = trechosDe(pagamento)
+  const legenda = legendaDoMedidor(pagamento)
 
   return (
     <figure className="medidor" aria-label={`Garantia do pagamento: ${legenda}`}>
@@ -57,22 +49,42 @@ export function MedidorGarantia({ pagamento }: { pagamento: Pagamento | null }) 
         {legenda}
       </figcaption>
       <ol className="medidor__trechos">
-        {trechos.map((t, i) => {
-          const bloqueado = i === 2 && pagamento?.saldoBloqueado
-          const estado = bloqueado ? 'bloqueado' : i < cheio ? 'cheio' : 'vazio'
-          return (
-            <li key={t.nome} className={`medidor__trecho medidor__trecho--${estado}`}>
-              <span className="medidor__barra">
-                {estado !== 'vazio' && (
-                  <motion.span className="medidor__enchimento" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ ...transicao, delay: i * DUR_MEDIA }} />
-                )}
-              </span>
-              <span className="medidor__nome">{t.nome}</span>
-              {t.valor != null && <span className="medidor__valor">R$&nbsp;{reais(t.valor)}</span>}
-            </li>
-          )
-        })}
+        {trechos.map((t, i) => <TrechoDoMedidor key={t.nome} trecho={t} i={i} cheio={cheio} bloqueado={i === 2 && pagamento?.saldoBloqueado} />)}
       </ol>
     </figure>
+  )
+}
+
+/** Quantos trechos já estão garantidos: nenhum antes do Pix (ou depois do estorno), até os três quando o saldo sai. */
+function trechosCheios(s: Pagamento['status'] | undefined) {
+  return !s || s === 'PENDENTE' || s === 'ESTORNADO' ? 0 : s === 'RETIDO' ? 1 : s === 'ADIANTAMENTO_LIBERADO' ? 2 : 3
+}
+
+const trechosDe = (pagamento: Pagamento | null) => [
+  { nome: 'Retido', valor: pagamento?.valorTotal },
+  { nome: 'Adiantamento', valor: pagamento?.valorAdiantamento },
+  { nome: 'Saldo', valor: pagamento?.valorSaldo },
+]
+
+function legendaDoMedidor(pagamento: Pagamento | null) {
+  return !pagamento
+    ? 'Cobrança ainda não gerada'
+    : pagamento.saldoBloqueado
+      ? 'Entrega contestada, saldo em análise'
+      : STATUS_PAGAMENTO[pagamento.status]
+}
+
+function TrechoDoMedidor({ trecho: t, i, cheio, bloqueado }: { trecho: { nome: string; valor?: number }; i: number; cheio: number; bloqueado?: boolean }) {
+  const estado = bloqueado ? 'bloqueado' : i < cheio ? 'cheio' : 'vazio'
+  return (
+    <li className={`medidor__trecho medidor__trecho--${estado}`}>
+      <span className="medidor__barra">
+        {estado !== 'vazio' && (
+          <motion.span className="medidor__enchimento" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ ...transicao, delay: i * DUR_MEDIA }} />
+        )}
+      </span>
+      <span className="medidor__nome">{t.nome}</span>
+      {t.valor != null && <span className="medidor__valor">R$&nbsp;{reais(t.valor)}</span>}
+    </li>
   )
 }

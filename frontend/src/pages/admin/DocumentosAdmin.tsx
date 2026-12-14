@@ -3,9 +3,10 @@ import { api, comoProblema } from '../../api/cliente'
 import type { Documento, PerfilMotorista, Problema } from '../../api/tipos'
 import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { Aviso, Campo, ErroCarga, Esqueleto, Vazio } from '../../components/ui'
-import { abrirDocumento, formatoArquivo, rotuloDocumento, tamanhoArquivo } from '../../documento'
-import { dataHora } from '../../formato'
+import { abrirDocumento, formatoArquivo, rotuloDocumento, tamanhoArquivo, temValidade } from '../../documento'
+import { dataHora, hoje } from '../../formato'
 import { useTitulo } from '../../useTitulo'
+import { ConfirmacaoNaFila, RecusaNaFila } from './AcoesDaFila'
 
 type Saida = 'verificado' | 'recusado'
 
@@ -56,17 +57,63 @@ export function DocumentosAdmin() {
   )
 }
 
+/** O que é, de quem, quando chegou, e o que já foi verificado deste motorista. */
+function DadosDoDocumento({ doc, perfil }: { doc: Documento; perfil?: PerfilMotorista }) {
+  return (
+    <div className="fila__dados">
+      <p className="fila__titulo">{rotuloDocumento(doc.tipo)} <span className="fila__de">de {perfil?.nome ?? 'motorista sem perfil'}</span></p>
+      <p className="detalhe">Enviado {dataHora(doc.criadoEm)} · {formatoArquivo(doc.contentType)}, {tamanhoArquivo(doc.tamanhoBytes)}</p>
+      {perfil && (
+        <p className="detalhe">
+          Já verificados deste motorista: {perfil.documentosVerificados.length ? perfil.documentosVerificados.map(rotuloDocumento).join(', ') : 'nenhum'}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A confirmação da verificação. Nos documentos que vencem, pede antes a validade impressa neles: é ela que avisa
+ * o motorista antes de vencer e o impede de negociar quando vence. O foco vai para o primeiro campo que abriu.
+ */
+function VerificarNaFila({ doc, abriu, ocupado, confirmando, verificar, voltar }: {
+  doc: Documento; abriu: boolean; ocupado: boolean; confirmando: boolean
+  verificar: (validoAte: string | null) => void; voltar: () => void
+}) {
+  const precisaValidade = temValidade(doc.tipo)
+  const [validade, setValidade] = useState('')
+  const pergunta = useRef<HTMLParagraphElement>(null)
+  const campo = useRef<HTMLInputElement>(null)
+  useEffect(() => { (precisaValidade ? campo : pergunta).current?.focus() }, [precisaValidade])
+  const id = `validade-${doc.id}`
+  return (
+    <>
+      {precisaValidade && (
+        <Campo id={id} rotulo="Válido até" ajuda="A data impressa no documento. Vencido não se verifica: recuse com esse motivo.">
+          <input ref={campo} id={id} type="date" className="campo__entrada" min={hoje()} value={validade}
+            onChange={(e) => setValidade(e.target.value)} aria-describedby={`${id}-ajuda`} />
+        </Campo>
+      )}
+      <ConfirmacaoNaFila refPergunta={pergunta} rotulo="Confirmar verificação" rotuloEnviando="Verificando…"
+        ocupado={ocupado || (precisaValidade && !validade)} confirmando={confirmando}
+        confirmar={() => verificar(precisaValidade ? validade : null)} voltar={voltar}
+        pergunta={<>
+          {abriu ? '' : 'Você ainda não abriu este documento. '}
+          Depois de verificado, ele aparece para as empresas como conferido pelo Fretaí, e não há como desfazer por aqui.
+        </>} />
+    </>
+  )
+}
+
 function ItemDocumento({ doc, perfil, aoSair }: { doc: Documento; perfil?: PerfilMotorista; aoSair: (saida: Saida) => void }) {
   const [abriu, setAbriu] = useState(false)
   const [modo, setModo] = useState<'parado' | 'verificar' | 'recusar'>('parado')
   const [motivo, setMotivo] = useState('')
   const [ocupado, setOcupado] = useState<'abrir' | Saida | null>(null)
   const [problema, setProblema] = useState<Problema | null>(null)
-  const pergunta = useRef<HTMLParagraphElement>(null)
   const campoMotivo = useRef<HTMLTextAreaElement>(null)
-  // A pergunta e o motivo abrem no lugar dos botões: o foco vai para eles, para o leitor de tela ler o que mudou.
+  // O motivo abre no lugar dos botões: o foco vai para ele, para o leitor de tela ler o que mudou.
   useEffect(() => {
-    if (modo === 'verificar') pergunta.current?.focus()
     if (modo === 'recusar') campoMotivo.current?.focus()
   }, [modo])
 
@@ -83,11 +130,11 @@ function ItemDocumento({ doc, perfil, aoSair }: { doc: Documento; perfil?: Perfi
     }
   }
 
-  async function verificar() {
+  async function verificar(validoAte: string | null) {
     setOcupado('verificado')
     setProblema(null)
     try {
-      await api('POST', `/api/documentos/${doc.id}/verificacao`)
+      await api('POST', `/api/documentos/${doc.id}/verificacao`, validoAte ? { validoAte } : undefined)
       aoSair('verificado')
     } catch (falha) {
       setProblema(comoProblema(falha))
@@ -114,43 +161,17 @@ function ItemDocumento({ doc, perfil, aoSair }: { doc: Documento; perfil?: Perfi
   const idMotivo = `motivo-${doc.id}`
   return (
     <li className="cartao fila__item">
-      <div className="fila__dados">
-        <p className="fila__titulo">{rotuloDocumento(doc.tipo)} <span className="fila__de">de {perfil?.nome ?? 'motorista sem perfil'}</span></p>
-        <p className="detalhe">Enviado {dataHora(doc.criadoEm)} · {formatoArquivo(doc.contentType)}, {tamanhoArquivo(doc.tamanhoBytes)}</p>
-        {perfil && (
-          <p className="detalhe">
-            Já verificados deste motorista: {perfil.documentosVerificados.length ? perfil.documentosVerificados.map(rotuloDocumento).join(', ') : 'nenhum'}
-          </p>
-        )}
-      </div>
+      <DadosDoDocumento doc={doc} perfil={perfil} />
       <div className="fila__fim" aria-live="polite">
         {problema && !erroMotivo && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
         {modo === 'verificar' && (
-          <>
-            <p ref={pergunta} tabIndex={-1} className="fila__pergunta">
-              {abriu ? '' : 'Você ainda não abriu este documento. '}
-              Depois de verificado, ele aparece para as empresas como conferido pelo Fretaí, e não há como desfazer por aqui.
-            </p>
-            <div className="fila__acoes">
-              <button type="button" className="botao botao--primario" disabled={ocupado != null} onClick={verificar}>
-                {ocupado === 'verificado' ? 'Verificando…' : 'Confirmar verificação'}
-              </button>
-              <button type="button" className="botao botao--fantasma" disabled={ocupado === 'verificado'} onClick={voltar}>Voltar</button>
-            </div>
-          </>
+          <VerificarNaFila doc={doc} abriu={abriu} ocupado={ocupado != null} confirmando={ocupado === 'verificado'}
+            verificar={verificar} voltar={voltar} />
         )}
         {modo === 'recusar' && (
-          <form className="fila__recusa" onSubmit={recusar} noValidate>
-            <Campo id={idMotivo} rotulo="Por que recusar" erro={erroMotivo} ajuda="O motorista lê isto junto do documento e manda outro arquivo.">
-              <textarea ref={campoMotivo} id={idMotivo} className="campo__entrada campo__entrada--texto" rows={2} maxLength={300}
-                placeholder="Foto tremida: a placa não dá para ler." value={motivo} onChange={(e) => setMotivo(e.target.value)}
-                aria-invalid={erroMotivo ? true : undefined} aria-describedby={erroMotivo ? `${idMotivo}-erro` : `${idMotivo}-ajuda`} />
-            </Campo>
-            <div className="fila__acoes">
-              <button type="submit" className="botao botao--perigo" disabled={ocupado != null}>{ocupado === 'recusado' ? 'Recusando…' : 'Recusar documento'}</button>
-              <button type="button" className="botao botao--fantasma" disabled={ocupado === 'recusado'} onClick={voltar}>Voltar</button>
-            </div>
-          </form>
+          <RecusaNaFila idMotivo={idMotivo} refMotivo={campoMotivo} motivo={motivo} mudarMotivo={setMotivo} erro={erroMotivo}
+            ajuda="O motorista lê isto junto do documento e manda outro arquivo." exemplo="Foto tremida: a placa não dá para ler."
+            rotulo="Recusar documento" ocupado={ocupado != null} recusando={ocupado === 'recusado'} recusar={recusar} voltar={voltar} />
         )}
         {modo === 'parado' && (
           <div className="fila__acoes">

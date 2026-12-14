@@ -27,7 +27,7 @@ export function iniciais(nome: string | null | undefined) {
 /** Só o número; o "R$" é desenhado à parte, menor e mais claro (briefing, seção 4). */
 export const reais = (v: number) => brl.format(v)
 export const reaisCentavos = (v: number) => brlCentavos.format(v)
-export const quilometros = (v: number) => `${km.format(v)} km`
+export const quilometros = (v: number) => `${km.format(v)}\u00a0km`
 export const porKm = (valor: number, distancia: number) => brlCentavos.format(valor / distancia)
 
 /** O caminho de volta de lerReais, para preencher um campo: 27000 vira "27.000", 1500.5 vira "1.500,5".

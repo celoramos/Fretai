@@ -51,13 +51,15 @@ public class FreteService {
     private final PreparacaoFrete preparacao;
     private final GarantiaDoFrete garantia;
     private final IdentidadeDoMotorista identidade;
+    private final DocumentosEmDia documentos;
+    private final HabilitacaoAntt habilitacao;
     private final ApplicationEventPublisher eventos;
 
     public FreteService(FreteRepository freteRepository, ClienteRepository clienteRepository,
                         MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
                         PropostaRepository propostaRepository, PreparacaoFrete preparacao,
                         GarantiaDoFrete garantia, IdentidadeDoMotorista identidade,
-                        ApplicationEventPublisher eventos) {
+                        DocumentosEmDia documentos, HabilitacaoAntt habilitacao, ApplicationEventPublisher eventos) {
         this.freteRepository = freteRepository;
         this.clienteRepository = clienteRepository;
         this.motoristaRepository = motoristaRepository;
@@ -66,6 +68,8 @@ public class FreteService {
         this.preparacao = preparacao;
         this.garantia = garantia;
         this.identidade = identidade;
+        this.documentos = documentos;
+        this.habilitacao = habilitacao;
         this.eventos = eventos;
     }
 
@@ -169,11 +173,13 @@ public class FreteService {
         if (!identidade.podeNegociar(motoristaId)) {
             throw new IdentidadeNecessariaException(IdentidadeNecessariaException.PARA_O_MOTORISTA);
         }
+        documentos.exigir(motoristaId, true);
         Veiculo veiculo = veiculoId == null ? null : veiculoRepository.findById(veiculoId)
                 .filter(v -> v.pertenceA(motoristaId))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Veículo não encontrado."));
         Autor autor = new Autor(motoristaId, motorista.getPapel());
         FreteResponse aceito = transicionar(freteId, frete -> {
+            habilitacao.exigir(frete, motorista, true);
             propostaRepository.save(frete.aceitarPeloValorAnunciado(motorista, veiculo, autor));
             preparacao.reavaliarPreco(frete);
         });

@@ -94,46 +94,9 @@ export function ConferirRosto({ motoristaId }: { motoristaId: string }) {
         </header>
 
         {/* Só com a folha aberta: fechada, a câmera da selfie desliga junto. */}
-        {aberta && passo === 'aviso' && (
-          <>
-            <p className="folha__texto">Vamos comparar uma selfie sua com a foto da sua CNH. É assim que as empresas sabem que quem dirige é você.</p>
-            <p className="folha__aviso">
-              A selfie não fica guardada. Fica só o resultado e o desenho do seu rosto, cifrado, para conferir de novo na saída
-              dos fretes que pedirem. Se você desativar a conta, ele é apagado. <Link to="/privacidade">Política de privacidade</Link>
-            </p>
-            <button type="button" className="botao botao--primario botao--largo" onClick={() => setPasso('cnh')}>Começar</button>
-          </>
-        )}
-
-        {aberta && passo === 'cnh' && (
-          <>
-            <h3 className="rosto__passo">1. Foto da CNH</h3>
-            <p className="folha__texto">A CNH aberta, com a sua foto aparecendo inteira.</p>
-            <label className="botao botao--primario botao--largo">
-              <input type="file" accept="image/*" capture="environment" className="visualmente-oculto" disabled={preparando}
-                onChange={(e) => { escolherCnh(e.target.files?.[0]); e.target.value = '' }} />
-              {preparando ? 'Preparando a foto…' : 'Fotografar a CNH'}
-            </label>
-          </>
-        )}
-
-        {aberta && passo === 'selfie' && (
-          <>
-            <h3 className="rosto__passo">2. Selfie</h3>
-            <CameraSelfie onPronto={enviar} onCancelar={fechar} enviando={enviando} />
-          </>
-        )}
-
-        {aberta && passo === 'resultado' && resultado && (
-          <>
-            <p className={COR_DA_SITUACAO[resultado.status]}>{textoSituacao(resultado.status)}</p>
-            <p className="folha__texto">
-              {resultado.status === 'APROVADA'
-                ? 'Pronto. Já pode mandar proposta e fechar frete.'
-                : 'Não deu para confirmar na hora. Um administrador vai comparar a CNH com a selfie, e a resposta aparece aqui no Perfil.'}
-            </p>
-            <button type="button" className="botao botao--primario botao--largo" onClick={fechar}>Fechar</button>
-          </>
+        {aberta && (
+          <PassoDaFolha passo={passo} preparando={preparando} enviando={enviando} resultado={resultado}
+            comecar={() => setPasso('cnh')} escolherCnh={escolherCnh} enviar={enviar} fechar={fechar} />
         )}
 
         <div aria-live="polite">
@@ -141,6 +104,64 @@ export function ConferirRosto({ motoristaId }: { motoristaId: string }) {
         </div>
       </Folha>
     </section>
+  )
+}
+
+/** O passo da folha aberta: o aviso do que fica guardado, a foto da CNH, a selfie e o resultado. */
+function PassoDaFolha({ passo, preparando, enviando, resultado, comecar, escolherCnh, enviar, fechar }: {
+  passo: Passo
+  preparando: boolean
+  enviando: boolean
+  resultado: SituacaoIdentidade | null
+  comecar: () => void
+  escolherCnh: (arquivo: File | undefined) => void
+  enviar: (quadros: Blob[]) => void
+  fechar: () => void
+}) {
+  if (passo === 'aviso') {
+    return (
+      <>
+        <p className="folha__texto">Vamos comparar uma selfie sua com a foto da sua CNH. É assim que as empresas sabem que quem dirige é você.</p>
+        <p className="folha__aviso">
+          A selfie não fica guardada. Fica só o resultado e o desenho do seu rosto, cifrado, para conferir de novo na saída
+          dos fretes que pedirem. Se você desativar a conta, ele é apagado. <Link to="/privacidade">Política de privacidade</Link>
+        </p>
+        <button type="button" className="botao botao--primario botao--largo" onClick={comecar}>Começar</button>
+      </>
+    )
+  }
+  if (passo === 'cnh') {
+    return (
+      <>
+        <h3 className="rosto__passo">1. Foto da CNH</h3>
+        <p className="folha__texto">A CNH aberta, com a sua foto aparecendo inteira.</p>
+        <label className="botao botao--primario botao--largo">
+          <input type="file" accept="image/*" capture="environment" className="visualmente-oculto" disabled={preparando}
+            onChange={(e) => { escolherCnh(e.target.files?.[0]); e.target.value = '' }} />
+          {preparando ? 'Preparando a foto…' : 'Fotografar a CNH'}
+        </label>
+      </>
+    )
+  }
+  if (passo === 'selfie') {
+    return (
+      <>
+        <h3 className="rosto__passo">2. Selfie</h3>
+        <CameraSelfie onPronto={enviar} onCancelar={fechar} enviando={enviando} />
+      </>
+    )
+  }
+  if (!resultado) return null
+  return (
+    <>
+      <p className={COR_DA_SITUACAO[resultado.status]}>{textoSituacao(resultado.status)}</p>
+      <p className="folha__texto">
+        {resultado.status === 'APROVADA'
+          ? 'Pronto. Já pode mandar proposta e fechar frete.'
+          : 'Não deu para confirmar na hora. Um administrador vai comparar a CNH com a selfie, e a resposta aparece aqui no Perfil.'}
+      </p>
+      <button type="button" className="botao botao--primario botao--largo" onClick={fechar}>Fechar</button>
+    </>
   )
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, CONTA_ATUALIZADA } from '../api/cliente'
 import type { Eu, Frete, Pagina } from '../api/tipos'
@@ -31,75 +31,20 @@ export function MenuConta() {
   const botao = useRef<HTMLButtonElement>(null)
   const caixa = useRef<HTMLDivElement>(null)
 
-  const [eu, recarregarEu] = useRecurso(() => api<Eu>('GET', '/api/auth/eu'), [tokens?.usuarioId])
-  // O nome mudou na tela de dados: o avatar e o menu, que ficam na barra entre uma tela e outra, buscam de novo.
-  useEffect(() => {
-    window.addEventListener(CONTA_ATUALIZADA, recarregarEu)
-    return () => window.removeEventListener(CONTA_ATUALIZADA, recarregarEu)
-  }, [recarregarEu])
-  const [fretes] = useRecurso(
-    () => (aberto && tokens ? api<Pagina<Frete>>('GET', `/api/fretes/cliente/${tokens.usuarioId}`) : Promise.resolve(null)),
-    [aberto, tokens?.usuarioId],
-  )
+  const { eu, pessoa } = useEu(tokens?.usuarioId)
+  const emAndamento = useFreteEmAndamento(aberto, tokens?.usuarioId)
 
-  // No computador, fora do menu ou Esc fecham, e o foco volta ao avatar.
-  useEffect(() => {
-    if (!aberto || !computador) return
-    const fora = (e: MouseEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false) }
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setAberto(false)
-        botao.current?.focus()
-      }
-    }
-    document.addEventListener('mousedown', fora)
-    document.addEventListener('keydown', esc)
-    return () => {
-      document.removeEventListener('mousedown', fora)
-      document.removeEventListener('keydown', esc)
-    }
-  }, [aberto, computador])
+  useFecharFora(aberto && computador, caixa, botao, setAberto)
 
-  // Fica com o último nome enquanto busca de novo: o avatar não pisca vazio depois de salvar os dados.
-  const [pessoa, setPessoa] = useState<Eu | null>(null)
-  if (eu.fase === 'pronto' && eu.dados !== pessoa) setPessoa(eu.dados)
-  const emAndamento = fretes.fase === 'pronto' && fretes.dados ? freteEmAndamento(fretes.dados.content) : null
   const fechar = () => setAberto(false)
   const sairDaConta = () => sair().then(() => navegar('/entrar'))
 
-  const quem = (
-    <div className="conta__quem">
-      {!computador && <Avatar nome={pessoa?.nome} grande />}
-      <div className="conta__nome">
-        {pessoa ? <><strong>{pessoa.nome}</strong><span>{pessoa.email}</span></> : eu.fase === 'erro' ? <span>Não deu para carregar seus dados.</span> : <span>Carregando…</span>}
-      </div>
-      {!computador && <FecharFolha aoFechar={fechar} />}
-    </div>
-  )
-
-  const comoPaga = (
-    <>
-      <button type="button" className="conta__item" aria-expanded={ajuda} aria-controls={`${id}-ajuda`} onClick={() => setAjuda((a) => !a)}>
-        Como o pagamento funciona
-        <Seta para={ajuda ? 'cima' : 'baixo'} />
-      </button>
-      <p id={`${id}-ajuda`} className="conta__ajuda" hidden={!ajuda}>{COMO_PAGA}</p>
-    </>
-  )
-
+  const quem = <QuemSou pessoa={pessoa} falhou={eu.fase === 'erro'} computador={computador} fechar={fechar} />
+  const comoPaga = <ComoPaga id={id} ajuda={ajuda} alternar={() => setAjuda((a) => !a)} />
   const linkAndamento = emAndamento && (
-    <Link to={`/cliente/fretes/${emAndamento.id}`} className="conta__item" onClick={fechar}>
-      Frete em andamento
-      {!computador && <Seta para="direita" />}
-    </Link>
+    <LinkDaConta to={`/cliente/fretes/${emAndamento.id}`} computador={computador} fechar={fechar}>Frete em andamento</LinkDaConta>
   )
-
-  const linkDados = (
-    <Link to="/cliente/dados" className="conta__item" onClick={fechar}>
-      Meus dados
-      {!computador && <Seta para="direita" />}
-    </Link>
-  )
+  const linkDados = <LinkDaConta to="/cliente/dados" computador={computador} fechar={fechar}>Meus dados</LinkDaConta>
 
   if (computador) {
     return (
@@ -141,6 +86,81 @@ export function MenuConta() {
         <button type="button" className="botao botao--secundario botao--largo conta__sair" onClick={sairDaConta}>Sair da conta</button>
       </Folha>
     </div>
+  )
+}
+
+/** Quem está logado; o nome muda na tela de dados, e o avatar e o menu, que ficam na barra, buscam de novo. */
+function useEu(usuarioId: string | undefined) {
+  const [eu, recarregarEu] = useRecurso(() => api<Eu>('GET', '/api/auth/eu'), [usuarioId])
+  useEffect(() => {
+    window.addEventListener(CONTA_ATUALIZADA, recarregarEu)
+    return () => window.removeEventListener(CONTA_ATUALIZADA, recarregarEu)
+  }, [recarregarEu])
+  // Fica com o último nome enquanto busca de novo: o avatar não pisca vazio depois de salvar os dados.
+  const [pessoa, setPessoa] = useState<Eu | null>(null)
+  if (eu.fase === 'pronto' && eu.dados !== pessoa) setPessoa(eu.dados)
+  return { eu, pessoa }
+}
+
+/** Os fretes do cliente chegam quando o menu abre: fechado, só o avatar precisa do nome. */
+function useFreteEmAndamento(aberto: boolean, usuarioId: string | undefined) {
+  const [fretes] = useRecurso(
+    () => (aberto && usuarioId !== undefined ? api<Pagina<Frete>>('GET', `/api/fretes/cliente/${usuarioId}`) : Promise.resolve(null)),
+    [aberto, usuarioId],
+  )
+  return fretes.fase === 'pronto' && fretes.dados ? freteEmAndamento(fretes.dados.content) : null
+}
+
+/** No computador, fora do menu ou Esc fecham, e o foco volta ao avatar. */
+function useFecharFora(ativo: boolean, caixa: RefObject<HTMLDivElement | null>, botao: RefObject<HTMLButtonElement | null>, setAberto: (aberto: boolean) => void) {
+  useEffect(() => {
+    if (!ativo) return
+    const fora = (e: MouseEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false) }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAberto(false)
+        botao.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', fora)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', fora)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [ativo, caixa, botao, setAberto])
+}
+
+function QuemSou({ pessoa, falhou, computador, fechar }: { pessoa: Eu | null; falhou: boolean; computador: boolean; fechar: () => void }) {
+  return (
+    <div className="conta__quem">
+      {!computador && <Avatar nome={pessoa?.nome} grande />}
+      <div className="conta__nome">
+        {pessoa ? <><strong>{pessoa.nome}</strong><span>{pessoa.email}</span></> : falhou ? <span>Não deu para carregar seus dados.</span> : <span>Carregando…</span>}
+      </div>
+      {!computador && <FecharFolha aoFechar={fechar} />}
+    </div>
+  )
+}
+
+function ComoPaga({ id, ajuda, alternar }: { id: string; ajuda: boolean; alternar: () => void }) {
+  return (
+    <>
+      <button type="button" className="conta__item" aria-expanded={ajuda} aria-controls={`${id}-ajuda`} onClick={alternar}>
+        Como o pagamento funciona
+        <Seta para={ajuda ? 'cima' : 'baixo'} />
+      </button>
+      <p id={`${id}-ajuda`} className="conta__ajuda" hidden={!ajuda}>{COMO_PAGA}</p>
+    </>
+  )
+}
+
+function LinkDaConta({ to, computador, fechar, children }: { to: string; computador: boolean; fechar: () => void; children: ReactNode }) {
+  return (
+    <Link to={to} className="conta__item" onClick={fechar}>
+      {children}
+      {!computador && <Seta para="direita" />}
+    </Link>
   )
 }
 

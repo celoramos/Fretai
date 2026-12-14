@@ -7,6 +7,7 @@ import { Cartao, ErroCarga, Esqueleto, Vazio } from '../../components/ui'
 import { dataCurta, dataHora, mesAno, reaisCentavos } from '../../formato'
 import { recebimentos } from '../../recebimentos'
 import { useTitulo } from '../../useTitulo'
+import { GerarComprovante } from './ComprovanteRenda'
 
 type Movimento = {
   chave: string
@@ -132,6 +133,7 @@ function Conteudo({ recebidos, aReceber }: { recebidos: Movimento[]; aReceber: M
         </Cartao>
       ))}
       <p className="detalhe">Cada valor cai na chave Pix cadastrada no seu perfil.</p>
+      {recebidos.length > 0 && <GerarComprovante />}
     </>
   )
 }
