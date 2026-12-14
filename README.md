@@ -79,6 +79,8 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 | `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` | S3/MinIO | — |
 | `ASAAS_CHAVE`, `ASAAS_WEBHOOK_TOKEN` | PSP Asaas (sandbox), com o profile `asaas` | PSP falso |
 | `FRETAI_FAKE_WEBHOOK_TOKEN` | token do webhook do PSP falso | `fake-dev` (veja o aviso abaixo) |
+| `FRETAI_BLOQUEAR_ABAIXO_PISO` | frete de empresa abaixo do piso ANTT não publica, não recebe proposta e não fecha | `true`; com `false`, só avisa |
+| `FRETAI_EXIGIR_HABILITACAO_ANTT` | frete de empresa só fecha com motorista habilitado (RNTRC, seguros RCTR-C/RC-DC/RC-V, CNH, CRLV, categoria, enquadramento fiscal, Pix e rosto) | `true`; com `false`, o checklist só informa |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Cloud API, com `fretai.whatsapp.habilitado=true` | notificações no log |
 | `FRETAI_JANELA_CONTESTACAO` | prazo para contestar a entrega | 24 h |
 | `GRAPHHOPPER_CHAVE` | distância de estrada | linha reta × 1,3 |

@@ -1,6 +1,7 @@
 package br.com.fretai.frete.domain;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -14,4 +15,10 @@ public interface DocumentosDoMotorista {
      * a exigência de envio é outra regra.
      */
     List<String> vencidos(UUID motoristaId);
+
+    /**
+     * Tipos verificados e dentro da validade, pelo nome (ex.: "CNH", "APOLICE_RCTRC"). Verificado antes de a
+     * validade existir conta como em dia: o administrador conferiu o documento na época.
+     */
+    Set<String> emDia(UUID motoristaId);
 }

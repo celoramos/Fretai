@@ -15,6 +15,7 @@ import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 import { Bloco } from './perfil/Bloco'
 import { Cofre } from './perfil/Cofre'
+import { Habilitacao } from './perfil/Habilitacao'
 import { Veiculos } from './perfil/Veiculos'
 
 const RAIOS = [10, 25, 50] as const
@@ -65,6 +66,7 @@ export function Perfil() {
         <Veiculos motoristaId={motorista.id} veiculos={veiculos} aoMudar={recarregar} />
         <Avisos motorista={motorista} />
         <ConferirRosto motoristaId={motorista.id} />
+        <Habilitacao motorista={motorista} aoMudar={recarregar} />
         <Cofre motoristaId={motorista.id} />
       </div>
 

@@ -49,12 +49,14 @@ public class PropostaService {
     private final PreparacaoFrete preparacao;
     private final IdentidadeDoMotorista identidade;
     private final DocumentosEmDia documentos;
+    private final HabilitacaoAntt habilitacao;
     private final ApplicationEventPublisher eventos;
 
     public PropostaService(PropostaRepository propostaRepository, FreteRepository freteRepository,
                            MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
                            PreparacaoFrete preparacao, IdentidadeDoMotorista identidade,
-                           DocumentosEmDia documentos, ApplicationEventPublisher eventos) {
+                           DocumentosEmDia documentos, HabilitacaoAntt habilitacao,
+                           ApplicationEventPublisher eventos) {
         this.propostaRepository = propostaRepository;
         this.freteRepository = freteRepository;
         this.motoristaRepository = motoristaRepository;
@@ -62,6 +64,7 @@ public class PropostaService {
         this.preparacao = preparacao;
         this.identidade = identidade;
         this.documentos = documentos;
+        this.habilitacao = habilitacao;
         this.eventos = eventos;
     }
 
@@ -91,6 +94,7 @@ public class PropostaService {
             motorista = carregarMotorista(request.motoristaId());
         }
         exigirAptoANegociar(motorista.getId(), quem);
+        habilitacao.exigir(frete, motorista, quem.id().equals(motorista.getId()));
         if (propostaRepository.existsByFreteIdAndMotoristaIdAndStatus(freteId, motorista.getId(),
                 StatusProposta.ENVIADA)) {
             throw new ConflitoException("Já existe uma proposta em aberto entre este motorista e este frete.");
@@ -131,6 +135,7 @@ public class PropostaService {
         Frete frete = proposta.getFrete();
         Veiculo veiculo = veiculoId == null ? null : carregarVeiculo(veiculoId, proposta.getMotorista().getId());
         exigirAptoANegociar(proposta.getMotorista().getId(), quem);
+        habilitacao.exigir(frete, proposta.getMotorista(), quem.id().equals(proposta.getMotorista().getId()));
 
         frete.aceitarProposta(proposta, veiculo, Autor.de(quem));
         preparacao.reavaliarPreco(frete);

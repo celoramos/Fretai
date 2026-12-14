@@ -11,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
@@ -45,5 +46,15 @@ class DocumentosDoMotoristaEmDia implements DocumentosDoMotorista {
                 .sorted(Map.Entry.comparingByKey(Comparator.comparing(Enum::ordinal)))
                 .map(e -> e.getKey().getDescricao() + " (venceu em " + e.getValue().format(DATA) + ")")
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<String> emDia(UUID motoristaId) {
+        LocalDate hoje = LocalDate.now(relogio);
+        return documentoRepository.findByMotoristaIdAndVerificadoTrue(motoristaId).stream()
+                .filter(d -> !d.vencidoEm(hoje))
+                .map(d -> d.getTipo().name())
+                .collect(Collectors.toSet());
     }
 }

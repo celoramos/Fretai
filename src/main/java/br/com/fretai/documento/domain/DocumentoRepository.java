@@ -21,6 +21,8 @@ public interface DocumentoRepository extends JpaRepository<Documento, UUID> {
     /** Verificados e com validade, de qualquer origem (cofre ou frete): a base do "está em dia?". */
     List<Documento> findByMotoristaIdAndVerificadoTrueAndValidoAteIsNotNull(UUID motoristaId);
 
+    List<Documento> findByMotoristaIdAndVerificadoTrue(UUID motoristaId);
+
     /** Verificados que vencem até o limite e cujo dono ainda não foi avisado. */
     @Query("""
             SELECT d FROM Documento d

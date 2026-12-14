@@ -56,10 +56,10 @@ export const perfisEmpresa: Record<string, PerfilEmpresa> = {
 }
 
 export const perfisMotorista: Record<string, PerfilMotorista> = {
-  [M1]: { id: M1, nome: 'João Batista Ferreira', naPlataformaDesde: '2025-06-01T12:00:00Z', mediaNotas: 4.9, quantidadeAvaliacoes: 58, fretesConcluidos: 61, documentosVerificados: ['CNH', 'CRLV'], rostoConferido: false, rostoConferidoEm: null },
-  [M2]: { id: M2, nome: 'Marcos Vinícius Rocha', naPlataformaDesde: '2026-02-14T12:00:00Z', mediaNotas: 4.6, quantidadeAvaliacoes: 21, fretesConcluidos: 23, documentosVerificados: ['CNH', 'CRLV'], rostoConferido: true, rostoConferidoEm: '2026-02-15T12:00:00Z' },
+  [M1]: { id: M1, nome: 'João Batista Ferreira', naPlataformaDesde: '2025-06-01T12:00:00Z', mediaNotas: 4.9, quantidadeAvaliacoes: 58, fretesConcluidos: 61, documentosVerificados: ['CNH', 'CRLV'], rostoConferido: false, rostoConferidoEm: null, habilitadoAntt: false },
+  [M2]: { id: M2, nome: 'Marcos Vinícius Rocha', naPlataformaDesde: '2026-02-14T12:00:00Z', mediaNotas: 4.6, quantidadeAvaliacoes: 21, fretesConcluidos: 23, documentosVerificados: ['CNH', 'CRLV'], rostoConferido: true, rostoConferidoEm: '2026-02-15T12:00:00Z', habilitadoAntt: true },
   // Motorista nova: um frete terminado (f17) e a nota que a cliente deu por ele, para o perfil bater com a tela do frete.
-  [M3]: { id: M3, nome: 'Ana Paula Siqueira', naPlataformaDesde: '2026-09-30T12:00:00Z', mediaNotas: 5, quantidadeAvaliacoes: 1, fretesConcluidos: 1, documentosVerificados: ['CNH'], rostoConferido: false, rostoConferidoEm: null },
+  [M3]: { id: M3, nome: 'Ana Paula Siqueira', naPlataformaDesde: '2026-09-30T12:00:00Z', mediaNotas: 5, quantidadeAvaliacoes: 1, fretesConcluidos: 1, documentosVerificados: ['CNH'], rostoConferido: false, rostoConferidoEm: null, habilitadoAntt: false },
 }
 
 export const caminhao = (modelo: string) => ({ categoria: 'CAMINHAO' as const, modelo })

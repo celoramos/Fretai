@@ -137,6 +137,10 @@ fretai:
     # Só os coeficientes de exemplo não bloqueiam. Desligar volta ao aviso de antes.
     bloquear-abaixo-do-piso: ${FRETAI_BLOQUEAR_ABAIXO_PISO:true}
     revisao-tabela-cron: "0 0 8 * * *"
+  habilitacao:
+    # Frete de empresa só fecha com motorista habilitado: RNTRC, seguros RCTR-C/RC-DC/RC-V, CNH e CRLV em dia,
+    # categoria, enquadramento fiscal, chave Pix e rosto. Desligar deixa o checklist só como informação.
+    exigir-em-frete-de-empresa: ${FRETAI_EXIGIR_HABILITACAO_ANTT:true}
   documentos:
     # Quantos dias antes de vencer o motorista é avisado (uma vez) de que a CNH, o CRLV, o RNTRC ou a apólice vence.
     aviso-vencimento-dias: 30

@@ -79,7 +79,7 @@ function ColunaProposta({ frete, proposta: p, perfil, destaques, aoMudar }: { fr
       <p className="proposta__destaques">{destaques.map((d) => <span key={d} className="proposta__destaque">{d}</span>)}</p>
       <h3 id={`prop-${p.id}`} className="proposta__nome">{p.motorista.nome}</h3>
       <Reputacao perfil={perfil} />
-      {perfil && <DocumentosDoMotorista perfil={perfil} />}
+      {perfil && <DocumentosDoMotorista perfil={perfil} freteDeEmpresa={frete.empresa != null} />}
 
       <div className="proposta__valor">
         <Valor valor={p.valor} tamanho="grande" />
@@ -108,7 +108,8 @@ function Reputacao({ perfil }: { perfil?: PerfilMotorista }) {
   )
 }
 
-function DocumentosDoMotorista({ perfil }: { perfil: PerfilMotorista }) {
+/** No frete de empresa, a habilitação ANTT decide se o aceite passa: aparece antes de ele tentar. */
+function DocumentosDoMotorista({ perfil, freteDeEmpresa }: { perfil: PerfilMotorista; freteDeEmpresa: boolean }) {
   return (
     <p className="proposta__docs">
       {['CNH', 'CRLV'].map((d) => (
@@ -116,6 +117,11 @@ function DocumentosDoMotorista({ perfil }: { perfil: PerfilMotorista }) {
           {d} {perfil.documentosVerificados.includes(d) ? 'verificada' : 'pendente'}
         </span>
       ))}
+      {freteDeEmpresa && (
+        <span className={perfil.habilitadoAntt ? 'doc doc--ok' : 'doc doc--recusado'}>
+          {perfil.habilitadoAntt ? 'Habilitação ANTT completa' : 'Habilitação ANTT pendente: não pode fechar'}
+        </span>
+      )}
     </p>
   )
 }

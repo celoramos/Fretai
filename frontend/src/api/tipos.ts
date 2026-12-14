@@ -186,6 +186,8 @@ export interface PerfilMotorista {
   /** Selfie do cadastro conferida com a CNH (na hora ou pela revisão do admin). */
   rostoConferido: boolean
   rostoConferidoEm: string | null
+  /** Checklist da ANTT completo: pode fechar frete de empresa. */
+  habilitadoAntt: boolean
 }
 
 export interface Veiculo extends VeiculoResumo {
@@ -389,6 +391,18 @@ export interface Motorista {
   /** A conta entra com senha? Diz como confirmar a troca da chave Pix: a senha, ou o Google. */
   temSenha: boolean
   criadoEm: string
+  /** Categoria no RNTRC e jeito de receber: nulos até o motorista declarar (habilitação ANTT). */
+  categoriaAntt: CategoriaAntt | null
+  enquadramentoFiscal: EnquadramentoFiscal | null
+}
+
+export type CategoriaAntt = 'TAC' | 'ETC' | 'CTC'
+export type EnquadramentoFiscal = 'AUTONOMO_PF' | 'MEI_CAMINHONEIRO' | 'EMPRESA'
+
+/** O checklist de GET /api/motoristas/{id}/habilitacao. Frete de empresa só fecha com tudo atendido. */
+export interface Habilitacao {
+  habilitado: boolean
+  requisitos: { codigo: string; rotulo: string; atendido: boolean }[]
 }
 
 /**

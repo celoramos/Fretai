@@ -16,6 +16,15 @@ public class Motorista extends Usuario {
     @Column(nullable = false, unique = true, length = 7)
     private String placa;
 
+    /** Categoria no RNTRC. Nula até o motorista declarar: sem ela, não fecha frete de empresa. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 3)
+    private CategoriaAntt categoriaAntt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private EnquadramentoFiscal enquadramentoFiscal;
+
     /** Trabalhar em feriado é escolha do motorista. Começa ligado: a maioria trabalha todo dia. */
     @Column(nullable = false)
     private boolean aceitaFeriado = true;
@@ -53,6 +62,10 @@ public class Motorista extends Usuario {
         if (!valida || limpa.length() > 77) {
             throw new IllegalArgumentException("Chave Pix inválida. Use CPF, CNPJ, e-mail, +55 com DDD ou chave aleatória.");
         }
+        // CPF de outra pessoa como chave é o jeito mais comum de desviar o pagamento de quem fez o frete.
+        if (limpa.matches("\\d{11}") && !limpa.equals(getCpf())) {
+            throw new IllegalArgumentException("A chave Pix por CPF tem de ser o seu CPF: o pagamento vai para quem fez o frete.");
+        }
         this.chavePix = limpa;
     }
 
@@ -82,6 +95,14 @@ public class Motorista extends Usuario {
         this.aceitaFeriado = aceitaFeriado;
     }
 
+    /** Os dois vêm juntos: a habilitação pede a categoria do RNTRC e o jeito de receber. */
+    public void definirRegulatorio(CategoriaAntt categoria, EnquadramentoFiscal enquadramento) {
+        this.categoriaAntt = java.util.Objects.requireNonNull(categoria, "categoria");
+        this.enquadramentoFiscal = java.util.Objects.requireNonNull(enquadramento, "enquadramento");
+    }
+
+    public CategoriaAntt getCategoriaAntt() {return categoriaAntt;}
+    public EnquadramentoFiscal getEnquadramentoFiscal() {return enquadramentoFiscal;}
     public CategoriaVeiculo getTipoVeiculo() {return tipoVeiculo;}
     public String getPlaca() {return placa;}
     public boolean isAceitaFeriado() {return aceitaFeriado;}

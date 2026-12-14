@@ -8,6 +8,35 @@ import { invalido, json, problema } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
 import { M1, U_CLIENTE, clientes, empresas, iso, perfisEmpresa, perfisMotorista, veiculos } from '../semente'
 
+const CATEGORIAS = ['TAC', 'ETC', 'CTC']
+const ENQUADRAMENTOS = ['AUTONOMO_PF', 'MEI_CAMINHONEIRO', 'EMPRESA']
+
+function definirRegulatorio({ b }: Autenticado) {
+  const erros: Record<string, string> = {}
+  if (!CATEGORIAS.includes(String(b.categoriaAntt))) erros.categoriaAntt = 'Informe a categoria do RNTRC: TAC, ETC ou CTC.'
+  if (!ENQUADRAMENTOS.includes(String(b.enquadramentoFiscal))) erros.enquadramentoFiscal = 'Informe como você recebe: autônomo, MEI Caminhoneiro ou empresa.'
+  if (Object.keys(erros).length) return invalido(erros)
+  Object.assign(motoristaDemo, { categoriaAntt: b.categoriaAntt, enquadramentoFiscal: b.enquadramentoFiscal })
+  return json(motoristaDemo)
+}
+
+/** O mesmo checklist da API (HabilitacaoAntt), montado com o cofre e o cadastro da demonstração. */
+function habilitacaoDe(id: string) {
+  const hoje = new Date().toISOString().slice(0, 10)
+  const emDia = new Set(documentos.filter((d) => d.motoristaId === id && d.verificado && !(d.validoAte && d.validoAte < hoje)).map((d) => d.tipo))
+  const doc = (codigo: string, rotulo: string) => ({ codigo, rotulo, atendido: emDia.has(codigo as Documento['tipo']) })
+  const eu = id === M1 ? motoristaDemo : null
+  const requisitos = [
+    doc('CNH', 'CNH em dia'), doc('CRLV', 'CRLV em dia'), doc('RNTRC', 'RNTRC ativo'),
+    doc('APOLICE_RCTRC', 'Seguro RCTR-C vigente'), doc('APOLICE_RCDC', 'Seguro RC-DC vigente'), doc('APOLICE_RCV', 'Seguro RC-V vigente'),
+    { codigo: 'CATEGORIA_ANTT', rotulo: 'Categoria no RNTRC (TAC, ETC ou CTC)', atendido: eu?.categoriaAntt != null },
+    { codigo: 'ENQUADRAMENTO_FISCAL', rotulo: 'Como você recebe (autônomo, MEI ou empresa)', atendido: eu?.enquadramentoFiscal != null },
+    { codigo: 'CHAVE_PIX', rotulo: 'Chave Pix para receber', atendido: eu?.temChavePix ?? false },
+    { codigo: 'ROSTO', rotulo: 'Rosto conferido', atendido: identidadeDe(id).status === 'APROVADA' },
+  ]
+  return { habilitado: requisitos.every((r) => r.atendido), requisitos }
+}
+
 function atualizarMotorista({ b }: Autenticado) {
   const erros: Record<string, string> = {}
   const nome = String(b.nome ?? '').trim()
@@ -65,6 +94,15 @@ function enviarIdentidade(id: string) {
   return json(identidades[id], 201)
 }
 
+/** As escritas no cadastro do motorista da demonstração, por método e subcaminho. */
+const DO_MOTORISTA: Record<string, (c: Autenticado) => Response> = {
+  'PUT ': (c) => atualizarMotorista(c),
+  'PUT /chave-pix': (c) => trocarChavePix(c),
+  'PUT /base': (c) => definirBase(c),
+  'PATCH /preferencias': (c) => definirPreferencias(c),
+  'PUT /regulatorio': (c) => definirRegulatorio(c),
+}
+
 export const rotasDePerfis: Rota<Autenticado>[] = [
   {
     metodo: 'POST', caminho: '/api/calculadora/frete',
@@ -74,15 +112,12 @@ export const rotasDePerfis: Rota<Autenticado>[] = [
     },
   },
   {
-    caminho: /^\/api\/motoristas\/([^/]+)(\/chave-pix|\/base|\/preferencias)?$/,
+    caminho: /^\/api\/motoristas\/([^/]+)(\/chave-pix|\/base|\/preferencias|\/regulatorio)?$/,
     quando: (_c, m) => m[1] === M1,
     responder: (c, m) => {
       if (c.metodo === 'GET' && !m[2]) return json(motoristaDemo)
-      if (c.metodo === 'PUT' && !m[2]) return atualizarMotorista(c)
-      if (c.metodo === 'PUT' && m[2] === '/chave-pix') return trocarChavePix(c)
-      if (c.metodo === 'PUT' && m[2] === '/base') return definirBase(c)
-      if (c.metodo === 'PATCH' && m[2] === '/preferencias') return definirPreferencias(c)
-      return null
+      const acao = DO_MOTORISTA[`${c.metodo} ${m[2] ?? ''}`]
+      return acao ? acao(c) : null
     },
   },
   {
@@ -200,6 +235,10 @@ export const rotasDePerfis: Rota<Autenticado>[] = [
         motivoRecusa: m[2] === 'recusa' ? motivo : null, enviadaEm: item.enviadaEm, decididaEm: iso(0) }
       return json(identidades[item.motoristaId])
     },
+  },
+  {
+    metodo: 'GET', caminho: /^\/api\/motoristas\/([^/]+)\/habilitacao$/,
+    responder: (_c, m) => (perfisMotorista[m[1]] ? json(habilitacaoDe(m[1])) : problema(404, 'Não encontrado', 'Motorista não encontrado.')),
   },
   {
     metodo: 'GET', caminho: /^\/api\/motoristas\/([^/]+)\/documentos$/,
