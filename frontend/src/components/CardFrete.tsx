@@ -6,6 +6,7 @@ import { contratante, diaDaSemana, faixaDoPeso, quilometros } from '../formato'
 import { item } from '../movimento'
 import { ChipPiso, Valor } from './Dinheiro'
 import { SeloRostoNaSaida } from './RostoNaSaida'
+import { SobraDaViagem } from './SobraDaViagem'
 import { nomeDaPonta } from '../ponta'
 
 /**
@@ -29,6 +30,7 @@ export function CardFrete({ frete, distanciaOrigemKm, perfil, referencia, naoLev
         {frete.valorACombinar || valor == null ? <span className="card-frete__combinar">A combinar</span> : <Valor valor={valor} tamanho="grande" />}
       </div>
       <RotaDoCard frete={frete} origem={origem} destino={destino} meta={meta} naoLeva={naoLeva} />
+      {!naoLeva && !frete.valorACombinar && <SobraDaViagem valor={valor} distanciaKm={frete.distanciaKm} compacto />}
       {!frete.cliente && <EmpresaDoCard frete={frete} valor={valor} perfil={perfil} />}
       {naoLeva ? (
         <span className="card-m__nao-leva">{exigenciaDoFrete(frete)}: {naoLeva}</span>

@@ -1074,3 +1074,7 @@ ol.legal__itens { list-style: decimal; }
 .estadia__linha { color: var(--cor-texto); }
 .estadia__valor { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 .estadia__valor--cobrando { color: var(--cor-texto); font-weight: var(--peso-forte); }
+
+/* ---------- sobra da viagem (diesel ida e volta vazio contra a oferta) ---------- */
+.sobra { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); font-variant-numeric: tabular-nums; }
+.sobra--prejuizo { color: var(--cor-perigo); font-weight: var(--peso-forte); }

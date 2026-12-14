@@ -4,6 +4,7 @@ import type { Contato, EventoFrete, FotoCarga, Frete, Pagamento, Pagina, PerfilE
 import { useRecurso } from '../../api/useRecurso'
 import { exigenciaDoFrete, tituloDoFrete } from '../../compatibilidade'
 import { Avaliar } from '../../components/Avaliar'
+import { SobraDaViagem } from '../../components/SobraDaViagem'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { Reputacao } from '../../components/CardFrete'
 import { ChipPiso, Valor } from '../../components/Dinheiro'
@@ -114,6 +115,7 @@ function BlocoValor({ frete, valor, quem, aberto }: { frete: Frete; valor: numbe
       <ValorDoFrete frete={frete} valor={valor} quem={quem} />
       <ChipPiso preco={frete.preco} valor={valor} />
       {aberto && <p className="frete-c__texto--menor">Quando vocês fecham, {quem.quem} paga por Pix. O dinheiro fica guardado e vai para você depois da entrega confirmada.</p>}
+      {!(frete.valorACombinar && !frete.valorAcordado) && <SobraDaViagem valor={valor} distanciaKm={frete.distanciaKm} />}
       <LinkDaCalculadora frete={frete} valor={valor} />
       {frete.preco?.acimaDaMedia && (
         <Aviso tom="alerta" titulo="Valor muito acima da média desta rota.">Golpe comum: valor alto para atrair motorista. Confira {quem.quem} antes de carregar.</Aviso>
