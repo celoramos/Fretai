@@ -6,12 +6,16 @@ import br.com.fretai.empresa.domain.EmpresaGateway;
 import br.com.fretai.endereco.domain.Endereco;
 import br.com.fretai.endereco.domain.EnderecoGateway;
 import br.com.fretai.endereco.domain.GeocodificacaoGateway;
+import br.com.fretai.frete.application.OcorrenciaService;
+import br.com.fretai.frete.application.dto.ResolverOcorrenciaRequest;
 import br.com.fretai.pagamento.application.PagamentoService;
 import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.pagamento.domain.WebhookRecebidoRepository;
 import br.com.fretai.pagamento.infra.FakeGatewayPagamento;
 import br.com.fretai.rota.domain.Rota;
 import br.com.fretai.rota.domain.RotaGateway;
+import br.com.fretai.shared.seguranca.Papel;
+import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.support.Login;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
@@ -55,6 +59,7 @@ class PagamentoIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private FakeGatewayPagamento psp;
     @Autowired private PagamentoService pagamentoService;
+    @Autowired private OcorrenciaService ocorrenciaService;
     @Autowired private WebhookRecebidoRepository webhooks;
 
     @MockitoBean private EnderecoGateway enderecoGateway;
@@ -180,6 +185,31 @@ class PagamentoIntegrationTest {
         // O canhoto agendou o saldo para depois da janela de contestação; aqui ela já venceu.
         assertFalse(pagamentoService.liberarSaldo(UUID.fromString(cobranca)), "antes da janela o saldo não sai");
         pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
+
+        // Ocorrência: com ela aberta, o saldo fica guardado mesmo com a janela vencida.
+        String quebra = "{\"tipo\":\"DIVERGENCIA_NA_ENTREGA\",\"descricao\":\"Faltaram duas caixas.\"}";
+        String ocorrencia = JsonPath.read(mvc.perform(post("/api/fretes/{id}/ocorrencias", freteId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content(quebra))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rotulo").value("Divergência na entrega"))
+                .andExpect(jsonPath("$.abertaPor").value("EMPRESA"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(post("/api/fretes/{id}/ocorrencias", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content(quebra))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(post("/api/fretes/{id}/ocorrencias", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"tipo\":\"QUEBRA\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/fretes/{id}/ocorrencias", freteId).with(motorista))
+                .andExpect(jsonPath("$[0].descricao").value("Faltaram duas caixas."))
+                .andExpect(jsonPath("$[0].contato").doesNotExist());
+        mvc.perform(get("/api/ocorrencias").with(motorista)).andExpect(status().isForbidden());
+        assertFalse(pagamentoService.liberarSaldo(UUID.fromString(cobranca)), "com ocorrência aberta o saldo não sai");
+
+        ocorrenciaService.resolver(UUID.fromString(ocorrencia), new ResolverOcorrenciaRequest(
+                "Caixas achadas no depósito; entrega completa."), new UsuarioLogado(UUID.randomUUID(), Papel.ADMIN, null));
+        mvc.perform(get("/api/fretes/{id}/eventos", freteId).with(empresa))
+                .andExpect(jsonPath("$[?(@.observacao =~ /Ocorrência resolvida.*/)]").exists());
         assertTrue(pagamentoService.liberarSaldo(UUID.fromString(cobranca)));
 
         mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa))

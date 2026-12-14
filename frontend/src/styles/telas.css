@@ -1085,3 +1085,17 @@ ol.legal__itens { list-style: decimal; }
 .liquidez__numero dt { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); }
 .liquidez__valor { font-family: var(--fonte-placa); font-size: var(--tam-titulo); font-weight: var(--peso-placa); font-variant-numeric: tabular-nums; color: var(--cor-texto); }
 .liquidez__detalhe { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); }
+
+/* ---------- ocorrência na estrada ---------- */
+.ocorrencias { display: grid; gap: var(--esp-3); }
+.ocorrencias__form, .ocorrencia__form { display: grid; gap: var(--esp-4); }
+.ocorrencias__tipos { display: grid; gap: var(--esp-1); border: 0; padding: 0; margin: 0; }
+.ocorrencias__fim { display: flex; flex-wrap: wrap; gap: var(--esp-3); }
+.ocorrencias__resolvida { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); }
+.ocorrencia { display: grid; gap: var(--esp-2); padding: var(--esp-4); }
+.ocorrencia__tipo { font-weight: var(--peso-placa); font-size: var(--tam-bloco); }
+.ocorrencia__rota { font-variant-numeric: tabular-nums; }
+.ocorrencia__relato { margin: 0; padding-left: var(--esp-3); border-left: 2px solid var(--cor-linha); }
+.ocorrencia__contatos { display: grid; grid-template-columns: max-content 1fr; gap: var(--esp-1) var(--esp-3); margin: 0; }
+.ocorrencia__contatos dt { color: var(--cor-texto-secundario); }
+.ocorrencia__contatos dd { margin: 0; }

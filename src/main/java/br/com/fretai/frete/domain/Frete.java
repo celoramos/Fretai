@@ -349,6 +349,11 @@ public class Frete {
                 || (empresa != null && usuario.papel() == Papel.EMPRESA && empresa.getId().equals(usuario.empresaId()));
     }
 
+    /** Uma anotação na trilha do frete, sem mudar o status (ocorrência aberta, resolvida). */
+    public void anotar(Autor autor, String observacao) {
+        this.eventos.add(new EventoFrete(this, status, status, autor, observacao));
+    }
+
     public boolean ehMotoristaDoFrete(UsuarioLogado usuario) {
         return motorista != null && motorista.getId().equals(usuario.id());
     }

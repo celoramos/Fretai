@@ -454,6 +454,24 @@ export interface VerificacaoComprovante {
   emitidoEm: string
 }
 
+export type TipoOcorrencia = 'QUEBRA' | 'ACIDENTE' | 'ROUBO' | 'DIVERGENCIA_NA_ENTREGA' | 'OUTRO'
+
+/** Problema na estrada. O contato (nomes e telefones) só vem na fila do suporte. */
+export interface Ocorrencia {
+  id: string
+  freteId: string
+  tipo: TipoOcorrencia
+  rotulo: string
+  descricao: string
+  abertaPor: Papel
+  abertaEm: string
+  latitude: number | null
+  longitude: number | null
+  resolvidaEm: string | null
+  resolucao: string | null
+  contato: { coleta: string; entrega: string; motorista: string | null; telefoneMotorista: string | null; contratante: string | null; telefoneContratante: string | null } | null
+}
+
 /** GET /api/admin/liquidez: se os fretes estão fechando, onde e em quanto tempo, e quais estão parados. */
 export interface Liquidez {
   de: string

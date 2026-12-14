@@ -10,6 +10,7 @@ import { Reputacao } from '../../components/CardFrete'
 import { ChipPiso, Valor } from '../../components/Dinheiro'
 import { DocumentosDoMotorista } from '../../components/Documentos'
 import { FretesDeVolta } from '../../components/FretesDeVolta'
+import { Ocorrencias } from '../../components/Ocorrencias'
 import { RotaLinha } from '../../components/RotaLinha'
 import { Aviso, ErroCarga, Esqueleto, Marcos } from '../../components/ui'
 import { carga, contar, contratante, diaDaSemana, faixaDoPeso, maiuscula, porKm } from '../../formato'
@@ -67,6 +68,7 @@ export function FreteMotorista() {
           <AvaliacaoDoFrete frete={frete} meu={meu} quem={quem} />
           <SeusDocumentos frete={frete} tokens={tokens} meu={meu} minha={minha} quem={quem} />
 
+          {meu && fechado && <Ocorrencias frete={frete} souMotorista />}
           {meu && ['EM_TRANSITO', 'ENTREGUE', 'PAGO'].includes(frete.status) && <FretesDeVolta frete={frete} />}
         </div>
 

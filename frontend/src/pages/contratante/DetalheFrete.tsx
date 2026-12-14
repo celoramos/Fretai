@@ -4,6 +4,7 @@ import { api, comoProblema } from '../../api/cliente'
 import type { EventoFrete, Frete, Pagamento, Problema, Proposta } from '../../api/tipos'
 import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { Avaliar } from '../../components/Avaliar'
+import { Ocorrencias } from '../../components/Ocorrencias'
 import { ResumoEstadia } from '../../components/ResumoEstadia'
 import { CancelarFrete } from '../../components/CancelarFrete'
 import { ChipPiso, MedidorGarantia, SeloGarantido, Valor } from '../../components/Dinheiro'
@@ -143,6 +144,7 @@ function PainelDaAba({ aba, dados, aoMudar }: { aba: Aba; dados: Dados; aoMudar:
       {aba === 'propostas' && <Comparador frete={frete} propostas={propostas} aoMudar={aoMudar} />}
       {aba === 'pagamento' && <PainelPagamento frete={frete} pagamento={pagamento} aoMudar={aoMudar} />}
       {aba === 'entrega' && <PainelEntrega frete={frete} aoMudar={aoMudar} />}
+      {aba === 'entrega' && frete.motorista && <Ocorrencias frete={frete} souMotorista={false} />}
       {aba === 'entrega' && <AvaliacaoDoMotorista frete={frete} />}
       {aba === 'documentos' && (
         <section className="cartao bloco" aria-label="Documentos dos motoristas">

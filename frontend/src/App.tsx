@@ -41,6 +41,7 @@ const DocumentosAdmin = lazy(() => import('./pages/admin/DocumentosAdmin').then(
 const IdentidadesAdmin = lazy(() => import('./pages/admin/IdentidadesAdmin').then((m) => ({ default: m.IdentidadesAdmin })))
 const ContestacoesAdmin = lazy(() => import('./pages/admin/ContestacoesAdmin').then((m) => ({ default: m.ContestacoesAdmin })))
 const PisoAntt = lazy(() => import('./pages/admin/PisoAntt').then((m) => ({ default: m.PisoAntt })))
+const OcorrenciasAdmin = lazy(() => import('./pages/admin/OcorrenciasAdmin').then((m) => ({ default: m.OcorrenciasAdmin })))
 const Liquidez = lazy(() => import('./pages/admin/Liquidez').then((m) => ({ default: m.Liquidez })))
 
 function Protegida({ papel, children }: { papel: Papel; children: React.ReactNode }) {
@@ -92,6 +93,7 @@ export function App() {
         <Route path="contestacoes" element={<Suspense fallback={null}><ContestacoesAdmin /></Suspense>} />
         <Route path="piso-antt" element={<Suspense fallback={null}><PisoAntt /></Suspense>} />
         <Route path="liquidez" element={<Suspense fallback={null}><Liquidez /></Suspense>} />
+        <Route path="ocorrencias" element={<Suspense fallback={null}><OcorrenciasAdmin /></Suspense>} />
       </Route>
       <Route path="*" element={<NaoEncontrada />} />
     </Routes>
