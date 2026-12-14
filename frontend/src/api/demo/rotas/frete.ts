@@ -221,6 +221,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       return json(f)
     },
   },
+  { metodo: 'POST', sub: '/chegada', responder: (f) => marcarChegada(f) },
   {
     metodo: 'POST', sub: '/inicio',
     responder: (f) => {
@@ -230,6 +231,8 @@ const rotasDoFrete: RotaDoFrete[] = [
       }
       ;(eventos[f.id] ??= []).push({ ...ev(f.status, 'EM_TRANSITO', 'MOTORISTA', 0), observacao: f.exigirRostoNaSaida ? 'Rosto conferido na saída.' : null })
       f.status = 'EM_TRANSITO'
+      const coleta = f.estadia?.coleta
+      if (coleta && !coleta.saida) coleta.saida = new Date().toISOString()
       const pg = pagamentos.find((x) => x.freteId === f.id)
       if (pg?.status === 'RETIDO') { pg.status = 'ADIANTAMENTO_LIBERADO'; pg.adiantamentoLiberadoEm = iso(0) }
       return json(f)
@@ -261,4 +264,16 @@ export const rotaDoFrete: Rota<Autenticado> = {
     const rota = rotasDoFrete.find((r) => (!r.metodo || r.metodo === c.metodo) && r.sub === sub)
     return rota ? rota.responder(f, c) : null
   },
+}
+
+/** Estadia da demonstração: Lei 11.442/2007, R$ 2,50 por tonelada/hora depois de 5 h, pelo tamanho do veículo. */
+function marcarChegada(f: Frete): Response {
+  const onde = f.status === 'ACEITO' ? 'coleta' : f.status === 'EM_TRANSITO' ? 'entrega' : null
+  if (!onde) return problema(422, 'Regra de negócio', 'A chegada vale com o frete aceito (na coleta) ou em trânsito (na entrega).')
+  const caminhao = f.motorista?.tipoVeiculo === 'CAMINHAO'
+  const e = (f.estadia ??= { coleta: null, entrega: null, capacidadeKg: caminhao ? 30000 : 1500, baseCapacidade: caminhao ? 'VEICULO' : 'CATEGORIA', valorToneladaHora: 2.5, franquiaHoras: 5, total: 0 })
+  if (e[onde]) return problema(422, 'Regra de negócio', `A chegada na ${onde} já foi registrada.`)
+  e[onde] = { chegada: new Date().toISOString(), saida: null, minutos: 0, horasCobradas: 0, valor: 0 }
+  ;(eventos[f.id] ??= []).push({ ...ev(f.status, f.status, 'MOTORISTA', 0), observacao: `Motorista chegou ao endereço de ${onde}. A estadia conta depois de 5 h.` })
+  return json(f)
 }

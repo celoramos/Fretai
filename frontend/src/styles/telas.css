@@ -1066,3 +1066,11 @@ ol.legal__itens { list-style: decimal; }
   .comprovante { max-width: none; color: #000; }
   .comprovante__rodape, .comprovante__codigo { color: #000; }
 }
+
+/* ---------- estadia (cronômetro da espera na coleta e na entrega) ---------- */
+.estadia-resumo { display: grid; gap: var(--esp-2); }
+.estadia-resumo__titulo { font-size: var(--tam-bloco); font-weight: var(--peso-forte); }
+.estadia { display: grid; gap: var(--esp-1); font-variant-numeric: tabular-nums; }
+.estadia__linha { color: var(--cor-texto); }
+.estadia__valor { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
+.estadia__valor--cobrando { color: var(--cor-texto); font-weight: var(--peso-forte); }

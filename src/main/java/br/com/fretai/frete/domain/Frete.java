@@ -4,6 +4,7 @@ import br.com.fretai.precificacao.domain.AvaliacaoPreco;
 import br.com.fretai.precificacao.domain.PisoMinimo;
 import br.com.fretai.precificacao.domain.TipoCargaAntt;
 import br.com.fretai.empresa.domain.Empresa;
+import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.rota.domain.Rota;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.Papel;
@@ -88,6 +89,10 @@ public class Frete {
 
     @Embedded
     private EnderecoFrete pontoEntrega;
+
+    /** Chegadas à coleta e à entrega, para a estadia. Nula até a primeira (o Hibernate não cria embutido vazio). */
+    @Embedded
+    private Estadia estadia;
 
     @Column(length = 100)
     private String nomeDestinatario;
@@ -505,7 +510,71 @@ public class Frete {
     public void iniciarTransporte(Autor autor, String observacao) {
         MaquinaEstadosFrete.exigir(status, StatusFrete.EM_TRANSITO,
                 "Para iniciar o transporte, o frete deve estar aceito por um motorista.");
+        if (estadia != null) {
+            estadia.saiuDaColeta(Instant.now());
+        }
         transicionar(StatusFrete.EM_TRANSITO, autor, observacao);
+    }
+
+    /**
+     * O motorista chegou ao endereço: com o frete aceito, à coleta; em trânsito, à entrega. A partir daqui corre
+     * o prazo de carga ou descarga da estadia. O GPS tem de estar perto do endereço, quando ele tem coordenadas.
+     */
+    public void registrarChegada(Coordenadas ondeEstava, Estadia.Condicoes condicoes, Autor autor) {
+        boolean naColeta = status == StatusFrete.ACEITO;
+        if (!naColeta && status != StatusFrete.EM_TRANSITO) {
+            throw new RegraNegocioException("A chegada vale com o frete aceito (na coleta) ou em trânsito (na entrega).");
+        }
+        String onde = naColeta ? "coleta" : "entrega";
+        exigirPerto(naColeta ? pontoColeta : pontoEntrega, ondeEstava, condicoes.raioMaximoKm(), onde);
+        if (estadia == null) {
+            estadia = Estadia.vazia();
+        }
+        Instant agora = Instant.now();
+        if (naColeta) {
+            estadia.chegouNaColeta(agora);
+        } else {
+            estadia.chegouNaEntrega(agora);
+        }
+        if (!estadia.temCondicoes()) {
+            fixarCondicoesDaEstadia(condicoes);
+        }
+        this.eventos.add(new EventoFrete(this, status, status, autor, "Motorista chegou ao endereço de " + onde
+                + ". A estadia conta depois de " + estadia.getFranquiaHoras() + " h."));
+    }
+
+    private static void exigirPerto(EnderecoFrete endereco, Coordenadas ondeEstava, double raioMaximoKm, String onde) {
+        Coordenadas alvo = endereco.getCoordenadas().orElse(null);
+        if (alvo == null) {
+            return;
+        }
+        double km = alvo.distanciaLinhaRetaKm(ondeEstava);
+        if (km > raioMaximoKm) {
+            NumberFormat f = NumberFormat.getNumberInstance(Locale.of("pt", "BR"));
+            f.setMaximumFractionDigits(1);
+            throw new RegraNegocioException("Você está a " + f.format(km) + " km do endereço de " + onde
+                    + ". A chegada vale a até " + f.format(raioMaximoKm) + " km dele.");
+        }
+    }
+
+    /** § 7º: a capacidade do veículo. Sem ela cadastrada, o teto do tamanho; no caminhão, o peso levado. */
+    private void fixarCondicoesDaEstadia(Estadia.Condicoes condicoes) {
+        if (veiculo != null && veiculo.getCapacidadeKg() != null) {
+            estadia.fixarCondicoes(BigDecimal.valueOf(veiculo.getCapacidadeKg()), Estadia.BaseCapacidade.VEICULO, condicoes);
+            return;
+        }
+        CategoriaVeiculo tamanho = veiculo != null ? veiculo.getCategoria()
+                : motorista == null ? null : motorista.getTipoVeiculo();
+        if (tamanho != null && tamanho.capacidadeKg() != null) {
+            estadia.fixarCondicoes(tamanho.capacidadeKg(), Estadia.BaseCapacidade.CATEGORIA, condicoes);
+            return;
+        }
+        estadia.fixarCondicoes(pesoKg, Estadia.BaseCapacidade.PESO_DA_CARGA, condicoes);
+    }
+
+    /** Nunca nula: sem chegada registrada, vem vazia. */
+    public Estadia getEstadia() {
+        return estadia == null ? Estadia.vazia() : estadia;
     }
 
     public void concluir(Autor autor) {

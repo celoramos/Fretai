@@ -109,6 +109,29 @@ export interface Frete {
   aceitoEm: string | null
   concluidoEm: string | null
   pagoEm: string | null
+  /** Só para quem participa, e só depois de o motorista marcar uma chegada. */
+  estadia?: Estadia | null
+}
+
+/** Uma parada da estadia. Sem saída, o motorista ainda está lá: minutos e valor contam até agora. */
+export interface ParadaEstadia {
+  chegada: string
+  saida: string | null
+  minutos: number
+  horasCobradas: number
+  valor: number | null
+}
+
+/** Lei 11.442/2007, art. 11: horas livres, depois R$ por tonelada de capacidade por hora ou fração. */
+export interface Estadia {
+  coleta: ParadaEstadia | null
+  entrega: ParadaEstadia | null
+  capacidadeKg: number | null
+  /** VEICULO: a capacidade cadastrada; CATEGORIA: o teto do tamanho; PESO_DA_CARGA: caminhão sem capacidade. */
+  baseCapacidade: 'VEICULO' | 'CATEGORIA' | 'PESO_DA_CARGA' | null
+  valorToneladaHora: number | null
+  franquiaHoras: number | null
+  total: number | null
 }
 
 export interface FreteEncontrado {
@@ -193,6 +216,8 @@ export interface PerfilMotorista {
 export interface Veiculo extends VeiculoResumo {
   motoristaId: string
   rntrc: string | null
+  /** Em kg, como no CRLV: a estadia conta por ela. */
+  capacidadeKg?: number | null
   criadoEm: string
 }
 
@@ -446,6 +471,7 @@ export interface NovoVeiculo {
   carroceria?: string | null
   numeroEixos?: number | null
   rastreador: boolean
+  capacidadeKg?: number | null
 }
 
 /** POST /api/calculadora/frete: "esse frete paga a viagem?". Tipo de carga e eixos trazem o piso ANTT. */

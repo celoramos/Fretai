@@ -122,6 +122,7 @@ function DadosCaminhao({ motoristaId, veiculo: v, aoSalvar, aoCancelar }: { moto
   const [carroceria, setCarroceria] = useState(v.carroceria ?? 'BAU')
   const [eixos, setEixos] = useState(v.numeroEixos ?? TIPOS_CAMINHAO.find((t) => t.valor === tipo)?.eixos ?? 2)
   const [rastreador, setRastreador] = useState(v.rastreador)
+  const [capacidade, setCapacidade] = useState(v.capacidadeKg != null ? String(v.capacidadeKg) : '')
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -129,7 +130,7 @@ function DadosCaminhao({ motoristaId, veiculo: v, aoSalvar, aoCancelar }: { moto
     e.preventDefault()
     setErro(null)
     setEnviando(true)
-    const pedido: NovoVeiculo = { placa: v.placa, categoria: 'CAMINHAO', modelo: v.modelo, rntrc: rntrc.trim() || null, tipo, carroceria, numeroEixos: eixos, rastreador }
+    const pedido: NovoVeiculo = { placa: v.placa, categoria: 'CAMINHAO', modelo: v.modelo, rntrc: rntrc.trim() || null, tipo, carroceria, numeroEixos: eixos, rastreador, capacidadeKg: capacidade ? Number(capacidade) : null }
     try {
       await api('PUT', `/api/motoristas/${motoristaId}/veiculos/${v.id}`, pedido)
       aoSalvar()
@@ -165,6 +166,12 @@ function DadosCaminhao({ motoristaId, veiculo: v, aoSalvar, aoCancelar }: { moto
             {[2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
+      </div>
+      <div className="campo">
+        <label htmlFor={`capacidade-${v.id}`} className="campo__rotulo">Capacidade (kg)</label>
+        <input id={`capacidade-${v.id}`} className="campo__entrada" inputMode="numeric" maxLength={5} placeholder="14000" value={capacidade}
+          onChange={(e) => setCapacidade(e.target.value.replace(/\D/g, ''))} aria-describedby={`capacidade-${v.id}-dica`} />
+        <p id={`capacidade-${v.id}-dica`} className="campo__ajuda">Como no CRLV. A estadia conta pela capacidade, não pelo peso levado.</p>
       </div>
       <label className="opcao"><input type="checkbox" checked={rastreador} onChange={(e) => setRastreador(e.target.checked)} /><span>Tem rastreador</span></label>
       {erro && <p className="campo__erro" role="alert">{erro}</p>}

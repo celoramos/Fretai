@@ -36,6 +36,7 @@ public class VeiculoService {
         }
         Veiculo veiculo = new Veiculo(motorista, placa, request.categoria(), request.modelo(), request.rntrc(),
                 request.tipo(), request.carroceria(), request.numeroEixos(), request.rastreador());
+        veiculo.definirCapacidade(request.capacidadeKg());
         return VeiculoResponse.de(veiculoRepository.save(veiculo));
     }
 
@@ -56,6 +57,7 @@ public class VeiculoService {
         Veiculo veiculo = carregar(motoristaId, veiculoId);
         veiculo.atualizar(request.categoria(), request.modelo(), request.rntrc(), request.tipo(),
                 request.carroceria(), request.numeroEixos(), request.rastreador());
+        veiculo.definirCapacidade(request.capacidadeKg());
         return VeiculoResponse.de(veiculo);
     }
 

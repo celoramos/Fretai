@@ -4,6 +4,7 @@ import { api, comoProblema } from '../../api/cliente'
 import type { EventoFrete, Frete, Pagamento, Problema, Proposta } from '../../api/tipos'
 import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { Avaliar } from '../../components/Avaliar'
+import { ResumoEstadia } from '../../components/ResumoEstadia'
 import { CancelarFrete } from '../../components/CancelarFrete'
 import { ChipPiso, MedidorGarantia, SeloGarantido, Valor } from '../../components/Dinheiro'
 import { DocumentosParaContratante } from '../../components/Documentos'
@@ -234,6 +235,7 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
       <MedidorGarantia pagamento={pagamento} />
       {pagamento.status === 'PENDENTE' && <PixPendente pagamento={pagamento} copiado={copiado} copiar={copiar} />}
       <DatasDoPagamento pagamento={pagamento} />
+      {frete.estadia && <ResumoEstadia estadia={frete.estadia} />}
     </div>
   )
 }
@@ -279,7 +281,7 @@ function Historico({ eventos }: { eventos: EventoFrete[] }) {
           {[...eventos].reverse().map((e) => (
             <tr key={`${e.ocorridoEm}-${e.para}`}>
               <td className="tabela__num">{dataHora(e.ocorridoEm)}</td>
-              <td>{e.de ? `${STATUS_FRETE[e.de].contratante} → ` : ''}{STATUS_FRETE[e.para].contratante}</td>
+              <td>{e.de && e.de !== e.para ? `${STATUS_FRETE[e.de].contratante} → ` : ''}{STATUS_FRETE[e.para].contratante}</td>
               <td>{e.autorPapel ? PAPEL[e.autorPapel] : 'Sistema'}</td>
               <td>{e.observacao ?? '—'}</td>
             </tr>

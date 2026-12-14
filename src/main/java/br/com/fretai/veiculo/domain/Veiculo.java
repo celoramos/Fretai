@@ -64,6 +64,9 @@ public class Veiculo {
 
     private Integer numeroEixos;
 
+    /** Quanto leva, em kg, como no CRLV: a estadia conta por ela (Lei 11.442/2007, art. 11, § 7º). */
+    private Integer capacidadeKg;
+
     @Column(nullable = false)
     private boolean rastreador;
 
@@ -116,6 +119,16 @@ public class Veiculo {
         this.numeroEixos = numeroEixos;
         this.rastreador = rastreador;
     }
+
+    /** @param kg nulo apaga; senão de 100 kg a 80 t */
+    public void definirCapacidade(Integer kg) {
+        if (kg != null && (kg < 100 || kg > 80_000)) {
+            throw new IllegalArgumentException("A capacidade deve ficar entre 100 kg e 80.000 kg.");
+        }
+        this.capacidadeKg = kg;
+    }
+
+    public Integer getCapacidadeKg() {return capacidadeKg;}
 
     public void desativar() {
         this.ativo = false;

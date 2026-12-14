@@ -109,6 +109,13 @@ fretai:
   canhoto:
     # O GPS do canhoto precisa estar a até 500 m do endereço de entrega.
     raio-maximo-km: 0.5
+  estadia:
+    # Lei 11.442/2007, art. 11: 5 h livres na carga e na descarga; depois, R$ por tonelada de capacidade por hora
+    # ou fração. A ANTT corrige pelo INPC todo abril (Nota Técnica SUROC 4102/2026: R$ 2,50 desde abril de 2026).
+    valor-tonelada-hora: ${FRETAI_ESTADIA_VALOR_TONELADA_HORA:2.50}
+    franquia-horas: 5
+    # Pátio e fila de portaria ficam longe do número da rua: 1 km de folga para marcar a chegada.
+    raio-maximo-km: ${FRETAI_ESTADIA_RAIO_KM:1.0}
   pagamento:
     # Prazo do Pix gerado no aceite.
     prazo-cobranca: 2d

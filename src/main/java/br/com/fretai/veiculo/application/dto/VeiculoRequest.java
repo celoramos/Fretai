@@ -38,5 +38,9 @@ public record VeiculoRequest(
         @Max(value = 9, message = "O veículo deve ter de 2 a 9 eixos.")
         Integer numeroEixos,
 
-        boolean rastreador) {
+        boolean rastreador,
+
+        @Min(value = 100, message = "A capacidade deve ficar entre 100 kg e 80.000 kg.")
+        @Max(value = 80_000, message = "A capacidade deve ficar entre 100 kg e 80.000 kg.")
+        Integer capacidadeKg) {
 }

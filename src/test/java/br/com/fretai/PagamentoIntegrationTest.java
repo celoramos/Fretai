@@ -150,12 +150,33 @@ class PagamentoIntegrationTest {
                         "Este frete tem pagamento com garantia: confirme a entrega pelo canhoto digital, que libera o saldo."));
         mvc.perform(get("/api/fretes/{id}", freteId).with(motorista)).andExpect(jsonPath("$.status").value("EM_TRANSITO"));
 
+        // Estadia: só o motorista marca a chegada, pelo GPS; o caminhão sem capacidade cadastrada conta pelo peso.
+        String aqui = "{\"latitude\":-23.5505,\"longitude\":-46.6333}";
+        mvc.perform(post("/api/fretes/{id}/chegada", freteId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content(aqui))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/fretes/{id}/chegada", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/fretes/{id}/chegada", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content(aqui))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estadia.coleta").doesNotExist())
+                .andExpect(jsonPath("$.estadia.entrega.chegada").exists())
+                .andExpect(jsonPath("$.estadia.entrega.saida").doesNotExist())
+                .andExpect(jsonPath("$.estadia.entrega.horasCobradas").value(0))
+                .andExpect(jsonPath("$.estadia.franquiaHoras").value(5))
+                .andExpect(jsonPath("$.estadia.valorToneladaHora").value(2.5))
+                .andExpect(jsonPath("$.estadia.baseCapacidade").value("PESO_DA_CARGA"));
+
         mvc.perform(multipart("/api/fretes/{id}/canhoto", freteId)
                         .file(new MockMultipartFile("foto", "foto.png", "image/png", PNG))
                         .file(new MockMultipartFile("assinatura", "assinatura.png", "image/png", PNG))
                         .param("nomeRecebedor", "Joana Recebedora")
                         .param("latitude", "-23.5505").param("longitude", "-46.6333").with(motorista))
                 .andExpect(status().isCreated());
+        mvc.perform(get("/api/fretes/{id}", freteId).with(empresa))
+                .andExpect(jsonPath("$.estadia.entrega.saida").exists());
         // O canhoto agendou o saldo para depois da janela de contestação; aqui ela já venceu.
         assertFalse(pagamentoService.liberarSaldo(UUID.fromString(cobranca)), "antes da janela o saldo não sai");
         pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
