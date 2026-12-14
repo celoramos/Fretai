@@ -218,6 +218,7 @@ public class Frete {
     private Instant aceitoEm;
     private Instant concluidoEm;
     private Instant pagoEm;
+    private Instant retornoAvisadoEm;
 
     // MERGE também: saveAndFlush faz merge, e sem ele o Hibernate copia o evento novo vazio.
     @OneToMany(mappedBy = "frete", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
@@ -674,6 +675,14 @@ public class Frete {
     public Instant getCriadoEm() {return criadoEm;}
     public Instant getAceitoEm() {return aceitoEm;}
     public Instant getConcluidoEm() {return concluidoEm;}
+    public Instant getRetornoAvisadoEm() {return retornoAvisadoEm;}
+
+    /** O aviso de frete de volta sai uma vez por frete. */
+    public void registrarAvisoDeRetorno(Instant agora) {
+        if (retornoAvisadoEm == null) {
+            retornoAvisadoEm = agora;
+        }
+    }
     public Instant getPagoEm() {return pagoEm;}
     public BigDecimal getValorAcordado() {return valorAcordado;}
     public BigDecimal getAdiantamentoPercentual() {return adiantamentoPercentual;}

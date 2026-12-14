@@ -42,6 +42,15 @@ class FreteTest {
     }
 
     @Test
+    @DisplayName("O aviso de frete de volta fica com a hora do primeiro; o segundo não muda nada")
+    void avisoDeRetornoUmaVez() {
+        java.time.Instant primeiro = java.time.Instant.parse("2026-12-14T11:00:00Z");
+        frete.registrarAvisoDeRetorno(primeiro);
+        frete.registrarAvisoDeRetorno(primeiro.plusSeconds(3600));
+        assertEquals(primeiro, frete.getRetornoAvisadoEm());
+    }
+
+    @Test
     @DisplayName("Fluxo feliz: PUBLICADO → PROPOSTA_ENVIADA → ACEITO → EM_TRANSITO → ENTREGUE → PAGO")
     void fluxoCompleto() {
         frete.aceitarPeloValorAnunciado(motorista, null, AUTOR);

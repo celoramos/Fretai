@@ -51,6 +51,13 @@ public interface FreteRepository extends JpaRepository<Frete, UUID> {
               AND (c.id = :usuarioId OR e.id = :empresaId)""")
     boolean contratanteFechouCom(UUID motoristaId, UUID usuarioId, UUID empresaId, Collection<StatusFrete> status);
 
+    /** Em trânsito, com a entrega prevista entre as datas, e o motorista ainda não avisado de frete de volta. */
+    @Query("""
+            SELECT f FROM Frete f
+            WHERE f.status = br.com.fretai.frete.domain.StatusFrete.EM_TRANSITO
+              AND f.retornoAvisadoEm IS NULL AND f.prazoEntrega BETWEEN :de AND :ate""")
+    List<Frete> descarregandoSemAvisoDeRetorno(LocalDate de, LocalDate ate);
+
     /** Os fretes publicados no período, só com o que a conta de liquidez usa. */
     @Query("""
             SELECT f.criadoEm AS criadoEm, f.aceitoEm AS aceitoEm, f.status AS status,

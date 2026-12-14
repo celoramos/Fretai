@@ -106,6 +106,9 @@ fretai:
   retorno:
     # Sugestões de frete de volta: saindo a até 150 km do destino do motorista.
     raio-km: 150
+    # Até quantos dias antes do prazo de entrega o motorista em trânsito é avisado (uma vez) de frete de volta.
+    alerta-dias-antes: 2
+    alerta-cron: "0 0 8,14,20 * * *"
   canhoto:
     # O GPS do canhoto precisa estar a até 500 m do endereço de entrega.
     raio-maximo-km: 0.5

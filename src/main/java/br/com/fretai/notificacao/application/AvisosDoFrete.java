@@ -120,6 +120,17 @@ class AvisosDoFrete {
         }));
     }
 
+    /** Perto de descarregar, com frete de volta saindo perto do destino (AlertaDeRetorno). */
+    @TransactionalEventListener
+    public void retornoDisponivel(EventosFrete.RetornoDisponivel evento) {
+        semDerrubar("retorno", () -> frete(evento.freteId()).ifPresent(frete -> {
+            String cidade = frete.getPontoEntrega().getCidade();
+            enviar(frete.getMotorista().getTelefone(), TipoNotificacao.FRETES_DE_RETORNO, evento.quantos()
+                    + " frete(s) de volta saindo perto de " + cidade + ". Veja no app.",
+                    String.valueOf(evento.quantos()), cidade);
+        }));
+    }
+
     @TransactionalEventListener
     public void pagamentoRetido(EventosPagamento.PagamentoRetido evento) {
         semDerrubar("pagamento retido", () -> frete(evento.freteId()).ifPresent(frete ->

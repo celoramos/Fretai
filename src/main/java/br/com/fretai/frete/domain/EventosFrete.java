@@ -28,6 +28,10 @@ public final class EventosFrete {
     public record FreteEntregue(UUID freteId) {
     }
 
+    /** Há frete de volta saindo perto de onde o motorista vai descarregar. */
+    public record RetornoDisponivel(UUID freteId, long quantos) {
+    }
+
     public record FreteCancelado(UUID freteId) {
     }
 }
