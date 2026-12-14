@@ -1078,3 +1078,10 @@ ol.legal__itens { list-style: decimal; }
 /* ---------- sobra da viagem (diesel ida e volta vazio contra a oferta) ---------- */
 .sobra { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); font-variant-numeric: tabular-nums; }
 .sobra--prejuizo { color: var(--cor-perigo); font-weight: var(--peso-forte); }
+
+/* ---------- liquidez (painel do administrador) ---------- */
+.liquidez__numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--esp-3); }
+.liquidez__numero { display: grid; gap: var(--esp-1); padding: var(--esp-4); }
+.liquidez__numero dt { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); }
+.liquidez__valor { font-family: var(--fonte-placa); font-size: var(--tam-titulo); font-weight: var(--peso-placa); font-variant-numeric: tabular-nums; color: var(--cor-texto); }
+.liquidez__detalhe { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); }

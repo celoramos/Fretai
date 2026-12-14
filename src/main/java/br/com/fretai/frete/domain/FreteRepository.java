@@ -2,7 +2,9 @@ package br.com.fretai.frete.domain;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -48,4 +50,26 @@ public interface FreteRepository extends JpaRepository<Frete, UUID> {
             WHERE f.motorista.id = :motoristaId AND f.status IN :status
               AND (c.id = :usuarioId OR e.id = :empresaId)""")
     boolean contratanteFechouCom(UUID motoristaId, UUID usuarioId, UUID empresaId, Collection<StatusFrete> status);
+
+    /** Os fretes publicados no período, só com o que a conta de liquidez usa. */
+    @Query("""
+            SELECT f.criadoEm AS criadoEm, f.aceitoEm AS aceitoEm, f.status AS status,
+                   f.pontoColeta.cidade AS cidade, f.pontoColeta.uf AS uf
+            FROM Frete f WHERE f.criadoEm >= :de AND f.criadoEm < :ate""")
+    List<FreteParaLiquidez> paraLiquidez(Instant de, Instant ate);
+
+    /**
+     * Fretes parados onde não deviam: abertos sem fechar, aceitos sem sair, em trânsito com o prazo vencido e
+     * entregues sem o saldo cair. Os limites vêm de quem chama.
+     */
+    @Query("""
+            SELECT f FROM Frete f
+            WHERE (f.status IN :abertos AND f.criadoEm < :abertoAntesDe)
+               OR (f.status = :aceito AND f.aceitoEm < :aceitoAntesDe)
+               OR (f.status = :emTransito AND f.prazoEntrega < :hoje)
+               OR (f.status = :entregue AND f.concluidoEm < :entregueAntesDe)
+            ORDER BY f.criadoEm""")
+    List<Frete> travados(Collection<StatusFrete> abertos, Instant abertoAntesDe, StatusFrete aceito,
+                         Instant aceitoAntesDe, StatusFrete emTransito, LocalDate hoje, StatusFrete entregue,
+                         Instant entregueAntesDe, Pageable pagina);
 }

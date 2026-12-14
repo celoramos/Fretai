@@ -452,6 +452,21 @@ export interface VerificacaoComprovante {
   emitidoEm: string
 }
 
+/** GET /api/admin/liquidez: se os fretes estão fechando, onde e em quanto tempo, e quais estão parados. */
+export interface Liquidez {
+  de: string
+  ate: string
+  publicados: number
+  aceitos: number
+  canceladosSemAceite: number
+  /** De 0 a 1; nula sem frete no período. */
+  taxaAceite: number | null
+  minutosAteAceiteMediana: number | null
+  minutosAteAceiteP90: number | null
+  porPraca: { cidade: string; uf: string; publicados: number; aceitos: number; taxaAceite: number | null }[]
+  travados: { freteId: string; status: StatusFrete; motivo: string; coleta: string; entrega: string; desde: string | null; prazoEntrega: string | null }[]
+}
+
 /** O checklist de GET /api/motoristas/{id}/habilitacao. Frete de empresa só fecha com tudo atendido. */
 export interface Habilitacao {
   habilitado: boolean

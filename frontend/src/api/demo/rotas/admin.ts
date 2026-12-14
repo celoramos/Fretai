@@ -16,6 +16,7 @@ function validadeRecusada(tipo: string, validoAte: string | null) {
 }
 
 export const rotasDoAdmin: Rota<Autenticado>[] = [
+  { metodo: 'GET', caminho: '/api/admin/liquidez', responder: ({ token }) => soAdmin(token) ?? json(liquidezDemo()) },
   {
     metodo: 'GET', caminho: '/api/documentos/pendentes',
     responder: ({ token }) => {
@@ -103,3 +104,25 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
     },
   },
 ]
+
+/** Liquidez da demonstração: a mesma conta do backend, sobre os fretes de exemplo, sem os travados. */
+function liquidezDemo() {
+  const aceitos = fretes.filter((f) => f.aceitoEm)
+  const minutos = aceitos.map((f) => Math.round((Date.parse(f.aceitoEm ?? '') - Date.parse(f.criadoEm)) / 60_000)).sort((a, z) => a - z)
+  const percentil = (p: number) => (minutos.length ? minutos[Math.max(0, Math.ceil((p / 100) * minutos.length) - 1)] : null)
+  const pracas = new Map<string, { cidade: string; uf: string; publicados: number; aceitos: number }>()
+  for (const f of fretes) {
+    const p = pracas.get(`${f.coleta.cidade}/${f.coleta.uf}`) ?? { cidade: f.coleta.cidade, uf: f.coleta.uf, publicados: 0, aceitos: 0 }
+    p.publicados++
+    if (f.aceitoEm) p.aceitos++
+    pracas.set(`${f.coleta.cidade}/${f.coleta.uf}`, p)
+  }
+  return {
+    de: iso(-30), ate: iso(0), publicados: fretes.length, aceitos: aceitos.length,
+    canceladosSemAceite: fretes.filter((f) => f.status === 'CANCELADO' && !f.aceitoEm).length,
+    taxaAceite: fretes.length ? aceitos.length / fretes.length : null,
+    minutosAteAceiteMediana: percentil(50), minutosAteAceiteP90: percentil(90),
+    porPraca: [...pracas.values()].sort((a, z) => z.publicados - a.publicados).map((p) => ({ ...p, taxaAceite: p.aceitos / p.publicados })),
+    travados: [],
+  }
+}
