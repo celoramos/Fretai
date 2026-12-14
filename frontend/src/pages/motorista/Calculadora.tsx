@@ -6,30 +6,10 @@ import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { Valor } from '../../components/Dinheiro'
 import { Aviso, Campo } from '../../components/ui'
 import { calcularViagem } from '../../calculo'
-import { CARGAS_ANTT, carga, lerReais, reais, reaisCentavos } from '../../formato'
+import { guardarCustos, lerCustos, numero } from '../../custosDoMotorista'
+import { CARGAS_ANTT, carga, reais, reaisCentavos } from '../../formato'
 import { useComputador } from '../../largura'
 import { useTitulo } from '../../useTitulo'
-
-/** Consumo e diesel são do caminhão e da bomba de quem usa: ficam neste aparelho para a próxima conta. */
-const CHAVE_CUSTOS = 'fretai.calculadora'
-const lerCustos = (): { consumo: string; diesel: string } => {
-  try {
-    return { consumo: '', diesel: '', ...JSON.parse(localStorage.getItem(CHAVE_CUSTOS) ?? '{}') }
-  } catch {
-    return { consumo: '', diesel: '' }
-  }
-}
-const guardarCustos = (consumo: string, diesel: string) => {
-  try {
-    localStorage.setItem(CHAVE_CUSTOS, JSON.stringify({ consumo, diesel }))
-  } catch {
-    // Sem armazenamento (aba anônima): a conta funciona igual, só não lembra na próxima vez.
-  }
-}
-const numero = (t: string) => {
-  const n = lerReais(t)
-  return Number.isFinite(n) ? n : null
-}
 
 type Campos = { valor: string; km: string; consumo: string; diesel: string; pedagio: string; outros: string; volta: boolean }
 

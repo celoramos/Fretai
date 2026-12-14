@@ -1,7 +1,9 @@
 package br.com.fretai.usuario.application.dto;
 
 import br.com.fretai.usuario.domain.Motorista;
+import br.com.fretai.usuario.domain.CategoriaAntt;
 import br.com.fretai.usuario.domain.CategoriaVeiculo;
+import br.com.fretai.usuario.domain.EnquadramentoFiscal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -11,17 +13,19 @@ import java.util.UUID;
  */
 public record MotoristaResponse(UUID id, String nome, String email, String telefone,
                                 CategoriaVeiculo tipoVeiculo, String placa, boolean aceitaFeriado,
-                                boolean temChavePix, boolean temSenha, Instant criadoEm) {
+                                boolean temChavePix, boolean temSenha, Instant criadoEm,
+                                CategoriaAntt categoriaAntt, EnquadramentoFiscal enquadramentoFiscal) {
 
     public static MotoristaResponse de(Motorista motorista) {
         return new MotoristaResponse(motorista.getId(), motorista.getNome(), motorista.getEmail(),
                 motorista.getTelefone(), motorista.getTipoVeiculo(), motorista.getPlaca(),
                 motorista.isAceitaFeriado(), motorista.getChavePix() != null, motorista.temSenha(),
-                motorista.getCriadoEm());
+                motorista.getCriadoEm(), motorista.getCategoriaAntt(), motorista.getEnquadramentoFiscal());
     }
 
     /** Para quem só lista: telefone e e-mail saem pelo contato do frete, depois do aceite; o jeito de entrar também não. */
     public MotoristaResponse semContato() {
-        return new MotoristaResponse(id, nome, null, null, tipoVeiculo, placa, aceitaFeriado, temChavePix, false, criadoEm);
+        return new MotoristaResponse(id, nome, null, null, tipoVeiculo, placa, aceitaFeriado, temChavePix, false, criadoEm,
+                categoriaAntt, enquadramentoFiscal);
     }
 }

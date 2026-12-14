@@ -60,3 +60,5 @@ fretai:
       SALDO_LIBERADO: fretai_saldo_liberado
       ENTREGA_REGISTRADA: fretai_entrega
       SAIDA_NAO_CONFERIDA: fretai_saida_nao_conferida   # template novo: ainda precisa de aprovação no WhatsApp Manager
+      DOCUMENTO_RECUSADO: fretai_documento_recusado     # template novo: {{1}} documento, {{2}} motivo
+      DOCUMENTO_VENCENDO: fretai_documento_vencendo     # template novo: {{1}} documento, {{2}} data de validade

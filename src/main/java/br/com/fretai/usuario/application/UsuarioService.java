@@ -18,6 +18,7 @@ import br.com.fretai.usuario.application.dto.ChavePixRequest;
 import br.com.fretai.usuario.application.dto.ClienteResponse;
 import br.com.fretai.usuario.application.dto.MotoristaResponse;
 import br.com.fretai.usuario.application.dto.PreferenciasMotoristaRequest;
+import br.com.fretai.usuario.application.dto.RegulatorioMotoristaRequest;
 import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.ClienteRepository;
 import br.com.fretai.usuario.domain.Motorista;
@@ -155,6 +156,13 @@ public class UsuarioService {
     public MotoristaResponse alterarPreferencias(UUID motoristaId, PreferenciasMotoristaRequest request) {
         Motorista motorista = carregarMotorista(motoristaId);
         motorista.definirAceitaFeriado(request.aceitaFeriado());
+        return MotoristaResponse.de(motorista);
+    }
+
+    @Transactional
+    public MotoristaResponse definirRegulatorio(UUID motoristaId, RegulatorioMotoristaRequest request) {
+        Motorista motorista = carregarMotorista(motoristaId);
+        motorista.definirRegulatorio(request.categoriaAntt(), request.enquadramentoFiscal());
         return MotoristaResponse.de(motorista);
     }
 

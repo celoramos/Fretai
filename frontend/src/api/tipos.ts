@@ -109,6 +109,29 @@ export interface Frete {
   aceitoEm: string | null
   concluidoEm: string | null
   pagoEm: string | null
+  /** Só para quem participa, e só depois de o motorista marcar uma chegada. */
+  estadia?: Estadia | null
+}
+
+/** Uma parada da estadia. Sem saída, o motorista ainda está lá: minutos e valor contam até agora. */
+export interface ParadaEstadia {
+  chegada: string
+  saida: string | null
+  minutos: number
+  horasCobradas: number
+  valor: number | null
+}
+
+/** Lei 11.442/2007, art. 11: horas livres, depois R$ por tonelada de capacidade por hora ou fração. */
+export interface Estadia {
+  coleta: ParadaEstadia | null
+  entrega: ParadaEstadia | null
+  capacidadeKg: number | null
+  /** VEICULO: a capacidade cadastrada; CATEGORIA: o teto do tamanho; PESO_DA_CARGA: caminhão sem capacidade. */
+  baseCapacidade: 'VEICULO' | 'CATEGORIA' | 'PESO_DA_CARGA' | null
+  valorToneladaHora: number | null
+  franquiaHoras: number | null
+  total: number | null
 }
 
 export interface FreteEncontrado {
@@ -186,11 +209,15 @@ export interface PerfilMotorista {
   /** Selfie do cadastro conferida com a CNH (na hora ou pela revisão do admin). */
   rostoConferido: boolean
   rostoConferidoEm: string | null
+  /** Checklist da ANTT completo: pode fechar frete de empresa. */
+  habilitadoAntt: boolean
 }
 
 export interface Veiculo extends VeiculoResumo {
   motoristaId: string
   rntrc: string | null
+  /** Em kg, como no CRLV: a estadia conta por ela. */
+  capacidadeKg?: number | null
   criadoEm: string
 }
 
@@ -226,6 +253,8 @@ export interface Problema {
   detail: string
   status: number
   erros?: Record<string, string>
+  /** No erro 500: o código para o suporte achar o log. */
+  requestId?: string
   /** CADASTRO_NECESSARIO: entrou com Google, mas ainda não tem conta. Vem com o e-mail e o nome do Google. */
   codigo?: string
   email?: string
@@ -389,6 +418,79 @@ export interface Motorista {
   /** A conta entra com senha? Diz como confirmar a troca da chave Pix: a senha, ou o Google. */
   temSenha: boolean
   criadoEm: string
+  /** Categoria no RNTRC e jeito de receber: nulos até o motorista declarar (habilitação ANTT). */
+  categoriaAntt: CategoriaAntt | null
+  enquadramentoFiscal: EnquadramentoFiscal | null
+}
+
+export type CategoriaAntt = 'TAC' | 'ETC' | 'CTC'
+export type EnquadramentoFiscal = 'AUTONOMO_PF' | 'MEI_CAMINHONEIRO' | 'EMPRESA'
+
+/** POST /api/motoristas/{id}/comprovantes-renda: o comprovante inteiro, para imprimir. Datas AAAA-MM-DD; mês AAAA-MM. */
+export interface ComprovanteRenda {
+  codigo: string
+  nome: string
+  cpf: string
+  periodoInicio: string
+  periodoFim: string
+  total: number
+  /** Total dividido por todos os meses do período, inclusive os sem frete. */
+  mediaMensal: number
+  fretes: number
+  meses: { mes: string; total: number; fretes: number }[]
+  linhas: { data: string; freteId: string; rota: string; parcela: 'Adiantamento' | 'Saldo'; valor: number }[]
+  emitidoEm: string
+}
+
+/** GET /api/comprovantes-renda/{codigo}, sem login: só o resumo, com o CPF mascarado. */
+export interface VerificacaoComprovante {
+  codigo: string
+  nome: string
+  cpfMascarado: string
+  periodoInicio: string
+  periodoFim: string
+  total: number
+  fretes: number
+  emitidoEm: string
+}
+
+export type TipoOcorrencia = 'QUEBRA' | 'ACIDENTE' | 'ROUBO' | 'DIVERGENCIA_NA_ENTREGA' | 'OUTRO'
+
+/** Problema na estrada. O contato (nomes e telefones) só vem na fila do suporte. */
+export interface Ocorrencia {
+  id: string
+  freteId: string
+  tipo: TipoOcorrencia
+  rotulo: string
+  descricao: string
+  abertaPor: Papel
+  abertaEm: string
+  latitude: number | null
+  longitude: number | null
+  resolvidaEm: string | null
+  resolucao: string | null
+  contato: { coleta: string; entrega: string; motorista: string | null; telefoneMotorista: string | null; contratante: string | null; telefoneContratante: string | null } | null
+}
+
+/** GET /api/admin/liquidez: se os fretes estão fechando, onde e em quanto tempo, e quais estão parados. */
+export interface Liquidez {
+  de: string
+  ate: string
+  publicados: number
+  aceitos: number
+  canceladosSemAceite: number
+  /** De 0 a 1; nula sem frete no período. */
+  taxaAceite: number | null
+  minutosAteAceiteMediana: number | null
+  minutosAteAceiteP90: number | null
+  porPraca: { cidade: string; uf: string; publicados: number; aceitos: number; taxaAceite: number | null }[]
+  travados: { freteId: string; status: StatusFrete; motivo: string; coleta: string; entrega: string; desde: string | null; prazoEntrega: string | null }[]
+}
+
+/** O checklist de GET /api/motoristas/{id}/habilitacao. Frete de empresa só fecha com tudo atendido. */
+export interface Habilitacao {
+  habilitado: boolean
+  requisitos: { codigo: string; rotulo: string; atendido: boolean }[]
 }
 
 /**
@@ -404,6 +506,7 @@ export interface NovoVeiculo {
   carroceria?: string | null
   numeroEixos?: number | null
   rastreador: boolean
+  capacidadeKg?: number | null
 }
 
 /** POST /api/calculadora/frete: "esse frete paga a viagem?". Tipo de carga e eixos trazem o piso ANTT. */
@@ -428,11 +531,14 @@ export interface ResultadoCalculo {
 }
 
 /** Metadados de um documento do motorista. O arquivo só abre por POST /api/documentos/{id}/link, que registra o acesso. */
+export type TipoDocumento = 'CNH' | 'CRLV' | 'RNTRC' | 'APOLICE_RCTRC' | 'APOLICE_RCDC' | 'APOLICE_RCV' | 'COMPROVANTE'
+
 export interface Documento {
   id: string
   motoristaId: string
-  freteId: string
-  tipo: 'CNH' | 'CRLV' | 'COMPROVANTE'
+  /** Nulo para documento do cofre do motorista: vale para todos os fretes. */
+  freteId: string | null
+  tipo: TipoDocumento
   contentType: string
   tamanhoBytes: number
   verificado: boolean
@@ -441,6 +547,10 @@ export interface Documento {
   recusadoEm: string | null
   motivoRecusa: string | null
   criadoEm: string
+  /** Validade conferida pelo admin (AAAA-MM-DD); nula antes da verificação e no comprovante. */
+  validoAte: string | null
+  /** Verificado e com a validade já passada: o motorista não negocia até mandar outro. */
+  vencido: boolean
 }
 
 /** Link temporário: depois de expiraEm é preciso pedir outro. */

@@ -597,6 +597,7 @@ ol.legal__itens { list-style: decimal; }
 .contestar__codigo { max-width: var(--largura-numero); font-family: var(--fonte-mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .contestar__titulo { font-family: var(--fonte-placa); font-size: var(--tam-bloco); font-weight: var(--peso-placa); }
 .contestar__form .botao { justify-self: start; }
+.contestar__codigo--longo { max-width: 22ch; }
 
 /* ---------- documentos do motorista ----------
    Uma linha por documento: o tipo, a situação e, do lado do motorista, quem abriu; da empresa, o botão Abrir. */
@@ -1045,3 +1046,56 @@ ol.legal__itens { list-style: decimal; }
    e as duas ações (ver a CNH, liberar) ficam no fluxo do texto, sem esticar. */
 .liberar { display: grid; gap: var(--esp-3); justify-items: start; }
 .liberar h2 { font-size: var(--tam-bloco); text-wrap: balance; }
+
+/* ---------- comprovante de renda (impresso pelo navegador) ---------- */
+.comprovante { display: grid; gap: var(--esp-6); max-width: 72ch; }
+.comprovante__acoes { display: flex; justify-content: space-between; align-items: center; gap: var(--esp-3); }
+.comprovante__topo { display: grid; gap: var(--esp-1); }
+.comprovante__marca { font-family: var(--fonte-placa); font-weight: var(--peso-placa); letter-spacing: 0.04em; }
+.comprovante__titulo { font-family: var(--fonte-placa); font-size: var(--tam-bloco); font-weight: var(--peso-placa); }
+.comprovante__tabela { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.comprovante__tabela caption { text-align: start; font-weight: var(--peso-forte); padding-block-end: var(--esp-2); }
+.comprovante__tabela th, .comprovante__tabela td { text-align: start; padding: var(--esp-2) var(--esp-2) var(--esp-2) 0; border-top: var(--borda) solid var(--cor-linha); }
+.comprovante__tabela td:last-child, .comprovante__tabela th:last-child { text-align: end; padding-inline-end: 0; }
+.comprovante__rodape { display: grid; gap: var(--esp-1); color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
+.comprovante__codigo { font-family: var(--fonte-mono); letter-spacing: 0.08em; color: var(--cor-texto); }
+
+@media print {
+  .topo-app, .nav-inferior, .faixa-demo, .so-na-tela { display: none !important; }
+  .app-motorista__conteudo { padding: 0; }
+  .comprovante { max-width: none; color: #000; }
+  .comprovante__rodape, .comprovante__codigo { color: #000; }
+}
+
+/* ---------- estadia (cronômetro da espera na coleta e na entrega) ---------- */
+.estadia-resumo { display: grid; gap: var(--esp-2); }
+.estadia-resumo__titulo { font-size: var(--tam-bloco); font-weight: var(--peso-forte); }
+.estadia { display: grid; gap: var(--esp-1); font-variant-numeric: tabular-nums; }
+.estadia__linha { color: var(--cor-texto); }
+.estadia__valor { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
+.estadia__valor--cobrando { color: var(--cor-texto); font-weight: var(--peso-forte); }
+
+/* ---------- sobra da viagem (diesel ida e volta vazio contra a oferta) ---------- */
+.sobra { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); font-variant-numeric: tabular-nums; }
+.sobra--prejuizo { color: var(--cor-perigo); font-weight: var(--peso-forte); }
+
+/* ---------- liquidez (painel do administrador) ---------- */
+.liquidez__numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--esp-3); }
+.liquidez__numero { display: grid; gap: var(--esp-1); padding: var(--esp-4); }
+.liquidez__numero dt { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); }
+.liquidez__valor { font-family: var(--fonte-placa); font-size: var(--tam-titulo); font-weight: var(--peso-placa); font-variant-numeric: tabular-nums; color: var(--cor-texto); }
+.liquidez__detalhe { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); }
+
+/* ---------- ocorrência na estrada ---------- */
+.ocorrencias { display: grid; gap: var(--esp-3); }
+.ocorrencias__form, .ocorrencia__form { display: grid; gap: var(--esp-4); }
+.ocorrencias__tipos { display: grid; gap: var(--esp-1); border: 0; padding: 0; margin: 0; }
+.ocorrencias__fim { display: flex; flex-wrap: wrap; gap: var(--esp-3); }
+.ocorrencias__resolvida { font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); }
+.ocorrencia { display: grid; gap: var(--esp-2); padding: var(--esp-4); }
+.ocorrencia__tipo { font-weight: var(--peso-placa); font-size: var(--tam-bloco); }
+.ocorrencia__rota { font-variant-numeric: tabular-nums; }
+.ocorrencia__relato { margin: 0; padding-left: var(--esp-3); border-left: 2px solid var(--cor-linha); }
+.ocorrencia__contatos { display: grid; grid-template-columns: max-content 1fr; gap: var(--esp-1) var(--esp-3); margin: 0; }
+.ocorrencia__contatos dt { color: var(--cor-texto-secundario); }
+.ocorrencia__contatos dd { margin: 0; }

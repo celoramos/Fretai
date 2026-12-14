@@ -10,6 +10,7 @@ import br.com.fretai.endereco.domain.GeocodificacaoGateway;
 import br.com.fretai.frete.application.dto.EnderecoRequest;
 import br.com.fretai.frete.application.dto.FreteResponse;
 import br.com.fretai.frete.application.dto.SolicitarFreteRequest;
+import br.com.fretai.frete.domain.DocumentosDoMotorista;
 import br.com.fretai.frete.domain.EventosFrete;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.PropostaRepository;
@@ -34,7 +35,9 @@ import br.com.fretai.usuario.domain.MotoristaRepository;
 import br.com.fretai.usuario.domain.CategoriaVeiculo;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -76,9 +79,24 @@ class FreteServiceTest {
         freteService = new FreteService(freteRepository, clienteRepository, motoristaRepository,
                 veiculoRepository, propostaRepository,
                 new PreparacaoFrete(enderecoGateway, geocodificacaoGateway, rotaGateway, calendarioService,
-                        new BigDecimal("20"), avaliacaoPreco), garantia, identidade, eventos);
+                        new BigDecimal("20"), avaliacaoPreco), garantia, identidade,
+                new DocumentosEmDia(semDocumentos), new HabilitacaoAntt(motoristaRepository, semDocumentos, identidade, false),
+                eventos);
         cliente = new Cliente("52998224725", "Carlos Silva", "carlos@email.com", "hash", "11999998888");
     }
+
+    /** Nenhum vencido e nenhum em dia: estes testes não são sobre documentos. */
+    private final DocumentosDoMotorista semDocumentos = new DocumentosDoMotorista() {
+        @Override
+        public List<String> vencidos(UUID motoristaId) {
+            return List.of();
+        }
+
+        @Override
+        public Set<String> emDia(UUID motoristaId) {
+            return Set.of();
+        }
+    };
 
     private SolicitarFreteRequest pedido(String cepOrigem, String cepDestino) {
         return pedido(cepOrigem, cepDestino, Fixtures.DIA_COMUM, new BigDecimal("180.00"));

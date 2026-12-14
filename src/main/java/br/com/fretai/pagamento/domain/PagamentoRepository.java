@@ -14,6 +14,15 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
 
     Optional<Pagamento> findByCobrancaId(String cobrancaId);
 
+    /** Pagamentos com adiantamento ou saldo transferido ao motorista no período [de, ate). */
+    @Query("""
+            select p from Pagamento p join fetch p.frete
+            where p.motorista.id = :motoristaId
+              and ((p.adiantamentoLiberadoEm >= :de and p.adiantamentoLiberadoEm < :ate)
+                or (p.saldoLiberadoEm >= :de and p.saldoLiberadoEm < :ate))
+            """)
+    List<Pagamento> recebidosNoPeriodo(UUID motoristaId, Instant de, Instant ate);
+
     boolean existsByFreteIdAndStatusNot(UUID freteId, StatusPagamento status);
 
     /** Saldos com janela de contestação vencida e sem bloqueio: o job libera. */

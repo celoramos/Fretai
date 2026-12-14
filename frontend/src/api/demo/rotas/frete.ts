@@ -1,6 +1,6 @@
 /** Um frete pelo id: detalhe, edição e tudo o que acontece com ele (propostas, aceite, viagem, canhoto, Pix). */
 import type { Avaliacao, Canhoto, Documento, Endereco, Frete } from '../../tipos'
-import { documentos, podeVer, rostoConferido, saidaDe, semRecusa, semUrl } from '../cadastros'
+import { documentos, podeVer, rostoConferido, saidaDe, semRecusa, semUrl, semValidade } from '../cadastros'
 import { avaliacoes, canhotos, consultasPix, fotosCarga, paraQuem, publico, telefones } from '../entrega'
 import { errosDaPublicacao, montarFrete } from '../regras'
 import { invalido, json, pagina, problema, rostoNecessario } from '../resposta'
@@ -103,7 +103,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       if (arquivo.size > 10 * 1024 * 1024) return problema(422, 'Arquivo grande', 'O arquivo deve ter até 10 MB.')
       const novo = {
         id: `d${documentos.length + 1}`, motoristaId: M1, freteId: f.id, tipo: String(dados.get('tipo')) as Documento['tipo'],
-        contentType: arquivo.type, tamanhoBytes: arquivo.size, verificado: false, verificadoEm: null, ...semRecusa, criadoEm: iso(0), url: URL.createObjectURL(arquivo),
+        contentType: arquivo.type, tamanhoBytes: arquivo.size, verificado: false, verificadoEm: null, ...semRecusa, ...semValidade, criadoEm: iso(0), url: URL.createObjectURL(arquivo),
       }
       documentos.push(novo)
       return json(semUrl(novo), 201)
@@ -221,6 +221,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       return json(f)
     },
   },
+  { metodo: 'POST', sub: '/chegada', responder: (f) => marcarChegada(f) },
   {
     metodo: 'POST', sub: '/inicio',
     responder: (f) => {
@@ -230,6 +231,8 @@ const rotasDoFrete: RotaDoFrete[] = [
       }
       ;(eventos[f.id] ??= []).push({ ...ev(f.status, 'EM_TRANSITO', 'MOTORISTA', 0), observacao: f.exigirRostoNaSaida ? 'Rosto conferido na saída.' : null })
       f.status = 'EM_TRANSITO'
+      const coleta = f.estadia?.coleta
+      if (coleta && !coleta.saida) coleta.saida = new Date().toISOString()
       const pg = pagamentos.find((x) => x.freteId === f.id)
       if (pg?.status === 'RETIDO') { pg.status = 'ADIANTAMENTO_LIBERADO'; pg.adiantamentoLiberadoEm = iso(0) }
       return json(f)
@@ -261,4 +264,16 @@ export const rotaDoFrete: Rota<Autenticado> = {
     const rota = rotasDoFrete.find((r) => (!r.metodo || r.metodo === c.metodo) && r.sub === sub)
     return rota ? rota.responder(f, c) : null
   },
+}
+
+/** Estadia da demonstração: Lei 11.442/2007, R$ 2,50 por tonelada/hora depois de 5 h, pelo tamanho do veículo. */
+function marcarChegada(f: Frete): Response {
+  const onde = f.status === 'ACEITO' ? 'coleta' : f.status === 'EM_TRANSITO' ? 'entrega' : null
+  if (!onde) return problema(422, 'Regra de negócio', 'A chegada vale com o frete aceito (na coleta) ou em trânsito (na entrega).')
+  const caminhao = f.motorista?.tipoVeiculo === 'CAMINHAO'
+  const e = (f.estadia ??= { coleta: null, entrega: null, capacidadeKg: caminhao ? 30000 : 1500, baseCapacidade: caminhao ? 'VEICULO' : 'CATEGORIA', valorToneladaHora: 2.5, franquiaHoras: 5, total: 0 })
+  if (e[onde]) return problema(422, 'Regra de negócio', `A chegada na ${onde} já foi registrada.`)
+  e[onde] = { chegada: new Date().toISOString(), saida: null, minutos: 0, horasCobradas: 0, valor: 0 }
+  ;(eventos[f.id] ??= []).push({ ...ev(f.status, f.status, 'MOTORISTA', 0), observacao: `Motorista chegou ao endereço de ${onde}. A estadia conta depois de 5 h.` })
+  return json(f)
 }

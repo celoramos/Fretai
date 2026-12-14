@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, comoProblema } from '../../api/cliente'
 import type { Documento, PerfilMotorista, Problema } from '../../api/tipos'
 import { ouNulo, useRecurso } from '../../api/useRecurso'
-import { Aviso, ErroCarga, Esqueleto, Vazio } from '../../components/ui'
-import { abrirDocumento, formatoArquivo, rotuloDocumento, tamanhoArquivo } from '../../documento'
-import { dataHora } from '../../formato'
+import { Aviso, Campo, ErroCarga, Esqueleto, Vazio } from '../../components/ui'
+import { abrirDocumento, formatoArquivo, rotuloDocumento, tamanhoArquivo, temValidade } from '../../documento'
+import { dataHora, hoje } from '../../formato'
 import { useTitulo } from '../../useTitulo'
 import { ConfirmacaoNaFila, RecusaNaFila } from './AcoesDaFila'
 
@@ -72,17 +72,48 @@ function DadosDoDocumento({ doc, perfil }: { doc: Documento; perfil?: PerfilMoto
   )
 }
 
+/**
+ * A confirmação da verificação. Nos documentos que vencem, pede antes a validade impressa neles: é ela que avisa
+ * o motorista antes de vencer e o impede de negociar quando vence. O foco vai para o primeiro campo que abriu.
+ */
+function VerificarNaFila({ doc, abriu, ocupado, confirmando, verificar, voltar }: {
+  doc: Documento; abriu: boolean; ocupado: boolean; confirmando: boolean
+  verificar: (validoAte: string | null) => void; voltar: () => void
+}) {
+  const precisaValidade = temValidade(doc.tipo)
+  const [validade, setValidade] = useState('')
+  const pergunta = useRef<HTMLParagraphElement>(null)
+  const campo = useRef<HTMLInputElement>(null)
+  useEffect(() => { (precisaValidade ? campo : pergunta).current?.focus() }, [precisaValidade])
+  const id = `validade-${doc.id}`
+  return (
+    <>
+      {precisaValidade && (
+        <Campo id={id} rotulo="Válido até" ajuda="A data impressa no documento. Vencido não se verifica: recuse com esse motivo.">
+          <input ref={campo} id={id} type="date" className="campo__entrada" min={hoje()} value={validade}
+            onChange={(e) => setValidade(e.target.value)} aria-describedby={`${id}-ajuda`} />
+        </Campo>
+      )}
+      <ConfirmacaoNaFila refPergunta={pergunta} rotulo="Confirmar verificação" rotuloEnviando="Verificando…"
+        ocupado={ocupado || (precisaValidade && !validade)} confirmando={confirmando}
+        confirmar={() => verificar(precisaValidade ? validade : null)} voltar={voltar}
+        pergunta={<>
+          {abriu ? '' : 'Você ainda não abriu este documento. '}
+          Depois de verificado, ele aparece para as empresas como conferido pelo Fretaí, e não há como desfazer por aqui.
+        </>} />
+    </>
+  )
+}
+
 function ItemDocumento({ doc, perfil, aoSair }: { doc: Documento; perfil?: PerfilMotorista; aoSair: (saida: Saida) => void }) {
   const [abriu, setAbriu] = useState(false)
   const [modo, setModo] = useState<'parado' | 'verificar' | 'recusar'>('parado')
   const [motivo, setMotivo] = useState('')
   const [ocupado, setOcupado] = useState<'abrir' | Saida | null>(null)
   const [problema, setProblema] = useState<Problema | null>(null)
-  const pergunta = useRef<HTMLParagraphElement>(null)
   const campoMotivo = useRef<HTMLTextAreaElement>(null)
-  // A pergunta e o motivo abrem no lugar dos botões: o foco vai para eles, para o leitor de tela ler o que mudou.
+  // O motivo abre no lugar dos botões: o foco vai para ele, para o leitor de tela ler o que mudou.
   useEffect(() => {
-    if (modo === 'verificar') pergunta.current?.focus()
     if (modo === 'recusar') campoMotivo.current?.focus()
   }, [modo])
 
@@ -99,11 +130,11 @@ function ItemDocumento({ doc, perfil, aoSair }: { doc: Documento; perfil?: Perfi
     }
   }
 
-  async function verificar() {
+  async function verificar(validoAte: string | null) {
     setOcupado('verificado')
     setProblema(null)
     try {
-      await api('POST', `/api/documentos/${doc.id}/verificacao`)
+      await api('POST', `/api/documentos/${doc.id}/verificacao`, validoAte ? { validoAte } : undefined)
       aoSair('verificado')
     } catch (falha) {
       setProblema(comoProblema(falha))
@@ -134,12 +165,8 @@ function ItemDocumento({ doc, perfil, aoSair }: { doc: Documento; perfil?: Perfi
       <div className="fila__fim" aria-live="polite">
         {problema && !erroMotivo && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
         {modo === 'verificar' && (
-          <ConfirmacaoNaFila refPergunta={pergunta} rotulo="Confirmar verificação" rotuloEnviando="Verificando…"
-            ocupado={ocupado != null} confirmando={ocupado === 'verificado'} confirmar={verificar} voltar={voltar}
-            pergunta={<>
-              {abriu ? '' : 'Você ainda não abriu este documento. '}
-              Depois de verificado, ele aparece para as empresas como conferido pelo Fretaí, e não há como desfazer por aqui.
-            </>} />
+          <VerificarNaFila doc={doc} abriu={abriu} ocupado={ocupado != null} confirmando={ocupado === 'verificado'}
+            verificar={verificar} voltar={voltar} />
         )}
         {modo === 'recusar' && (
           <RecusaNaFila idMotivo={idMotivo} refMotivo={campoMotivo} motivo={motivo} mudarMotivo={setMotivo} erro={erroMotivo}

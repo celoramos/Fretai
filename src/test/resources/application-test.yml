@@ -16,3 +16,10 @@ fretai:
     # Os testes que não são sobre o rosto não fazem o cadastro facial antes de negociar. Os que são ligam a
     # exigência de volta (fretai.rosto.exigir-identidade=true), que é o padrão da aplicação.
     exigir-identidade: false
+  preco:
+    # Os testes que não são sobre preço publicam com valores redondos, sem olhar o piso da ANTT. O
+    # PrecificacaoIntegrationTest liga o bloqueio de volta, que é o padrão da aplicação.
+    bloquear-abaixo-do-piso: false
+  habilitacao:
+    # Idem para a habilitação ANTT: o HabilitacaoIntegrationTest liga de volta.
+    exigir-em-frete-de-empresa: false

@@ -7,6 +7,7 @@ import { Aviso } from '../../../components/ui'
 import { dataHora, diaMes, horaMinuto, reais, reaisCentavos } from '../../../formato'
 import { recebimentos } from '../../../recebimentos'
 import { MinhaProposta, Negociar } from './Negociar'
+import { Chegada } from './Chegada'
 import { SaidaComRosto } from './SaidaComRosto'
 import { type Dados, nomeCurto, talvez } from './dados'
 
@@ -55,7 +56,7 @@ export function Acoes({ dados, meu, aberto, aoMudar }: { dados: Dados; meu: bool
       </div>
     )
   }
-  return <DepoisDaSaida frete={frete} eventos={eventos} pagamento={pagamento} />
+  return <DepoisDaSaida frete={frete} eventos={eventos} pagamento={pagamento} aoMudar={aoMudar} />
 }
 
 const esperaPix = (meu: boolean, frete: Frete, pago: boolean) => meu && frete.status === 'ACEITO' && !pago
@@ -127,6 +128,7 @@ function FechadoComVoce({ frete, nome, pagamento, pago, inicio, desistencia, aoM
             <Certo />
             Pix confirmado: {valor != null ? brl(valor) : 'valor'} guardado
           </p>
+          <Chegada frete={frete} onde="coleta" aoMudar={aoMudar} />
           <Sair frete={frete} nome={nome} inicio={inicio} aoMudar={aoMudar} />
         </>
       ) : (
@@ -165,18 +167,19 @@ function Sair({ frete, nome, inicio, aoMudar }: { frete: Frete; nome: string; in
 }
 
 /** Depois da saída: na estrada, entregue (quando o saldo cai) ou pago (o que caiu). */
-function DepoisDaSaida({ frete, eventos, pagamento }: { frete: Frete; eventos: EventoFrete[]; pagamento: Pagamento | null }) {
-  if (frete.status === 'EM_TRANSITO') return <NaEstrada frete={frete} eventos={eventos} />
+function DepoisDaSaida({ frete, eventos, pagamento, aoMudar }: { frete: Frete; eventos: EventoFrete[]; pagamento: Pagamento | null; aoMudar: () => void }) {
+  if (frete.status === 'EM_TRANSITO') return <NaEstrada frete={frete} eventos={eventos} aoMudar={aoMudar} />
   if (frete.status === 'ENTREGUE') return <Entregue pagamento={pagamento} />
   if (frete.status === 'PAGO') return <Pago pagamento={pagamento} />
   return null
 }
 
-function NaEstrada({ frete, eventos }: { frete: Frete; eventos: EventoFrete[] }) {
+function NaEstrada({ frete, eventos, aoMudar }: { frete: Frete; eventos: EventoFrete[]; aoMudar: () => void }) {
   const saiu = [...eventos].reverse().find((e) => e.para === 'EM_TRANSITO')?.ocorridoEm
   return (
     <div className="frete-m__painel">
       <p className="frete-m__estado frete-m__estado--info" role="status">{saiu ? `Na estrada desde ${horaMinuto(saiu)}` : 'Na estrada'}</p>
+      <Chegada frete={frete} onde="entrega" aoMudar={aoMudar} />
       <p className="frete-c__texto--menor">Na entrega: foto, assinatura de quem recebeu e GPS a até 500 m do destino. É isso que libera o pagamento.</p>
       <Link to={`/motorista/fretes/${frete.id}/entrega`} className="botao botao--primario botao--largo">Cheguei, registrar entrega</Link>
     </div>

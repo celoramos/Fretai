@@ -1,5 +1,6 @@
 /** O que só o administrador faz: documentos, contestações e o piso ANTT. */
-import { documentos, semUrl } from '../cadastros'
+import { dataDaqui, documentos, semUrl } from '../cadastros'
+import { rotuloDocumento, temValidade } from '../../../documento'
 import { soAdmin } from '../contas'
 import { canhotos } from '../entrega'
 import { coeficientes } from '../regras'
@@ -7,7 +8,15 @@ import { invalido, json, problema } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
 import { fretes, iso, pagamentos, perfisMotorista, registrar } from '../semente'
 
+/** A regra da API (Documento.verificar): quem vence pede a validade, e vencido não se verifica. */
+function validadeRecusada(tipo: string, validoAte: string | null) {
+  if (temValidade(tipo) && !validoAte) return problema(422, 'Regra de negócio', `Informe a validade impressa no documento (${rotuloDocumento(tipo)}).`)
+  if (validoAte && validoAte < dataDaqui(0)) return problema(422, 'Regra de negócio', 'Documento vencido. Recuse-o para o motorista enviar um em dia.')
+  return null
+}
+
 export const rotasDoAdmin: Rota<Autenticado>[] = [
+  { metodo: 'GET', caminho: '/api/admin/liquidez', responder: ({ token }) => soAdmin(token) ?? json(liquidezDemo()) },
   {
     metodo: 'GET', caminho: '/api/documentos/pendentes',
     responder: ({ token }) => {
@@ -16,13 +25,16 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
   },
   {
     metodo: 'POST', caminho: /^\/api\/documentos\/([^/]+)\/verificacao$/,
-    responder: ({ token }, m) => {
+    responder: ({ b, token }, m) => {
       const negado = soAdmin(token)
       if (negado) return negado
       const doc = documentos.find((x) => x.id === m[1])
       if (!doc) return problema(404, 'Documento não encontrado', 'Esse documento não existe.')
       if (doc.recusadoEm) return problema(422, 'Regra de negócio', 'Este documento foi recusado. O motorista precisa enviar outro.')
-      Object.assign(doc, { verificado: true, verificadoEm: iso(0) })
+      const validoAte = typeof b?.validoAte === 'string' && b.validoAte ? b.validoAte : null
+      const recusa = validadeRecusada(doc.tipo, validoAte)
+      if (recusa) return recusa
+      Object.assign(doc, { verificado: true, verificadoEm: iso(0), validoAte })
       const perfil = perfisMotorista[doc.motoristaId]
       if (perfil && doc.tipo !== 'COMPROVANTE' && !perfil.documentosVerificados.includes(doc.tipo)) perfil.documentosVerificados.push(doc.tipo)
       return json(semUrl(doc))
@@ -92,3 +104,25 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
     },
   },
 ]
+
+/** Liquidez da demonstração: a mesma conta do backend, sobre os fretes de exemplo, sem os travados. */
+function liquidezDemo() {
+  const aceitos = fretes.filter((f) => f.aceitoEm)
+  const minutos = aceitos.map((f) => Math.round((Date.parse(f.aceitoEm ?? '') - Date.parse(f.criadoEm)) / 60_000)).sort((a, z) => a - z)
+  const percentil = (p: number) => (minutos.length ? minutos[Math.max(0, Math.ceil((p / 100) * minutos.length) - 1)] : null)
+  const pracas = new Map<string, { cidade: string; uf: string; publicados: number; aceitos: number }>()
+  for (const f of fretes) {
+    const p = pracas.get(`${f.coleta.cidade}/${f.coleta.uf}`) ?? { cidade: f.coleta.cidade, uf: f.coleta.uf, publicados: 0, aceitos: 0 }
+    p.publicados++
+    if (f.aceitoEm) p.aceitos++
+    pracas.set(`${f.coleta.cidade}/${f.coleta.uf}`, p)
+  }
+  return {
+    de: iso(-30), ate: iso(0), publicados: fretes.length, aceitos: aceitos.length,
+    canceladosSemAceite: fretes.filter((f) => f.status === 'CANCELADO' && !f.aceitoEm).length,
+    taxaAceite: fretes.length ? aceitos.length / fretes.length : null,
+    minutosAteAceiteMediana: percentil(50), minutosAteAceiteP90: percentil(90),
+    porPraca: [...pracas.values()].sort((a, z) => z.publicados - a.publicados).map((p) => ({ ...p, taxaAceite: p.aceitos / p.publicados })),
+    travados: [],
+  }
+}

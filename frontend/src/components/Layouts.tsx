@@ -206,6 +206,8 @@ export function LayoutAdmin() {
       <LinkTopo para="/admin/rostos">Rostos</LinkTopo>
       <LinkTopo para="/admin/contestacoes">Contestações</LinkTopo>
       <LinkTopo para="/admin/piso-antt">Piso ANTT</LinkTopo>
+      <LinkTopo para="/admin/ocorrencias">Ocorrências</LinkTopo>
+      <LinkTopo para="/admin/liquidez">Liquidez</LinkTopo>
     </>} />
   )
 }

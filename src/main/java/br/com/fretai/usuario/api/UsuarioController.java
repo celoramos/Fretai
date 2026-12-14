@@ -10,6 +10,7 @@ import br.com.fretai.usuario.application.dto.ChavePixRequest;
 import br.com.fretai.usuario.application.dto.ClienteResponse;
 import br.com.fretai.usuario.application.dto.MotoristaResponse;
 import br.com.fretai.usuario.application.dto.PreferenciasMotoristaRequest;
+import br.com.fretai.usuario.application.dto.RegulatorioMotoristaRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -99,6 +100,14 @@ public class UsuarioController {
     @PreAuthorize("principal.ehOuAdmin(#id)")
     public MotoristaResponse definirChavePix(@PathVariable UUID id, @Valid @RequestBody ChavePixRequest request) {
         return usuarioService.definirChavePix(id, request);
+    }
+
+    /** Categoria no RNTRC e enquadramento fiscal: parte da habilitação para frete de empresa. */
+    @PutMapping("/api/motoristas/{id}/regulatorio")
+    @PreAuthorize("principal.ehOuAdmin(#id)")
+    public MotoristaResponse definirRegulatorio(@PathVariable UUID id,
+                                                @Valid @RequestBody RegulatorioMotoristaRequest request) {
+        return usuarioService.definirRegulatorio(id, request);
     }
 
     /** Base e raio para os avisos de frete novo por perto. */

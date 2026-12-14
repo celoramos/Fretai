@@ -4,6 +4,7 @@ import br.com.fretai.empresa.domain.Empresa;
 import br.com.fretai.empresa.domain.TipoEmpresa;
 import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.frete.domain.EnderecoFrete;
+import br.com.fretai.frete.domain.Estadia;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.frete.domain.TipoCarga;
@@ -68,7 +69,8 @@ public record FreteResponse(
         Instant criadoEm,
         Instant aceitoEm,
         Instant concluidoEm,
-        Instant pagoEm) {
+        Instant pagoEm,
+        EstadiaResponse estadia) {
 
     public record Pessoa(UUID id, String nome) {
     }
@@ -82,6 +84,42 @@ public record FreteResponse(
      */
     public record Preco(BigDecimal pisoMinimo, Integer eixosConsiderados, Boolean coeficientesDeExemplo,
                         boolean abaixoDoPiso, boolean acimaDaMedia, BigDecimal mediaRotaPorKm) {
+    }
+
+    /**
+     * Tempo parado na coleta e na entrega. Só para quem participa do frete.
+     *
+     * @param capacidadeKg nula quando não há capacidade nem peso: aí só o tempo aparece
+     * @param total        nulo sem capacidade
+     */
+    public record EstadiaResponse(ParadaResponse coleta, ParadaResponse entrega, BigDecimal capacidadeKg,
+                                  Estadia.BaseCapacidade baseCapacidade, BigDecimal valorToneladaHora,
+                                  Integer franquiaHoras, BigDecimal total) {
+
+        static EstadiaResponse de(Frete frete, Instant agora) {
+            Estadia e = frete.getEstadia();
+            ParadaResponse coleta = ParadaResponse.de(e.coleta(agora));
+            ParadaResponse entrega = ParadaResponse.de(e.entrega(frete.getConcluidoEm(), agora));
+            if (coleta == null && entrega == null) {
+                return null;
+            }
+            BigDecimal total = e.getCapacidadeKg() == null ? null
+                    : valorOuZero(coleta).add(valorOuZero(entrega));
+            return new EstadiaResponse(coleta, entrega, e.getCapacidadeKg(), e.getBase(), e.getValorToneladaHora(),
+                    e.getFranquiaHoras(), total);
+        }
+
+        private static BigDecimal valorOuZero(ParadaResponse p) {
+            return p == null || p.valor() == null ? BigDecimal.ZERO : p.valor();
+        }
+    }
+
+    /** @param saida nula enquanto o motorista ainda está parado; minutos e valor contam até agora */
+    public record ParadaResponse(Instant chegada, Instant saida, long minutos, int horasCobradas, BigDecimal valor) {
+
+        static ParadaResponse de(Estadia.Parada p) {
+            return p == null ? null : new ParadaResponse(p.chegada(), p.saida(), p.minutos(), p.horasCobradas(), p.valor());
+        }
     }
 
     public record EmpresaResumo(UUID id, String razaoSocial, String nomeFantasia, TipoEmpresa tipo) {
@@ -180,6 +218,7 @@ public record FreteResponse(
                 frete.getCriadoEm(),
                 frete.getAceitoEm(),
                 frete.getConcluidoEm(),
-                frete.getPagoEm());
+                frete.getPagoEm(),
+                completo ? EstadiaResponse.de(frete, Instant.now()) : null);
     }
 }
