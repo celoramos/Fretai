@@ -399,6 +399,34 @@ export interface Motorista {
 export type CategoriaAntt = 'TAC' | 'ETC' | 'CTC'
 export type EnquadramentoFiscal = 'AUTONOMO_PF' | 'MEI_CAMINHONEIRO' | 'EMPRESA'
 
+/** POST /api/motoristas/{id}/comprovantes-renda: o comprovante inteiro, para imprimir. Datas AAAA-MM-DD; mês AAAA-MM. */
+export interface ComprovanteRenda {
+  codigo: string
+  nome: string
+  cpf: string
+  periodoInicio: string
+  periodoFim: string
+  total: number
+  /** Total dividido por todos os meses do período, inclusive os sem frete. */
+  mediaMensal: number
+  fretes: number
+  meses: { mes: string; total: number; fretes: number }[]
+  linhas: { data: string; freteId: string; rota: string; parcela: 'Adiantamento' | 'Saldo'; valor: number }[]
+  emitidoEm: string
+}
+
+/** GET /api/comprovantes-renda/{codigo}, sem login: só o resumo, com o CPF mascarado. */
+export interface VerificacaoComprovante {
+  codigo: string
+  nome: string
+  cpfMascarado: string
+  periodoInicio: string
+  periodoFim: string
+  total: number
+  fretes: number
+  emitidoEm: string
+}
+
 /** O checklist de GET /api/motoristas/{id}/habilitacao. Frete de empresa só fecha com tudo atendido. */
 export interface Habilitacao {
   habilitado: boolean

@@ -61,7 +61,7 @@ export function Cofre({ motoristaId }: { motoristaId: string }) {
   const ultimo = (tipo: string) => docs.find((d) => d.tipo === tipo)
   return (
     <Bloco id="t-docs" titulo="Documentos">
-      <p className="frete-c__texto--menor">Envie uma vez: vale para todos os fretes. Um administrador confere a validade, e você é avisado no WhatsApp 30 dias antes de vencer.</p>
+      <p className="frete-c__texto--menor">Envie uma vez: vale para todos os fretes. Um administrador confere a validade, e você é avisado no WhatsApp 30 dias antes de vencer. CNH e CRLV já conferidos num frete também contam na habilitação.</p>
       {estado.fase === 'carregando' && estado.mostrarEsqueleto && <Esqueleto linhas={4} />}
       <ul className="perfil-m__lista" aria-live="polite">
         {TIPOS_COFRE.map((t) => {

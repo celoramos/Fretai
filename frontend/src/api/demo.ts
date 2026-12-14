@@ -12,9 +12,10 @@ import { rotasDeFretes } from './demo/rotas/fretes'
 import { rotasDeNegociacao } from './demo/rotas/negociacao'
 import { rotasDePerfis } from './demo/rotas/perfis'
 import { rotasPublicas } from './demo/rotas/publicas'
+import { rotaDeConferencia, rotasDeRenda } from './demo/rotas/renda'
 
 /** Depois do login, na mesma ordem em que a demonstração sempre conferiu as rotas. */
-const rotasAutenticadas = [...rotasDaConta, ...rotasDeFretes, rotaDoFrete, ...rotasDeNegociacao, ...rotasDoAdmin, ...rotasDePerfis]
+const rotasAutenticadas = [...rotasDaConta, ...rotasDeFretes, rotaDoFrete, ...rotasDeNegociacao, ...rotasDoAdmin, ...rotasDePerfis, ...rotasDeRenda]
 
 const espera = () => new Promise((r) => setTimeout(r, 350 + Math.random() * 300))
 
@@ -25,7 +26,7 @@ export async function responderDemo(metodo: string, caminho: string, corpo: unkn
   const b = (corpo ?? {}) as Record<string, unknown>
   const c: Contexto = { metodo, p, url, b, corpo, token }
 
-  const publica = despachar(rotasPublicas, c)
+  const publica = despachar([...rotasPublicas, rotaDeConferencia], c)
   if (publica) return publica
   if (!token) return problema(401, 'Não autenticado', 'Faça login de novo.')
 

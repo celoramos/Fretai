@@ -14,6 +14,7 @@ import { Entrar } from './pages/Entrar'
 import { BuscaFretes } from './pages/motorista/BuscaFretes'
 import { FreteMotorista } from './pages/motorista/FreteMotorista'
 import { Extrato } from './pages/motorista/Extrato'
+import { ComprovanteRenda } from './pages/motorista/ComprovanteRenda'
 import { MeusFretes } from './pages/motorista/MeusFretes'
 import { RegistrarEntrega } from './pages/motorista/RegistrarEntrega'
 import { Calculadora } from './pages/motorista/Calculadora'
@@ -28,6 +29,7 @@ const Inicio = lazy(() => import('./pages/Inicio').then((m) => ({ default: m.Ini
 const Privacidade = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacidade })))
 const Termos = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Termos })))
 const Contestar = lazy(() => import('./pages/Contestar').then((m) => ({ default: m.Contestar })))
+const VerificarRenda = lazy(() => import('./pages/VerificarRenda').then((m) => ({ default: m.VerificarRenda })))
 
 /* O cliente pessoa física é a entrada secundária: as telas dele também vêm à parte. */
 const FretesCliente = lazy(() => import('./pages/cliente/FretesCliente').then((m) => ({ default: m.FretesCliente })))
@@ -58,10 +60,12 @@ export function App() {
       <Route path="/privacidade" element={<Suspense fallback={null}><Privacidade /></Suspense>} />
       <Route path="/termos" element={<Suspense fallback={null}><Termos /></Suspense>} />
       <Route path="/contestar" element={<Suspense fallback={null}><Contestar /></Suspense>} />
+      <Route path="/verificar-renda" element={<Suspense fallback={null}><VerificarRenda /></Suspense>} />
       <Route path="/motorista" element={<Protegida papel="MOTORISTA"><LayoutMotorista /></Protegida>}>
         <Route index element={<BuscaFretes />} />
         <Route path="meus-fretes" element={<MeusFretes />} />
         <Route path="extrato" element={<Extrato />} />
+        <Route path="comprovante-renda" element={<ComprovanteRenda />} />
         <Route path="fretes/:id" element={<FreteMotorista />} />
         <Route path="fretes/:id/entrega" element={<RegistrarEntrega />} />
         <Route path="calculadora" element={<Calculadora />} />

@@ -33,6 +33,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -165,6 +166,34 @@ class PagamentoIntegrationTest {
         mvc.perform(get("/api/fretes/{id}", freteId).with(empresa))
                 .andExpect(jsonPath("$.status").value("PAGO"))
                 .andExpect(jsonPath("$.pagoEm").exists());
+
+        // Comprovante de renda: as duas parcelas deste frete entram no mês em que caíram.
+        String mes = java.time.YearMonth.now(java.time.ZoneId.of("America/Sao_Paulo")).toString();
+        String pedido = "{\"de\": \"" + mes + "\", \"ate\": \"" + mes + "\"}";
+        mvc.perform(post("/api/motoristas/{id}/comprovantes-renda", motoristaId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content(pedido))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/motoristas/{id}/comprovantes-renda", motoristaId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"de\": \"" + mes + "\", \"ate\": \"2099-01\"}"))
+                .andExpect(status().isBadRequest());
+        String comprovante = mvc.perform(post("/api/motoristas/{id}/comprovantes-renda", motoristaId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content(pedido))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cpf").value("291.358.025-45"))
+                .andExpect(jsonPath("$.meses.length()").value(1))
+                .andExpect(jsonPath("$.linhas[?(@.freteId == '%s')].valor".formatted(freteId),
+                        containsInAnyOrder(4000.0, 6000.0)))
+                .andReturn().getResponse().getContentAsString();
+        String codigo = JsonPath.read(comprovante, "$.codigo");
+        Double total = JsonPath.read(comprovante, "$.total");
+        // O banco confere sem login, digitando o código como estiver no papel.
+        mvc.perform(get("/api/comprovantes-renda/{codigo}", codigo.toLowerCase().replace("-", " ")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cpfMascarado").value("***.358.025-**"))
+                .andExpect(jsonPath("$.total").value(total))
+                .andExpect(jsonPath("$.linhas").doesNotExist());
+        mvc.perform(get("/api/comprovantes-renda/{codigo}", "AAAA-BBBB-CCCC")).andExpect(status().isNotFound());
     }
 
     @Test
