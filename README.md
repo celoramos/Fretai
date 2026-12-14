@@ -90,11 +90,12 @@ Outros números de negócio ficam em `application.yml`, como o raio do canhoto, 
 
 > **Fora dos profiles `dev` e `test`, a aplicação só sobe com a configuração de produção completa.** Os substitutos de desenvolvimento (o PSP falso, cujo webhook aceita o token `fake-dev` do código; o verificador facial que aprova todo rosto; o link de senha nova no log) só existem em `dev` e `test`. Sem profile, a subida para e lista o que falta (`ValidadorConfiguracaoProducao`):
 >
-> - o profile `asaas`;
-> - `FRETAI_ROSTO_PROVEDOR=uniface` e `FRETAI_ROSTO_CHAVE`;
+> - o profile `asaas`, com `ASAAS_WEBHOOK_TOKEN` de 32 caracteres ou mais;
+> - `FRETAI_ROSTO_PROVEDOR=uniface`, `FRETAI_ROSTO_TOKEN` e `FRETAI_ROSTO_CHAVE` (base64 de exatamente 32 bytes);
 > - `FRETAI_EMAIL_HABILITADO=true`;
-> - `FRETAI_JWT_SEGREDO`;
-> - `FRETAI_ARQUIVOS_SEGREDO`, no provedor `local`;
+> - `FRETAI_JWT_SEGREDO`, com 32 bytes ou mais;
+> - `FRETAI_ARQUIVOS_SEGREDO` (32 bytes ou mais) e `FRETAI_URL_PUBLICA` em https, no provedor `local`;
+> - `FRETAI_URL_FRONT` em https;
 > - `DB_PASSWORD` diferente da padrão.
 >
 > Antes, uma variável esquecida fazia o sistema cair calado no modo de desenvolvimento.
