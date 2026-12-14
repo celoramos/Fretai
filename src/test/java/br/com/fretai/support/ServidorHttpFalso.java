@@ -1,5 +1,6 @@
 package br.com.fretai.support;
 
+import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -19,6 +20,7 @@ public final class ServidorHttpFalso implements AutoCloseable {
     private final HttpServer servidor;
     private final List<URI> requisicoes = new ArrayList<>();
     private final List<String> userAgents = new ArrayList<>();
+    private final List<Headers> cabecalhos = new ArrayList<>();
     private final List<String> corpos = new ArrayList<>();
     private final List<String> chamadas = new ArrayList<>();
     private volatile int status = 200;
@@ -36,6 +38,7 @@ public final class ServidorHttpFalso implements AutoCloseable {
                 chamadas.add(troca.getRequestMethod() + " " + troca.getRequestURI().getPath());
                 requisicoes.add(troca.getRequestURI());
                 userAgents.add(troca.getRequestHeaders().getFirst("User-Agent"));
+                cabecalhos.add(troca.getRequestHeaders());
                 corpos.add(recebido);
             }
             byte[] bytes = corpo.getBytes(StandardCharsets.UTF_8);
@@ -75,6 +78,13 @@ public final class ServidorHttpFalso implements AutoCloseable {
     public String ultimoUserAgent() {
         synchronized (requisicoes) {
             return userAgents.getLast();
+        }
+    }
+
+    /** Um cabeçalho da última requisição (ex.: o token de um serviço interno). */
+    public String ultimoCabecalho(String nome) {
+        synchronized (requisicoes) {
+            return cabecalhos.getLast().getFirst(nome);
         }
     }
 

@@ -6,11 +6,13 @@ import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.EventosFrete;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
+import br.com.fretai.frete.domain.IdentidadeDoMotorista;
 import br.com.fretai.frete.domain.Proposta;
 import br.com.fretai.frete.domain.PropostaRepository;
 import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.frete.domain.StatusProposta;
 import br.com.fretai.shared.exception.ConflitoException;
+import br.com.fretai.shared.exception.IdentidadeNecessariaException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.Papel;
@@ -45,16 +47,24 @@ public class PropostaService {
     private final MotoristaRepository motoristaRepository;
     private final VeiculoRepository veiculoRepository;
     private final PreparacaoFrete preparacao;
+    private final IdentidadeDoMotorista identidade;
+    private final DocumentosEmDia documentos;
+    private final HabilitacaoAntt habilitacao;
     private final ApplicationEventPublisher eventos;
 
     public PropostaService(PropostaRepository propostaRepository, FreteRepository freteRepository,
                            MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
-                           PreparacaoFrete preparacao, ApplicationEventPublisher eventos) {
+                           PreparacaoFrete preparacao, IdentidadeDoMotorista identidade,
+                           DocumentosEmDia documentos, HabilitacaoAntt habilitacao,
+                           ApplicationEventPublisher eventos) {
         this.propostaRepository = propostaRepository;
         this.freteRepository = freteRepository;
         this.motoristaRepository = motoristaRepository;
         this.veiculoRepository = veiculoRepository;
         this.preparacao = preparacao;
+        this.identidade = identidade;
+        this.documentos = documentos;
+        this.habilitacao = habilitacao;
         this.eventos = eventos;
     }
 
@@ -83,10 +93,14 @@ public class PropostaService {
             }
             motorista = carregarMotorista(request.motoristaId());
         }
+        exigirAptoANegociar(motorista.getId(), quem);
+        habilitacao.exigir(frete, motorista, quem.id().equals(motorista.getId()));
         if (propostaRepository.existsByFreteIdAndMotoristaIdAndStatus(freteId, motorista.getId(),
                 StatusProposta.ENVIADA)) {
             throw new ConflitoException("Já existe uma proposta em aberto entre este motorista e este frete.");
         }
+
+        preparacao.conferirProposta(frete, request.valor(), veiculo);
 
         Autor autor = Autor.de(quem);
         frete.receberProposta(autor);
@@ -120,6 +134,8 @@ public class PropostaService {
         exigirOutraParte(proposta, quem);
         Frete frete = proposta.getFrete();
         Veiculo veiculo = veiculoId == null ? null : carregarVeiculo(veiculoId, proposta.getMotorista().getId());
+        exigirAptoANegociar(proposta.getMotorista().getId(), quem);
+        habilitacao.exigir(frete, proposta.getMotorista(), quem.id().equals(proposta.getMotorista().getId()));
 
         frete.aceitarProposta(proposta, veiculo, Autor.de(quem));
         preparacao.reavaliarPreco(frete);
@@ -189,5 +205,18 @@ public class PropostaService {
         return veiculoRepository.findById(veiculoId)
                 .filter(v -> v.pertenceA(motoristaId) && v.isAtivo())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Veículo não encontrado."));
+    }
+
+    /**
+     * Sem rosto conferido ou com documento vencido, o motorista não negocia: nem propõe, nem recebe
+     * proposta, nem fecha.
+     */
+    private void exigirAptoANegociar(UUID motoristaId, UsuarioLogado quem) {
+        if (!identidade.podeNegociar(motoristaId)) {
+            throw new IdentidadeNecessariaException(quem.id().equals(motoristaId)
+                    ? IdentidadeNecessariaException.PARA_O_MOTORISTA
+                    : IdentidadeNecessariaException.PARA_O_CONTRATANTE);
+        }
+        documentos.exigir(motoristaId, quem.id().equals(motoristaId));
     }
 }

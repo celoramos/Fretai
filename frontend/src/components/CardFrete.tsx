@@ -5,6 +5,8 @@ import { exigenciaDoFrete, tituloDoFrete } from '../compatibilidade'
 import { contratante, diaDaSemana, faixaDoPeso, quilometros } from '../formato'
 import { item } from '../movimento'
 import { ChipPiso, Valor } from './Dinheiro'
+import { SeloRostoNaSaida } from './RostoNaSaida'
+import { SobraDaViagem } from './SobraDaViagem'
 import { nomeDaPonta } from '../ponta'
 
 /**
@@ -27,25 +29,9 @@ export function CardFrete({ frete, distanciaOrigemKm, perfil, referencia, naoLev
         <strong className="card-m__titulo">{tituloDoFrete(frete)}</strong>
         {frete.valorACombinar || valor == null ? <span className="card-frete__combinar">A combinar</span> : <Valor valor={valor} tamanho="grande" />}
       </div>
-      {naoLeva ? (
-        <span className="card-m__meta">{origem} → {destino} · {meta}</span>
-      ) : (
-        <>
-          <span className="card-m__rota">
-            <span>{origem}</span>
-            {frete.distanciaKm != null && <span className="km">{frete.distanciaEstimada ? '≈ ' : ''}{quilometros(frete.distanciaKm)}</span>}
-            <span>{destino}</span>
-          </span>
-          <span className="card-m__meta">{meta}</span>
-        </>
-      )}
-      {!frete.cliente && (
-        <>
-          <ChipPiso preco={frete.preco} valor={valor} />
-          {frete.preco?.acimaDaMedia && <p className="card-frete__fretao">Valor muito acima da média desta rota. Confira {contratante(frete).quem}.</p>}
-          <Reputacao nome={contratante(frete).nome} perfil={perfil} />
-        </>
-      )}
+      <RotaDoCard frete={frete} origem={origem} destino={destino} meta={meta} naoLeva={naoLeva} />
+      {!naoLeva && !frete.valorACombinar && <SobraDaViagem valor={valor} distanciaKm={frete.distanciaKm} compacto />}
+      {!frete.cliente && <EmpresaDoCard frete={frete} valor={valor} perfil={perfil} />}
       {naoLeva ? (
         <span className="card-m__nao-leva">{exigenciaDoFrete(frete)}: {naoLeva}</span>
       ) : (
@@ -60,6 +46,33 @@ export function CardFrete({ frete, distanciaOrigemKm, perfil, referencia, naoLev
     <motion.article className="card-m" variants={item}>
       <Link to={`/motorista/fretes/${frete.id}`} className="card-m__link">{conteudo}</Link>
     </motion.article>
+  )
+}
+
+/** Apagado (o veículo não leva), rota e dia numa linha só; senão a rota com o km no meio, e o dia e o peso embaixo. */
+function RotaDoCard({ frete, origem, destino, meta, naoLeva }: { frete: Frete; origem: string; destino: string; meta: string; naoLeva?: string | null }) {
+  if (naoLeva) return <span className="card-m__meta">{origem} → {destino} · {meta}</span>
+  return (
+    <>
+      <span className="card-m__rota">
+        <span>{origem}</span>
+        {frete.distanciaKm != null && <span className="km">{frete.distanciaEstimada ? '≈ ' : ''}{quilometros(frete.distanciaKm)}</span>}
+        <span>{destino}</span>
+      </span>
+      <span className="card-m__meta">{meta}</span>
+      {frete.exigirRostoNaSaida && <SeloRostoNaSaida />}
+    </>
+  )
+}
+
+/** Frete de empresa: o piso, o alerta de valor fora da curva e a reputação de quem publicou. */
+function EmpresaDoCard({ frete, valor, perfil }: { frete: Frete; valor: number | null; perfil?: PerfilEmpresa }) {
+  return (
+    <>
+      <ChipPiso preco={frete.preco} valor={valor} />
+      {frete.preco?.acimaDaMedia && <p className="card-frete__fretao">Valor muito acima da média desta rota. Confira {contratante(frete).quem}.</p>}
+      <Reputacao nome={contratante(frete).nome} perfil={perfil} />
+    </>
   )
 }
 

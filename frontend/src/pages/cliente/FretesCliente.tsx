@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/cliente'
 import type { Avaliacao, Eu, Frete, Pagamento, Pagina, Proposta, TipoCarga } from '../../api/tipos'
-import { ouNulo, useRecurso } from '../../api/useRecurso'
+import { ouNulo, type Recurso, useRecurso } from '../../api/useRecurso'
 import { RotaLinha } from '../../components/RotaLinha'
 import { nomeDaPonta } from '../../ponta'
 import { ErroCarga, Esqueleto, Vazio } from '../../components/ui'
@@ -108,14 +108,7 @@ export function FretesCliente() {
           </div>
         </section>
 
-        {(estado.fase !== 'pronto' || andando.length > 0) && (
-          <section aria-labelledby="t-andamento" className="inicio-c__andamento">
-            <h2 id="t-andamento">Em andamento</h2>
-            {estado.fase === 'carregando' && estado.mostrarEsqueleto && <Esqueleto linhas={4} />}
-            {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
-            {andando.map((l) => <CartaoAndamento key={l.frete.id} linha={l} />)}
-          </section>
-        )}
+        {(estado.fase !== 'pronto' || andando.length > 0) && <EmAndamento estado={estado} recarregar={recarregar} andando={andando} />}
       </div>
 
       {estado.fase === 'pronto' && linhas.length === 0 && (
@@ -124,16 +117,31 @@ export function FretesCliente() {
         </Vazio>
       )}
 
-      {anteriores.length > 0 && (
-        <section aria-labelledby="t-anteriores" className="inicio-c__anteriores">
-          <h2 id="t-anteriores">Anteriores</h2>
-          <div className="anteriores">
-            <div className="anteriores__cabeca" aria-hidden="true"><span>Frete</span><span>Rota</span><span>Data</span><span>Valor</span><span>Situação</span><span /></div>
-            <ul>{anteriores.map((l) => <Anterior key={l.frete.id} frete={l.frete} />)}</ul>
-          </div>
-        </section>
-      )}
+      {anteriores.length > 0 && <Anteriores anteriores={anteriores} />}
     </div>
+  )
+}
+
+function EmAndamento({ estado, recarregar, andando }: { estado: Recurso<Linha[]>; recarregar: () => void; andando: Linha[] }) {
+  return (
+    <section aria-labelledby="t-andamento" className="inicio-c__andamento">
+      <h2 id="t-andamento">Em andamento</h2>
+      {estado.fase === 'carregando' && estado.mostrarEsqueleto && <Esqueleto linhas={4} />}
+      {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
+      {andando.map((l) => <CartaoAndamento key={l.frete.id} linha={l} />)}
+    </section>
+  )
+}
+
+function Anteriores({ anteriores }: { anteriores: Linha[] }) {
+  return (
+    <section aria-labelledby="t-anteriores" className="inicio-c__anteriores">
+      <h2 id="t-anteriores">Anteriores</h2>
+      <div className="anteriores">
+        <div className="anteriores__cabeca" aria-hidden="true"><span>Frete</span><span>Rota</span><span>Data</span><span>Valor</span><span>Situação</span><span /></div>
+        <ul>{anteriores.map((l) => <Anterior key={l.frete.id} frete={l.frete} />)}</ul>
+      </div>
+    </section>
   )
 }
 
@@ -170,8 +178,6 @@ function Anterior({ frete: f }: { frete: Frete }) {
   const pago = f.status === 'PAGO'
   const rota = `${nomeDaPonta(f.coleta, 'bairro')} → ${nomeDaPonta(f.entrega, 'bairro')}`
   const data = diaMes(f.concluidoEm ?? f.dataColeta)
-  const v = veiculoDoFrete(f)
-  const minha = avaliacoes.fase === 'pronto' ? avaliacoes.dados?.find((a) => a.lado === 'CONTRATANTE') : undefined
   const detalhe = `anterior-${f.id}`
   return (
     <li className="anterior">
@@ -183,24 +189,31 @@ function Anterior({ frete: f }: { frete: Frete }) {
         <span className={pago ? 'anterior__situacao anterior__situacao--pago' : 'anterior__situacao'}>{pago ? 'Pago ao motorista' : 'Cancelado'}</span>
         <Icone className="icone-traco anterior__seta"><path d="M6 9l6 6 6-6" /></Icone>
       </button>
-      {aberto && (
-        <div className="anterior__detalhe" id={detalhe}>
-          <div className="anterior__quem">
-            {f.motorista ? (
-              <span>Levado por <strong>{f.motorista.nome}</strong>{v.nome && ` · ${v.nome}${v.modelo ? ` ${v.modelo}` : ''}`}{v.placa && <> <span className="placa-mono">{v.placa}</span></>}</span>
-            ) : (
-              <span>{f.motivoCancelamento ? `Cancelado: ${f.motivoCancelamento}` : 'Cancelado antes de fechar com um motorista.'}</span>
-            )}
-            {pago && f.concluidoEm && (
-              <span className="anterior__quando">
-                Entregue em {diaMes(f.concluidoEm)} às {horaMinuto(f.concluidoEm)}
-                {avaliacoes.fase === 'pronto' && (minha ? ` · você deu nota ${minha.nota}` : ' · você não avaliou')}
-              </span>
-            )}
-          </div>
-          <Link to={`/cliente/fretes/novo?de=${f.id}`} className="botao botao--secundario">Pedir de novo</Link>
-        </div>
-      )}
+      {aberto && <DetalheDoAnterior f={f} id={detalhe} pago={pago} avaliacoes={avaliacoes} />}
     </li>
+  )
+}
+
+/** Quem levou (ou por que cancelou), quando chegou, a nota dada e pedir de novo. */
+function DetalheDoAnterior({ f, id, pago, avaliacoes }: { f: Frete; id: string; pago: boolean; avaliacoes: Recurso<Avaliacao[] | null> }) {
+  const v = veiculoDoFrete(f)
+  const minha = avaliacoes.fase === 'pronto' ? avaliacoes.dados?.find((a) => a.lado === 'CONTRATANTE') : undefined
+  return (
+    <div className="anterior__detalhe" id={id}>
+      <div className="anterior__quem">
+        {f.motorista ? (
+          <span>Levado por <strong>{f.motorista.nome}</strong>{v.nome && ` · ${v.nome}${v.modelo ? ` ${v.modelo}` : ''}`}{v.placa && <> <span className="placa-mono">{v.placa}</span></>}</span>
+        ) : (
+          <span>{f.motivoCancelamento ? `Cancelado: ${f.motivoCancelamento}` : 'Cancelado antes de fechar com um motorista.'}</span>
+        )}
+        {pago && f.concluidoEm && (
+          <span className="anterior__quando">
+            Entregue em {diaMes(f.concluidoEm)} às {horaMinuto(f.concluidoEm)}
+            {avaliacoes.fase === 'pronto' && (minha ? ` · você deu nota ${minha.nota}` : ' · você não avaliou')}
+          </span>
+        )}
+      </div>
+      <Link to={`/cliente/fretes/novo?de=${f.id}`} className="botao botao--secundario">Pedir de novo</Link>
+    </div>
   )
 }

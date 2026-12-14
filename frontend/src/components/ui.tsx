@@ -90,6 +90,7 @@ export function ErroCarga({ problema, tentarDeNovo }: { problema: Problema; tent
   return (
     <Aviso tom="perigo" titulo={problema.title} acao={<button type="button" className="botao botao--secundario" onClick={tentarDeNovo}>Tentar de novo</button>}>
       {problema.detail}
+      {problema.requestId && <span className="detalhe"> Código para o suporte: {problema.requestId.slice(0, 8)}.</span>}
     </Aviso>
   )
 }

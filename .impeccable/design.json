@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T17:30:00-03:00",
+  "title": "Design System: Fretaí",
+  "extensions": {
+    "colorMeta": {
+      "tinta-de-boleia": { "role": "primary", "displayName": "Tinta de Boleia", "canonical": "#1C1F24", "tonalRamp": ["#0E1013", "#1C1F24", "#2E333B", "#454B55", "#5B6270", "#8A8F98", "#C9CCD1", "#F2F0EA"] },
+      "faixa-amarela": { "role": "primary", "displayName": "Faixa Amarela", "canonical": "#FFC629", "tonalRamp": ["#5C4300", "#8A6500", "#B88700", "#E0A800", "#FFC629", "#FFD45E", "#FFE49A", "#FFF4D6"] },
+      "asfalto": { "role": "primary", "displayName": "Asfalto", "canonical": "#2A2F38", "tonalRamp": ["#0A0C0F", "#14171C", "#1E222A", "#2A2F38", "#3A404B", "#4A5160", "#6B7280", "#A3A9B5"] },
+      "verde-garantido": { "role": "secondary", "displayName": "Verde Garantido", "canonical": "#007A51", "tonalRamp": ["#00301F", "#004A31", "#006142", "#007A51", "#1F9E6C", "#2FBF84", "#8ADDB7", "#D6F5E6"] },
+      "laranja-de-alerta": { "role": "secondary", "displayName": "Laranja de Alerta", "canonical": "#C2410C", "tonalRamp": ["#4A1804", "#6E2306", "#962F08", "#C2410C", "#E0631F", "#FB8C4B", "#FDBF97", "#FEEADB"] },
+      "vermelho-de-perigo": { "role": "secondary", "displayName": "Vermelho de Perigo", "canonical": "#C92A2A", "tonalRamp": ["#4D0E0E", "#741616", "#9E1F1F", "#C92A2A", "#E64545", "#FF6B6B", "#FFA8A8", "#FFE3E3"] },
+      "azul-de-placa": { "role": "secondary", "displayName": "Azul de Placa", "canonical": "#1F5FAD", "tonalRamp": ["#0A2447", "#113769", "#184A8C", "#1F5FAD", "#3E7DCB", "#6EA8F0", "#A9CBF6", "#E1EDFC"] },
+      "papel-de-canhoto": { "role": "neutral", "displayName": "Papel de Canhoto", "canonical": "#FAFAF8", "tonalRamp": ["#14171C", "#2A2F3A", "#5B6270", "#8A8F98", "#C9C7C1", "#E6E4DF", "#F2F1EE", "#FAFAF8"] },
+      "superficie": { "role": "neutral", "displayName": "Superfície", "canonical": "#FFFFFF" },
+      "tinta-secundaria": { "role": "neutral", "displayName": "Tinta Secundária", "canonical": "#5B6270" },
+      "linha-divisoria": { "role": "neutral", "displayName": "Linha Divisória", "canonical": "#E6E4DF" },
+      "borda-de-campo": { "role": "neutral", "displayName": "Borda de Campo", "canonical": "#8A8F98" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Título da página pública e o número principal de uma tela. 3.5rem a partir de 1024 px." },
+      "headline": { "displayName": "Headline", "purpose": "H1 de tela e valor grande. 2.25rem a partir de 1024 px." },
+      "title": { "displayName": "Title", "purpose": "H2 de seção e cidade da rota grande. 1.75rem a partir de 1024 px." },
+      "title-small": { "displayName": "Title small", "purpose": "H3, cidade da rota no cartão e número no campo de valor. 1.375rem a partir de 1024 px." },
+      "body": { "displayName": "Body", "purpose": "Todo texto corrido." },
+      "label": { "displayName": "Label", "purpose": "Rótulo de campo, detalhe, chip de piso, selo." },
+      "caption": { "displayName": "Caption", "purpose": "Legenda do medidor, data do marco, km em miniatura." },
+      "mono": { "displayName": "Mono", "purpose": "Placa do veículo, CEP e copia-e-cola do Pix." }
+    },
+    "shadows": [
+      { "name": "cartao-claro", "value": "0 1px 2px rgb(28 31 36 / 0.06), 0 8px 24px rgb(28 31 36 / 0.08)", "purpose": "Todo cartão no tema claro; único elemento com elevação." },
+      { "name": "cartao-escuro", "value": "0 0 0 1px #2A2F3A", "purpose": "Todo cartão no tema escuro: contorno no lugar da sombra." }
+    ],
+    "motion": [
+      { "name": "curva", "value": "cubic-bezier(0.2, 0, 0, 1)", "purpose": "Curva única de todas as transições e do Motion (src/movimento.ts)." },
+      { "name": "dur-curta", "value": "150ms", "purpose": "Hover e pressionado de botão e campo." },
+      { "name": "dur-media", "value": "250ms", "purpose": "Medidor de garantia enchendo; indicador de escolha deslizando." },
+      { "name": "dur-rota", "value": "600ms", "purpose": "A pista abrindo da origem ao destino, uma vez só." },
+      { "name": "dur-pulso", "value": "1200ms", "purpose": "Esqueleto de carregamento; lento de propósito, é espera e não evento." }
+    ],
+    "breakpoints": [
+      { "name": "duas-colunas", "value": "900px" },
+      { "name": "desktop", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A ação principal da tela: tinta cheia em pílula de 48 px.",
+      "html": "<button class=\"ds-botao ds-botao--primario\">Enviar proposta</button>",
+      "css": ".ds-botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; font-family: var(--fonte-texto, 'Barlow', system-ui, sans-serif); font-size: 1rem; font-weight: 600; cursor: pointer; transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), border-color 150ms cubic-bezier(0.2, 0, 0, 1); } .ds-botao--primario { background: var(--cor-texto, #1C1F24); color: var(--cor-fundo, #FAFAF8); border-color: var(--cor-texto, #1C1F24); } .ds-botao--primario:hover { box-shadow: inset 0 0 0 1px var(--cor-fundo, #FAFAF8); } .ds-botao--primario:active { background: var(--cor-texto-secundario, #5B6270); border-color: var(--cor-texto-secundario, #5B6270); } .ds-botao:focus-visible { outline: 3px solid var(--cor-foco, #1F5FAD); outline-offset: 2px; }"
+    },
+    {
+      "name": "Botão secundário",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ação ao lado da principal: contorno na borda de campo.",
+      "html": "<button class=\"ds-botao-sec\">Ver a empresa</button>",
+      "css": ".ds-botao-sec { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 1px solid var(--cor-borda-campo, #8A8F98); border-radius: 999px; background: transparent; color: var(--cor-texto, #1C1F24); font-family: var(--fonte-texto, 'Barlow', system-ui, sans-serif); font-size: 1rem; font-weight: 600; cursor: pointer; transition: border-color 150ms cubic-bezier(0.2, 0, 0, 1); } .ds-botao-sec:hover { border-color: var(--cor-texto, #1C1F24); } .ds-botao-sec:active { background: var(--cor-linha, #E6E4DF); } .ds-botao-sec:focus-visible { outline: 3px solid var(--cor-foco, #1F5FAD); outline-offset: 2px; }"
+    },
+    {
+      "name": "Campo",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo com rótulo acima, raio 12, 48 px de altura.",
+      "html": "<label class=\"ds-campo\"><span class=\"ds-campo__rotulo\">CEP de coleta</span><input class=\"ds-campo__entrada\" placeholder=\"00000-000\" /></label>",
+      "css": ".ds-campo { display: grid; gap: 4px; font-family: var(--fonte-texto, 'Barlow', system-ui, sans-serif); } .ds-campo__rotulo { font-size: 0.875rem; font-weight: 500; color: var(--cor-texto-secundario, #5B6270); } .ds-campo__entrada { min-height: 48px; padding: 0 12px; border: 1px solid var(--cor-borda-campo, #8A8F98); border-radius: 12px; background: var(--cor-superficie, #FFFFFF); color: var(--cor-texto, #1C1F24); font: inherit; font-size: 1rem; } .ds-campo__entrada::placeholder { color: var(--cor-texto-secundario, #5B6270); opacity: 1; } .ds-campo__entrada:hover { border-color: var(--cor-texto, #1C1F24); } .ds-campo__entrada:focus-visible { outline: 3px solid var(--cor-foco, #1F5FAD); outline-offset: 2px; }"
+    },
+    {
+      "name": "Filtro (pílula)",
+      "kind": "chip",
+      "refersTo": "filter-chip",
+      "description": "Filtro e seletor de raio; selecionado vira tinta cheia.",
+      "html": "<div class=\"ds-filtros\"><button class=\"ds-filtro\" aria-pressed=\"true\">50 km</button><button class=\"ds-filtro\" aria-pressed=\"false\">100 km</button><button class=\"ds-filtro\" aria-pressed=\"false\">200 km</button></div>",
+      "css": ".ds-filtros { display: flex; flex-wrap: wrap; gap: 8px; } .ds-filtro { min-height: 48px; padding: 0 12px; border: 1px solid var(--cor-linha, #E6E4DF); border-radius: 999px; background: transparent; color: var(--cor-texto-secundario, #5B6270); font-family: var(--fonte-texto, 'Barlow', system-ui, sans-serif); font-size: 1rem; font-weight: 500; cursor: pointer; transition: color 250ms cubic-bezier(0.2, 0, 0, 1); } .ds-filtro:hover { border-color: var(--cor-borda-campo, #8A8F98); color: var(--cor-texto, #1C1F24); } .ds-filtro[aria-pressed=\"true\"] { background: var(--cor-texto, #1C1F24); border-color: var(--cor-texto, #1C1F24); color: var(--cor-fundo, #FAFAF8); } .ds-filtro:focus-visible { outline: 3px solid var(--cor-foco, #1F5FAD); outline-offset: 2px; }"
+    },
+    {
+      "name": "Cartão de frete com linha de rota",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Cartão (raio 16, sombra curta) com a assinatura: pista de asfalto, tracejado amarelo e km.",
+      "html": "<article class=\"ds-cartao\"><div class=\"ds-rota\"><div class=\"ds-rota__ponta\"><span class=\"ds-rota__cidade\">Campinas</span><span class=\"ds-rota__uf\">SP</span></div><div class=\"ds-rota__pista\"><span class=\"ds-rota__marco\">430 km</span></div><div class=\"ds-rota__ponta ds-rota__ponta--destino\"><span class=\"ds-rota__cidade\">Uberlândia</span><span class=\"ds-rota__uf\">MG</span></div></div><p class=\"ds-valor\"><span class=\"ds-valor__moeda\">R$</span>7.800</p><span class=\"ds-selo\">Pagamento garantido</span></article>",
+      "css": ".ds-cartao { display: grid; gap: 12px; padding: 16px; background: var(--cor-superficie, #FFFFFF); border-radius: 16px; box-shadow: var(--sombra-cartao, 0 1px 2px rgb(28 31 36 / 0.06), 0 8px 24px rgb(28 31 36 / 0.08)); color: var(--cor-texto, #1C1F24); font-family: var(--fonte-texto, 'Barlow', system-ui, sans-serif); } .ds-rota { display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, 1.2fr) minmax(0, 1fr); align-items: center; gap: 12px; } .ds-rota__ponta { display: grid; } .ds-rota__ponta--destino { text-align: right; } .ds-rota__cidade { font-family: var(--fonte-placa, 'Barlow Semi Condensed', 'Barlow', sans-serif); font-weight: 700; font-size: 1.125rem; line-height: 1.1; } .ds-rota__uf { color: var(--cor-texto-secundario, #5B6270); font-size: 0.875rem; } .ds-rota__pista { position: relative; height: 24px; border-radius: 4px; background-color: var(--cor-asfalto, #2A2F38); background-image: repeating-linear-gradient(90deg, var(--cor-faixa, #FFC629) 0 14px, transparent 14px 28px); background-size: calc(100% - 16px) 3px; background-position: center; background-repeat: no-repeat; } .ds-rota__marco { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 0 12px; border-radius: 4px; background: var(--cor-asfalto, #2A2F38); color: var(--cor-faixa, #FFC629); font-family: var(--fonte-placa, 'Barlow Semi Condensed', 'Barlow', sans-serif); font-weight: 700; font-size: 0.875rem; white-space: nowrap; } .ds-valor { margin: 0; font-family: var(--fonte-placa, 'Barlow Semi Condensed', 'Barlow', sans-serif); font-weight: 700; font-size: 1.75rem; line-height: 1.1; font-variant-numeric: tabular-nums; } .ds-valor__moeda { font-size: 0.55em; color: var(--cor-texto-secundario, #5B6270); margin-right: 4px; } .ds-selo { color: var(--cor-garantido, #007A51); font-size: 0.875rem; font-weight: 600; }"
+    },
+    {
+      "name": "Medidor de garantia",
+      "kind": "custom",
+      "refersTo": "medidor",
+      "description": "Retido · Adiantamento · Saldo: trilho de 4 px que enche em verde na ordem do dinheiro.",
+      "html": "<div class=\"ds-medidor\"><div class=\"ds-medidor__trecho\"><span class=\"ds-medidor__barra\"><span class=\"ds-medidor__ench\" style=\"transform: scaleX(1)\"></span></span><span class=\"ds-medidor__nome\">Retido</span><span class=\"ds-medidor__valor\">R$ 7.800</span></div><div class=\"ds-medidor__trecho\"><span class=\"ds-medidor__barra\"><span class=\"ds-medidor__ench\" style=\"transform: scaleX(1)\"></span></span><span class=\"ds-medidor__nome\">Adiantamento</span><span class=\"ds-medidor__valor\">R$ 3.900</span></div><div class=\"ds-medidor__trecho\"><span class=\"ds-medidor__barra\"><span class=\"ds-medidor__ench\" style=\"transform: scaleX(0)\"></span></span><span class=\"ds-medidor__nome\">Saldo</span><span class=\"ds-medidor__valor\">R$ 3.900</span></div></div>",
+      "css": ".ds-medidor { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; font-family: var(--fonte-texto, 'Barlow', system-ui, sans-serif); color: var(--cor-texto, #1C1F24); } .ds-medidor__trecho { display: grid; gap: 4px; } .ds-medidor__barra { display: block; height: 4px; border-radius: 4px; overflow: hidden; background: var(--cor-neutro-medidor, #E6E4DF); } .ds-medidor__ench { display: block; height: 100%; transform-origin: left center; background: var(--cor-garantido, #007A51); transition: transform 250ms cubic-bezier(0.2, 0, 0, 1); } .ds-medidor__nome { font-size: 0.75rem; color: var(--cor-texto-secundario, #5B6270); } .ds-medidor__valor { font-weight: 600; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Barra de baixo do motorista",
+      "kind": "nav",
+      "refersTo": "nav-motorista",
+      "description": "Quatro destinos, ícone sobre rótulo, alvo de 48 px.",
+      "html": "<nav class=\"ds-barra\"><a class=\"ds-barra__item\" aria-current=\"page\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 19h16M7 19V9l5-4 5 4v10\"/></svg>Fretes</a><a class=\"ds-barra__item\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><path d=\"M5 6h14M5 12h14M5 18h9\"/></svg>Meus fretes</a><a class=\"ds-barra__item\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><rect x=\"6\" y=\"3\" width=\"12\" height=\"18\" rx=\"2\"/><path d=\"M9 7h6M9 12h1M14 12h1M9 16h1M14 16h1\"/></svg>Calculadora</a><a class=\"ds-barra__item\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6\"/></svg>Perfil</a></nav>",
+      "css": ".ds-barra { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--cor-superficie, #1E222A); border-top: 1px solid var(--cor-linha, #2A2F3A); font-family: var(--fonte-texto, 'Barlow', system-ui, sans-serif); } .ds-barra__item { display: grid; justify-items: center; gap: 4px; min-height: 48px; padding: 8px 4px; color: var(--cor-texto-secundario, #A3A9B5); font-size: 0.75rem; font-weight: 500; text-decoration: none; transition: color 150ms cubic-bezier(0.2, 0, 0, 1); } .ds-barra__item:hover { color: var(--cor-texto, #F2F0EA); } .ds-barra__item[aria-current=\"page\"] { color: var(--cor-texto, #F2F0EA); font-weight: 600; } .ds-barra__item:focus-visible { outline: 3px solid var(--cor-foco, #FFC629); outline-offset: -3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Rodovia + cofre",
+    "overview": "A interface empresta a linguagem da sinalização rodoviária brasileira (asfalto, faixa tracejada, marco de quilômetro, placa) e a junta com a solidez de um app de banco quando o assunto é dinheiro. A estrada é a moldura: a rota de cada frete é desenhada como uma faixa de asfalto com tracejado amarelo e o km no meio. O cofre é a regra: o verde só aparece quando há dinheiro guardado ou liberado, e por isso vira um sinal em que se confia.\n\nFora dessas duas assinaturas, o sistema é sóbrio. Tinta sobre fundo, conteúdo em cartões arredondados, ações em pílula, uma cor de estado por vez e sempre no texto, nunca como fundo tingido. A temperatura é minimalista por decisão do dono do produto. A referência de forma (cartão e pílula) vem dos apps de entrega e corrida, para o motorista reconhecer o gesto. A cara vem da estrada.\n\nA densidade muda com quem usa. O motorista fica no celular, em tema escuro por padrão, com uma coluna, pouca coisa por tela e alvos de 48 px. A empresa fica no computador, em tema claro por padrão, com tabela, comparador lado a lado e alvos de no mínimo 40 px. Os dois temas foram aprovados pelo dono do produto em 2026-11-07, e trocar uma cor pede nova aprovação.",
+    "keyCharacteristics": [
+      "Amarelo só na rota (tracejado e km) e no foco do tema escuro.",
+      "Verde só para dinheiro garantido ou liberado.",
+      "Estado é cor de texto mais palavra, nunca fundo tingido.",
+      "Barlow em tudo. Semi Condensed em peso 700 para título, cidade e valor, como as placas.",
+      "Cartão com raio de 16 e pílula; canto de 4 só no que imita sinalização.",
+      "Todo contraste calculado pela fórmula WCAG 2.x e anotado em `frontend/src/styles/tokens.css`."
+    ],
+    "rules": [
+      { "name": "The Faixa Rule", "body": "O amarelo aparece em três lugares e mais nenhum: o tracejado da pista, o número do km e o foco no tema escuro. Ação principal, destaque e ícone nunca usam amarelo.", "section": "colors" },
+      { "name": "The Cofre Rule", "body": "Verde significa dinheiro guardado ou liberado. Sobra da calculadora, sucesso de formulário e \"tudo certo\" não usam verde: ficam na tinta.", "section": "colors" },
+      { "name": "The Texto-Não-Fundo Rule", "body": "Estado é a cor do texto mais uma palavra (\"Garantido\", \"Abaixo do piso\"). Nenhum estado ganha fundo tingido, faixa ou etiqueta colorida.", "section": "colors" },
+      { "name": "The Placa Rule", "body": "Cidade, valor e título usam Barlow Semi Condensed em 700. Valor em dinheiro usa sempre `tabular-nums`, e o \"R$\" fica em 55% do tamanho do número, na tinta secundária, para ler como unidade.", "section": "typography" },
+      { "name": "The Centavo Rule", "body": "Extrato e pagamentos mostram centavos, porque a soma tem de bater com as linhas. No resto do app o valor aparece redondo.", "section": "typography" },
+      { "name": "The One-Card Rule", "body": "Só o cartão tem elevação. Botão, campo, chip e menu não ganham sombra. O hover do botão primário é um anel interno de 1 px na cor do fundo, não sombra.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** passar toda cor, tamanho, raio e duração por `var(--...)` de `tokens.css`. Nenhuma regra digita valor.",
+      "**Do** calcular e anotar o contraste de todo par novo de texto e fundo, nos dois temas.",
+      "**Do** usar o tema escuro como padrão do motorista e o claro como padrão da empresa.",
+      "**Do** dar contexto a todo valor em dinheiro (piso, média, parte de quê) e mostrar \"R$\" a 55% do número, na tinta secundária.",
+      "**Do** manter o movimento só onde ele conta algo: a pista abrindo, o medidor enchendo na ordem do dinheiro, o indicador deslizando, a lista chegando em cascata. Com movimento reduzido no sistema, tudo aparece pronto.",
+      "**Do** escrever em estado vazio e de erro o próximo passo."
+    ],
+    "donts": [
+      "**Don't** usar o amarelo da faixa fora da pista, do km e do foco no escuro, inclusive na ação principal.",
+      "**Don't** usar verde para nada que não seja dinheiro garantido ou liberado.",
+      "**Don't** pintar fundo de estado (etiqueta, faixa ou aviso colorido). Estado é a cor do texto.",
+      "**Don't** desenhar a placa Mercosul, os marcos em asfalto como moldura ou os avisos com fundo colorido da rota \"Placa\", que o dono do produto descartou por ser carregada.",
+      "**Don't** usar gradiente roxo ou azul, ilustração 3D de bonequinho, caminhão de desenho animado ou glassmorphism.",
+      "**Don't** pôr números de tração, depoimentos ou logos de cliente: nenhum existe.",
+      "**Don't** animar em loop nem fazer número \"contar\"."
+    ]
+  }
+}

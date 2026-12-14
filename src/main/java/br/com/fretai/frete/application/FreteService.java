@@ -8,12 +8,15 @@ import br.com.fretai.frete.application.dto.SolicitarFreteRequest;
 import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.EnderecoFrete;
 import br.com.fretai.frete.domain.EventosFrete;
+import br.com.fretai.frete.domain.FiltroBusca;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.GarantiaDoFrete;
+import br.com.fretai.frete.domain.IdentidadeDoMotorista;
 import br.com.fretai.frete.domain.PropostaRepository;
 import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.shared.exception.AcessoNegadoException;
+import br.com.fretai.shared.exception.IdentidadeNecessariaException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
@@ -47,12 +50,16 @@ public class FreteService {
     private final PropostaRepository propostaRepository;
     private final PreparacaoFrete preparacao;
     private final GarantiaDoFrete garantia;
+    private final IdentidadeDoMotorista identidade;
+    private final DocumentosEmDia documentos;
+    private final HabilitacaoAntt habilitacao;
     private final ApplicationEventPublisher eventos;
 
     public FreteService(FreteRepository freteRepository, ClienteRepository clienteRepository,
                         MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
                         PropostaRepository propostaRepository, PreparacaoFrete preparacao,
-                        GarantiaDoFrete garantia, ApplicationEventPublisher eventos) {
+                        GarantiaDoFrete garantia, IdentidadeDoMotorista identidade,
+                        DocumentosEmDia documentos, HabilitacaoAntt habilitacao, ApplicationEventPublisher eventos) {
         this.freteRepository = freteRepository;
         this.clienteRepository = clienteRepository;
         this.motoristaRepository = motoristaRepository;
@@ -60,6 +67,9 @@ public class FreteService {
         this.propostaRepository = propostaRepository;
         this.preparacao = preparacao;
         this.garantia = garantia;
+        this.identidade = identidade;
+        this.documentos = documentos;
+        this.habilitacao = habilitacao;
         this.eventos = eventos;
     }
 
@@ -75,15 +85,32 @@ public class FreteService {
                 request.nomeDestinatario(), request.telefoneDestinatario(),
                 request.descricaoCarga(), request.pesoKg(), request.valor(), request.dataColeta(),
                 request.categoriaVeiculo(), request.tipoCarga());
+        frete.definirExigenciaDeRosto(request.exigirRostoNaSaida());
         preparacao.completar(frete, request.dataColeta());
         Frete salvo = freteRepository.save(frete);
         eventos.publishEvent(new EventosFrete.FretePublicado(salvo.getId()));
         return FreteResponse.de(salvo);
     }
 
+    /** Quem não pode ver recebe o mesmo 404 de um frete que não existe: a resposta não confirma que ele existe. */
     @Transactional(readOnly = true)
     public FreteResponse buscar(UUID freteId, UsuarioLogado quem) {
-        return FreteResponse.de(carregar(freteId), quem);
+        Frete frete = carregar(freteId);
+        if (!podeVer(frete, quem)) {
+            throw new RecursoNaoEncontradoException("Frete não encontrado.");
+        }
+        return FreteResponse.de(frete, quem);
+    }
+
+    /**
+     * Quem participa (ou administra) vê o frete em qualquer situação; o motorista que mandou proposta vê que
+     * ele fechou ou foi cancelado; os demais, só a vitrine. Antes, qualquer conta logada abria qualquer frete,
+     * com placa, motorista, carga, valor e rota: o mapa de quem está na estrada.
+     */
+    private boolean podeVer(Frete frete, UsuarioLogado quem) {
+        return quem.isAdmin() || frete.ehContratante(quem) || frete.ehMotoristaDoFrete(quem)
+                || FiltroBusca.STATUS_VISIVEIS.contains(frete.getStatus())
+                || propostaRepository.existsByFreteIdAndMotoristaId(frete.getId(), quem.id());
     }
 
     /** Os fretes que um cliente pediu; quem pode ver a lista o controller já conferiu. */
@@ -92,8 +119,11 @@ public class FreteService {
         return freteRepository.findByClienteId(clienteId, pageable).map(FreteResponse::de);
     }
 
+    /** A vitrine é de todos; fretes fechados, em viagem ou cancelados, só o administrador lista por situação. */
     @Transactional(readOnly = true)
     public Page<FreteResponse> listarPorStatus(StatusFrete status, Pageable pageable, UsuarioLogado quem) {
+        exigir(quem.isAdmin() || FiltroBusca.STATUS_VISIVEIS.contains(status),
+                "Fora da vitrine, só quem participa vê o frete. Seus fretes estão em Meus fretes.");
         return freteRepository.findByStatus(status, pageable).map(f -> FreteResponse.de(f, quem));
     }
 
@@ -140,11 +170,16 @@ public class FreteService {
         Motorista motorista = motoristaRepository.findById(motoristaId)
                 .filter(Motorista::isAtivo)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Motorista não encontrado."));
+        if (!identidade.podeNegociar(motoristaId)) {
+            throw new IdentidadeNecessariaException(IdentidadeNecessariaException.PARA_O_MOTORISTA);
+        }
+        documentos.exigir(motoristaId, true);
         Veiculo veiculo = veiculoId == null ? null : veiculoRepository.findById(veiculoId)
                 .filter(v -> v.pertenceA(motoristaId))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Veículo não encontrado."));
         Autor autor = new Autor(motoristaId, motorista.getPapel());
         FreteResponse aceito = transicionar(freteId, frete -> {
+            habilitacao.exigir(frete, motorista, true);
             propostaRepository.save(frete.aceitarPeloValorAnunciado(motorista, veiculo, autor));
             preparacao.reavaliarPreco(frete);
         });
@@ -156,7 +191,36 @@ public class FreteService {
     public FreteResponse iniciarTransporte(UUID freteId, UsuarioLogado quem) {
         return transicionar(freteId, frete -> {
             exigir(quem.isAdmin() || frete.ehMotoristaDoFrete(quem), "Só o motorista do frete inicia o transporte.");
-            frete.iniciarTransporte(Autor.de(quem));
+            String observacao = null;
+            // Fora de ACEITO quem responde é a máquina de estados, logo abaixo.
+            if (frete.isExigirRostoNaSaida() && !quem.isAdmin() && frete.getStatus() == StatusFrete.ACEITO) {
+                if (!identidade.saidaConferida(freteId, quem.id())) {
+                    throw new RegraNegocioException("Este frete pede a conferência do rosto na saída. "
+                            + "Tire a selfie antes de iniciar.");
+                }
+                observacao = "Rosto conferido na saída.";
+            }
+            frete.iniciarTransporte(Autor.de(quem), observacao);
+            eventos.publishEvent(new EventosFrete.TransporteIniciado(freteId));
+        });
+    }
+
+    /**
+     * A selfie da saída não bateu (ou o serviço caiu) e o contratante, que está vendo o motorista, libera na mão.
+     * A viagem começa em nome dele, e o adiantamento sai pelo mesmo evento de sempre.
+     */
+    @Transactional
+    public FreteResponse liberarSaida(UUID freteId, UsuarioLogado quem) {
+        return transicionar(freteId, frete -> {
+            exigir(frete.ehContratante(quem), "Só quem contratou o frete libera a saída.");
+            if (!frete.isExigirRostoNaSaida()) {
+                throw new RegraNegocioException("Este frete não pede a conferência do rosto na saída.");
+            }
+            // Fora de ACEITO quem responde é a máquina de estados, logo abaixo.
+            if (frete.getStatus() == StatusFrete.ACEITO && !identidade.saidaNaoConferida(freteId)) {
+                throw new RegraNegocioException("Só dá para liberar a saída depois de uma conferência do rosto que falhou.");
+            }
+            frete.iniciarTransporte(Autor.de(quem), "Saída liberada pelo contratante, sem conferência facial.");
             eventos.publishEvent(new EventosFrete.TransporteIniciado(freteId));
         });
     }

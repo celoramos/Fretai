@@ -60,6 +60,9 @@ public class Pagamento {
     @JoinColumn(name = "motorista_id")
     private Motorista motorista;
 
+    @Column(name = "chave_pix_destino", length = 77)
+    private String chavePixDestino;
+
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valorTotal;
 
@@ -121,6 +124,7 @@ public class Pagamento {
         this.contratanteEmpresa = frete.getEmpresa();
         this.contratanteCliente = frete.getCliente();
         this.motorista = Objects.requireNonNull(frete.getMotorista(), "O frete ainda não tem motorista.");
+        this.chavePixDestino = motorista.getChavePix();
         this.valorTotal = valorTotal;
         this.valorAdiantamento = valorTotal.multiply(adiantamentoPercentual).divide(CEM, 2, RoundingMode.HALF_UP);
         this.valorSaldo = valorTotal.subtract(valorAdiantamento);
@@ -205,6 +209,15 @@ public class Pagamento {
     public UUID getId() {return id;}
     public Frete getFrete() {return frete;}
     public Motorista getMotorista() {return motorista;}
+
+    /**
+     * Para onde vão o adiantamento e o saldo: a chave que o motorista tinha quando a cobrança foi gerada.
+     * Trocar a chave depois (uma sessão roubada, por exemplo) não desvia o dinheiro deste frete. Cobranças
+     * de antes desta coluna não a têm e seguem com a chave atual.
+     */
+    public String chavePixParaTransferir() {
+        return chavePixDestino != null ? chavePixDestino : motorista.getChavePix();
+    }
     public BigDecimal getValorTotal() {return valorTotal;}
     public BigDecimal getValorAdiantamento() {return valorAdiantamento;}
     public BigDecimal getValorSaldo() {return valorSaldo;}

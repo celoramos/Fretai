@@ -2,6 +2,7 @@ package br.com.fretai.reputacao.application;
 
 import br.com.fretai.empresa.domain.Empresa;
 import br.com.fretai.empresa.domain.EmpresaRepository;
+import br.com.fretai.frete.application.HabilitacaoAntt;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.StatusFrete;
@@ -12,6 +13,7 @@ import br.com.fretai.reputacao.application.dto.PerfilMotoristaResponse;
 import br.com.fretai.reputacao.domain.Avaliacao;
 import br.com.fretai.reputacao.domain.AvaliacaoRepository;
 import br.com.fretai.reputacao.domain.DocumentosVerificados;
+import br.com.fretai.reputacao.domain.RostoConferido;
 import br.com.fretai.reputacao.domain.MediaNotas;
 import br.com.fretai.reputacao.domain.PontualidadePagamentos;
 import br.com.fretai.shared.exception.ConflitoException;
@@ -21,7 +23,9 @@ import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.usuario.domain.MotoristaRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
@@ -42,17 +46,22 @@ public class ReputacaoService {
     private final MotoristaRepository motoristaRepository;
     private final ObjectProvider<PontualidadePagamentos> pontualidade;
     private final ObjectProvider<DocumentosVerificados> documentos;
+    private final ObjectProvider<RostoConferido> rosto;
+    private final HabilitacaoAntt habilitacao;
 
     public ReputacaoService(AvaliacaoRepository avaliacaoRepository, FreteRepository freteRepository,
                             EmpresaRepository empresaRepository, MotoristaRepository motoristaRepository,
                             ObjectProvider<PontualidadePagamentos> pontualidade,
-                            ObjectProvider<DocumentosVerificados> documentos) {
+                            ObjectProvider<DocumentosVerificados> documentos,
+                            ObjectProvider<RostoConferido> rosto, HabilitacaoAntt habilitacao) {
         this.avaliacaoRepository = avaliacaoRepository;
         this.freteRepository = freteRepository;
         this.empresaRepository = empresaRepository;
         this.motoristaRepository = motoristaRepository;
         this.pontualidade = pontualidade;
         this.documentos = documentos;
+        this.rosto = rosto;
+        this.habilitacao = habilitacao;
     }
 
     @Transactional
@@ -97,9 +106,11 @@ public class ReputacaoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Motorista não encontrado."));
         MediaNotas notas = avaliacaoRepository.media(Avaliacao.TipoAvaliado.MOTORISTA, motoristaId);
         List<String> verificados = documentos.getIfAvailable(() -> id -> List.of()).doMotorista(motoristaId);
+        Optional<Instant> rostoDesde = rosto.getIfAvailable(() -> id -> Optional.empty()).desde(motoristaId);
         return new PerfilMotoristaResponse(motorista.getId(), motorista.getNome(), motorista.getCriadoEm(),
                 arredondar(notas.media()), notas.quantidade(),
-                freteRepository.countByMotoristaIdAndStatusIn(motoristaId, CONCLUIDOS), verificados);
+                freteRepository.countByMotoristaIdAndStatusIn(motoristaId, CONCLUIDOS), verificados,
+                rostoDesde.isPresent(), rostoDesde.orElse(null), habilitacao.de(motorista).habilitado());
     }
 
     private static Double arredondar(Double media) {

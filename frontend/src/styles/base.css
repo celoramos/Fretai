@@ -29,6 +29,17 @@ button, a, [role="tab"], select, input[type="range"] {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+/* Segurar o dedo num botão não seleciona o rótulo nem abre o menu de copiar, como num app instalado.
+   Só controle: endereço, valor, placa e código Pix continuam selecionáveis, porque são conteúdo. */
+button, [role="button"], [role="tab"], .filtro, .escolha, .pilula-nav, .nav-inferior__item {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* App do motorista: a página não estica além do topo nem recarrega ao puxar. O "puxar para atualizar"
+   do Chrome recarregava a tela no meio da lista, e o elástico do iOS arrastava a barra de baixo. */
+html:has(.app-motorista) { overscroll-behavior-y: none; }
 
 /* Foco global, só para teclado. O anel fica afastado do controle: contrasta com a superfície e com o botão. */
 :focus { outline: none; }

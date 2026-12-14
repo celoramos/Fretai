@@ -101,7 +101,36 @@ PUT {{base}}/api/motoristas/{{motoristaId}}/chave-pix
 Authorization: Bearer {{tokenMotorista}}
 Content-Type: application/json
 
-{"chavePix": "joao@estrada.dev"}
+{"chavePix": "joao@estrada.dev", "senhaAtual": "senhaForte1"}
+
+### 7.1 Cadastro facial: a foto da CNH e três quadros da selfie. Sem ele o motorista não manda proposta (422 IDENTIDADE_NECESSARIA).
+### Com o provedor falso (o padrão fora do compose), o rosto sempre bate e a resposta é APROVADA.
+### Com o serviço de rosto de verdade, mande uma CNH e uma selfie reais: esta imagem de exemplo não tem rosto.
+POST {{base}}/api/motoristas/{{motoristaId}}/identidade
+Authorization: Bearer {{tokenMotorista}}
+Content-Type: multipart/form-data; boundary=rosto
+
+--rosto
+Content-Disposition: form-data; name="cnh"; filename="cnh.png"
+Content-Type: image/png
+
+< ./arquivos/foto.png
+--rosto
+Content-Disposition: form-data; name="quadros"; filename="quadro-1.png"
+Content-Type: image/png
+
+< ./arquivos/foto.png
+--rosto
+Content-Disposition: form-data; name="quadros"; filename="quadro-2.png"
+Content-Type: image/png
+
+< ./arquivos/foto.png
+--rosto
+Content-Disposition: form-data; name="quadros"; filename="quadro-3.png"
+Content-Type: image/png
+
+< ./arquivos/foto.png
+--rosto--
 
 ### 8. Motorista busca fretes num raio de 100 km de onde está (São Paulo)
 GET {{base}}/api/fretes/busca?origemLat=-23.5505&origemLng=-46.6333&raioKm=100&tipoVeiculo=CARRETA&carroceria=SIDER&exigeRastreador=AMBOS

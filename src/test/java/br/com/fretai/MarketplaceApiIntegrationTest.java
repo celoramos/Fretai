@@ -165,6 +165,42 @@ class MarketplaceApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("Exigência do rosto na saída: a empresa marca ao publicar, muda na edição e trava depois da proposta")
+    void exigenciaDeRostoNaSaida() throws Exception {
+        String empresaId = cadastrarEmpresa("51515151000113", "EMBARCADOR", "51827364955", "rosto.empresa@email.com");
+        RequestPostProcessor embarcador = Login.como(mvc, "rosto.empresa@email.com");
+
+        String freteId = JsonPath.read(mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(embarcador)
+                                .contentType(MediaType.APPLICATION_JSON).content(freteJson("8500.00", false, true)))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.exigirRostoNaSaida").value(true))
+                        .andReturn().getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(put("/api/fretes/{id}", freteId).with(embarcador).contentType(MediaType.APPLICATION_JSON)
+                        .content(freteJson("8500.00", false, false)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exigirRostoNaSaida").value(false));
+
+        String motoristaId = cadastrarMotorista("62938475047", "rosto.motorista@email.com", "ROS1T23");
+        RequestPostProcessor motorista = Login.como(mvc, "rosto.motorista@email.com");
+        String veiculoId = JsonPath.read(mvc.perform(post("/api/motoristas/{id}/veiculos", motoristaId).with(motorista)
+                                .contentType(MediaType.APPLICATION_JSON).content(veiculoJson("ROS2T34", 7)))
+                        .andExpect(status().isCreated())
+                        .andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(post("/api/fretes/{id}/propostas", freteId).with(motorista).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"veiculoId": "%s", "valor": 8400.00, "adiantamentoPercentual": 20, "prazoEntrega": "2099-03-14"}
+                                """.formatted(veiculoId)))
+                .andExpect(status().isCreated());
+
+        mvc.perform(put("/api/fretes/{id}", freteId).with(embarcador).contentType(MediaType.APPLICATION_JSON)
+                        .content(freteJson("8500.00", false, true)))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/fretes/{id}", freteId).with(embarcador))
+                .andExpect(jsonPath("$.exigirRostoNaSaida").value(false));
+    }
+
+    @Test
     @DisplayName("Ordenar por campo inexistente → 400, não 500")
     void ordenacaoInvalida() throws Exception {
         mvc.perform(get("/api/empresas").param("sort", "naoExiste")
@@ -214,13 +250,17 @@ class MarketplaceApiIntegrationTest {
     }
 
     private static String freteJson(String valor, boolean aCombinar) {
+        return freteJson(valor, aCombinar, false);
+    }
+
+    private static String freteJson(String valor, boolean aCombinar, boolean exigirRosto) {
         return """
                 {"coleta":  {"cep": "01001-000", "numero": "100", "latitude": -23.55, "longitude": -46.63},
                  "entrega": {"cep": "20040-002", "numero": "50", "latitude": -22.90, "longitude": -43.17},
                  "descricaoCarga": "Soja a granel", "especieCarga": "Soja", "tipoCargaAntt": "GRANEL_SOLIDO",
                  "pesoKg": 37000, "valor": %s, "valorACombinar": %s, "dataColeta": "2099-03-10",
                  "veiculosAceitos": ["BITREM"], "carroceriasAceitas": ["GRANELEIRO"],
-                 "exigeRastreador": true, "complemento": false}
-                """.formatted(valor, aCombinar);
+                 "exigeRastreador": true, "complemento": false, "exigirRostoNaSaida": %s}
+                """.formatted(valor, aCombinar, exigirRosto);
     }
 }

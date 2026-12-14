@@ -6,6 +6,7 @@ import br.com.fretai.endereco.domain.GeocodificacaoGateway;
 import br.com.fretai.shared.exception.ConflitoException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
+import br.com.fretai.shared.seguranca.ConfirmadorIdentidade;
 import br.com.fretai.shared.seguranca.IdentidadeGoogle;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.shared.seguranca.VerificadorGoogle;
@@ -17,10 +18,12 @@ import br.com.fretai.usuario.application.dto.ChavePixRequest;
 import br.com.fretai.usuario.application.dto.ClienteResponse;
 import br.com.fretai.usuario.application.dto.MotoristaResponse;
 import br.com.fretai.usuario.application.dto.PreferenciasMotoristaRequest;
+import br.com.fretai.usuario.application.dto.RegulatorioMotoristaRequest;
 import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.ClienteRepository;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.usuario.domain.MotoristaCadastrado;
+import br.com.fretai.usuario.domain.MotoristaDesativado;
 import br.com.fretai.usuario.domain.MotoristaRepository;
 import br.com.fretai.usuario.domain.UsuarioRepository;
 import java.util.Locale;
@@ -43,11 +46,14 @@ public class UsuarioService {
     private final ApplicationEventPublisher eventos;
     private final EnderecoGateway enderecoGateway;
     private final GeocodificacaoGateway geocodificacaoGateway;
+    private final ConfirmadorIdentidade confirmador;
 
     public UsuarioService(UsuarioRepository usuarioRepository, ClienteRepository clienteRepository,
                           MotoristaRepository motoristaRepository, PasswordEncoder passwordEncoder,
                           VerificadorGoogle verificadorGoogle, ApplicationEventPublisher eventos,
-                          EnderecoGateway enderecoGateway, GeocodificacaoGateway geocodificacaoGateway) {
+                          EnderecoGateway enderecoGateway, GeocodificacaoGateway geocodificacaoGateway,
+                          ConfirmadorIdentidade confirmador) {
+        this.confirmador = confirmador;
         this.usuarioRepository = usuarioRepository;
         this.clienteRepository = clienteRepository;
         this.motoristaRepository = motoristaRepository;
@@ -143,6 +149,7 @@ public class UsuarioService {
     @Transactional
     public void desativarMotorista(UUID motoristaId) {
         carregarMotorista(motoristaId).desativar();
+        eventos.publishEvent(new MotoristaDesativado(motoristaId));
     }
 
     @Transactional
@@ -153,8 +160,17 @@ public class UsuarioService {
     }
 
     @Transactional
+    public MotoristaResponse definirRegulatorio(UUID motoristaId, RegulatorioMotoristaRequest request) {
+        Motorista motorista = carregarMotorista(motoristaId);
+        motorista.definirRegulatorio(request.categoriaAntt(), request.enquadramentoFiscal());
+        return MotoristaResponse.de(motorista);
+    }
+
+    @Transactional
     public MotoristaResponse definirChavePix(UUID motoristaId, ChavePixRequest request) {
         Motorista motorista = carregarMotorista(motoristaId);
+        // A prova é do dono da conta: nem uma sessão roubada nem um administrador mudam para onde vai o Pix.
+        confirmador.confirmar(motoristaId, request.senhaAtual(), request.credencialGoogle());
         motorista.definirChavePix(request.chavePix());
         return MotoristaResponse.de(motorista);
     }

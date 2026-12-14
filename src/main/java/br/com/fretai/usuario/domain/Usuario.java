@@ -102,6 +102,19 @@ public abstract class Usuario {
         this.senhaHash = senhaHash;
     }
 
+    /**
+     * A conta passa a entrar só pelo Google. Usado quando o dono do e-mail entra com o Google numa conta que
+     * alguém criou com senha: sem o e-mail confirmado no cadastro, essa senha pode ser de outra pessoa.
+     */
+    public void removerSenha() {
+        this.senhaHash = null;
+    }
+
+    /** A conta está ligada a esta conta Google? O sub nunca sai da entidade. */
+    public boolean ehContaGoogle(String sub) {
+        return googleSub != null && googleSub.equals(sub);
+    }
+
     public void vincularGoogle(String sub) {
         if (googleSub != null && !googleSub.equals(sub)) {
             throw new IllegalStateException("Esta conta já está ligada a outra conta Google.");

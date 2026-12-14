@@ -107,6 +107,8 @@
      filtro e seletor é pílula, que se acha com o polegar. */
   --raio-cartao: 16px;
   --raio-pilula: 999px;
+  /* Moldura da selfie: uma elipse do tamanho da caixa, onde cabe um rosto de frente. É geometria, não canto. */
+  --raio-oval: 50%;
   /* Sombra curta e uma longa, da cor do texto: o cartão sai do fundo claro sem borda. */
   --sombra-cartao: 0 1px 2px rgb(28 31 36 / 0.06), 0 8px 24px rgb(28 31 36 / 0.08);
 

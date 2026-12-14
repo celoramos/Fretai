@@ -45,7 +45,7 @@ export function RotaLinha({
   empilhada?: boolean
 }) {
   const reduzido = useReducedMotion()
-  const classe = ['rota', grande && 'rota--grande', empilhada && 'rota--empilhada', pontas !== 'cidade' && 'rota--leve'].filter(Boolean).join(' ')
+  const classe = classeDaRota(grande, empilhada, pontas)
   return (
     <motion.div className={classe} initial={reduzido ? false : 'fechada'} whileInView="aberta" viewport={{ once: true, amount: 0.8 }}>
       <div className="rota__ponta rota__ponta--origem" aria-hidden="true">
@@ -62,11 +62,27 @@ export function RotaLinha({
       <motion.div variants={destino} className="rota__ponta rota__ponta--destino" aria-hidden="true">
         <PontaTexto endereco={entrega} pontas={pontas} />
       </motion.div>
-      <span className="visualmente-oculto">
-        De {nomeDaPonta(coleta, pontas === 'cidade' ? 'cidade' : 'bairro-cidade')} para {nomeDaPonta(entrega, pontas === 'cidade' ? 'cidade' : 'bairro-cidade')}
-        {distanciaKm != null ? `, ${estimada ? 'cerca de ' : ''}${quilometros(distanciaKm)}` : ''}
-      </span>
+      <RotaLida coleta={coleta} entrega={entrega} distanciaKm={distanciaKm} estimada={estimada} pontas={pontas} />
     </motion.div>
+  )
+}
+
+const classeDaRota = (grande: boolean, empilhada: boolean, pontas: Pontas) =>
+  ['rota', grande && 'rota--grande', empilhada && 'rota--empilhada', pontas !== 'cidade' && 'rota--leve'].filter(Boolean).join(' ')
+
+/** A rota por extenso, para o leitor de tela: a pista desenhada fica escondida dele. */
+function RotaLida({ coleta, entrega, distanciaKm, estimada, pontas }: {
+  coleta: Endereco
+  entrega: Endereco
+  distanciaKm: number | null
+  estimada?: boolean | null
+  pontas: Pontas
+}) {
+  return (
+    <span className="visualmente-oculto">
+      De {nomeDaPonta(coleta, pontas === 'cidade' ? 'cidade' : 'bairro-cidade')} para {nomeDaPonta(entrega, pontas === 'cidade' ? 'cidade' : 'bairro-cidade')}
+      {distanciaKm != null ? `, ${estimada ? 'cerca de ' : ''}${quilometros(distanciaKm)}` : ''}
+    </span>
   )
 }
 

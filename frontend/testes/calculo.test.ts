@@ -17,11 +17,12 @@ describe('"Esse frete paga a viagem?"', () => {
   })
 
   it('sem contar a volta, o diesel é o de uma perna só', () => {
-    perto(calcularViagem({ ...canvas, voltaVazio: false })!.diesel, 15.13)
+    perto(calcularViagem({ ...canvas, voltaVazio: false })?.diesel ?? null, 15.13)
   })
 
   it('pedágio e outros custos entram no custo; custo maior que o valor dá sobra negativa (a tela diz "Falta")', () => {
-    const conta = calcularViagem({ ...canvas, pedagio: 18.4, outros: 400 })!
+    const conta = calcularViagem({ ...canvas, pedagio: 18.4, outros: 400 })
+    assert.ok(conta)
     perto(conta.pedagioEOutros, 418.4)
     perto(conta.custo, 448.66)
     perto(conta.sobra, -68.66)
@@ -34,13 +35,14 @@ describe('"Esse frete paga a viagem?"', () => {
   })
 
   it('sem o valor do frete, o custo sai e a sobra fica em branco', () => {
-    const conta = calcularViagem({ ...canvas, valor: null })!
+    const conta = calcularViagem({ ...canvas, valor: null })
+    assert.ok(conta)
     perto(conta.custo, 30.26)
     assert.equal(conta.sobra, null)
     assert.equal(conta.porKm, null)
   })
 
   it('custo extra negativo ou ilegível conta como zero, em vez de baratear a viagem', () => {
-    perto(calcularViagem({ ...canvas, pedagio: -50, outros: Number.NaN })!.custo, 30.26)
+    perto(calcularViagem({ ...canvas, pedagio: -50, outros: Number.NaN })?.custo ?? null, 30.26)
   })
 })

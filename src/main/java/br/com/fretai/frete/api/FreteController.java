@@ -144,6 +144,12 @@ public class FreteController {
         return freteService.iniciarTransporte(id, quem);
     }
 
+    /** O contratante libera a saída depois de uma selfie que não bateu. */
+    @PostMapping("/{id}/saida/liberacao")
+    public FreteResponse liberarSaida(@PathVariable UUID id, @AuthenticationPrincipal UsuarioLogado quem) {
+        return freteService.liberarSaida(id, quem);
+    }
+
     @PostMapping("/{id}/conclusao")
     public FreteResponse concluirEntrega(@PathVariable UUID id, @AuthenticationPrincipal UsuarioLogado quem) {
         return freteService.concluirEntrega(id, quem);

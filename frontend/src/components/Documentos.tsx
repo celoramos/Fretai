@@ -81,6 +81,15 @@ export function DocumentosDoMotorista({ freteId, motoristaId }: { freteId: strin
   )
 }
 
+const dataBr = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR')
+
+/** Verificado com validade mostra até quando vale; vencido aparece como vencido, e não como verificado. */
+function situacaoParaContratante(d: Documento) {
+  if (!d.verificado) return 'ainda não verificado'
+  if (d.vencido && d.validoAte) return `vencido em ${dataBr(d.validoAte)}`
+  return d.validoAte ? `verificado pelo Fretaí, válido até ${dataBr(d.validoAte)}` : 'verificado pelo Fretaí'
+}
+
 /** Quem contratou vê os documentos do motorista que aceitou e abre um por vez. Cada "Abrir" gera um link novo. */
 export function DocumentosParaContratante({ freteId, status, nomes }: { freteId: string; status: StatusFrete; nomes: Record<string, string> }) {
   const visivel = CONTRATANTE_VE.includes(status)
@@ -125,7 +134,7 @@ export function DocumentosParaContratante({ freteId, status, nomes }: { freteId:
             {docs.map((d) => (
               <li key={d.id} className="documentos__item">
                 <span className="documentos__tipo">{rotuloDocumento(d.tipo)}</span>
-                <span className={d.verificado ? 'doc doc--ok' : 'detalhe'}>{d.verificado ? 'verificado pelo Fretaí' : 'ainda não verificado'}</span>
+                <span className={d.vencido ? 'doc doc--recusado' : d.verificado ? 'doc doc--ok' : 'detalhe'}>{situacaoParaContratante(d)}</span>
                 <button type="button" className="botao botao--secundario" disabled={abrindo === d.id} onClick={() => abrir(d)}>
                   {abrindo === d.id ? 'Abrindo…' : 'Abrir'}
                 </button>

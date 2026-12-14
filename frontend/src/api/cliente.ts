@@ -18,9 +18,14 @@ export function comoProblema(falha: unknown, titulo = 'Erro'): Problema {
   return falha instanceof ErroApi ? falha.problema : { title: titulo, detail: falha instanceof Error ? falha.message : String(falha), status: 0 }
 }
 
+/** Sessão corrompida ou armazenamento bloqueado (aba anônima, cota cheia) vira "sem sessão", não tela branca. */
 export function lerSessao(): Tokens | null {
-  const bruto = localStorage.getItem(CHAVE_SESSAO)
-  return bruto ? (JSON.parse(bruto) as Tokens) : null
+  try {
+    const bruto = localStorage.getItem(CHAVE_SESSAO)
+    return bruto ? (JSON.parse(bruto) as Tokens) : null
+  } catch {
+    return null
+  }
 }
 
 export function gravarSessao(tokens: Tokens | null) {
@@ -45,8 +50,14 @@ async function transportar(metodo: Metodo, caminho: string, corpo?: unknown, tok
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: corpo === undefined ? undefined : arquivo ? corpo : JSON.stringify(corpo),
+    // Na estrada a resposta pode nunca chegar: sem prazo, o botão ficava em "Enviando…" para sempre.
+    // Foto sobe devagar no 3G, por isso o prazo dela é maior.
+    signal: AbortSignal.timeout(arquivo ? PRAZO_ARQUIVO_MS : PRAZO_MS),
   })
 }
+
+const PRAZO_MS = 20_000
+const PRAZO_ARQUIVO_MS = 60_000
 
 async function lerProblema(resposta: Response): Promise<Problema> {
   try {
@@ -56,11 +67,12 @@ async function lerProblema(resposta: Response): Promise<Problema> {
       codigo: corpo.codigo, email: corpo.email, nome: corpo.nome,
     }
   } catch {
-    return {
-      title: 'Sem resposta da API',
-      detail: `O servidor respondeu ${resposta.status}. Confira se a API está rodando em localhost:8080.`,
-      status: resposta.status,
-    }
+    // Resposta sem corpo de problema: veio do proxy ou de uma queda, não da regra de negócio.
+    return resposta.status === 429
+      ? { title: 'Muitas tentativas', detail: 'Espere alguns minutos e tente de novo.', status: 429 }
+      : resposta.status >= 500
+        ? { title: 'O Fretaí está com problema agora', detail: 'Não foi culpa sua. Tente de novo em alguns minutos.', status: resposta.status }
+        : { title: 'Não deu certo', detail: 'Tente de novo. Se continuar, saia e entre de novo no app.', status: resposta.status }
   }
 }
 
@@ -91,12 +103,13 @@ export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown): 
       const novos = await renovar()
       if (novos) resposta = await transportar(metodo, caminho, corpo, novos.accessToken)
     }
-  } catch {
-    throw new ErroApi({
-      title: 'Sem conexão',
-      detail: 'Não foi possível falar com o Fretaí. Confira o sinal e tente de novo.',
-      status: 0,
-    })
+  } catch (falha) {
+    // Prazo estourado é diferente de sem rede: o pedido pode ter chegado. Quem cria algo (frete, proposta)
+    // confere antes de mandar de novo, para não criar duas vezes.
+    const demorou = falha instanceof DOMException && falha.name === 'TimeoutError'
+    throw new ErroApi(demorou
+      ? { title: 'Demorou demais', detail: metodo === 'GET' ? 'O sinal está fraco. Tente de novo.' : 'O sinal está fraco e não deu para saber se chegou. Confira antes de mandar de novo.', status: 0 }
+      : { title: 'Sem conexão', detail: 'Não foi possível falar com o Fretaí. Confira o sinal e tente de novo.', status: 0 })
   }
   if (!resposta.ok) throw new ErroApi(await lerProblema(resposta))
   if (resposta.status === 204) return undefined as T

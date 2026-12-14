@@ -42,6 +42,15 @@ class FreteTest {
     }
 
     @Test
+    @DisplayName("O aviso de frete de volta fica com a hora do primeiro; o segundo não muda nada")
+    void avisoDeRetornoUmaVez() {
+        java.time.Instant primeiro = java.time.Instant.parse("2026-12-14T11:00:00Z");
+        frete.registrarAvisoDeRetorno(primeiro);
+        frete.registrarAvisoDeRetorno(primeiro.plusSeconds(3600));
+        assertEquals(primeiro, frete.getRetornoAvisadoEm());
+    }
+
+    @Test
     @DisplayName("Fluxo feliz: PUBLICADO → PROPOSTA_ENVIADA → ACEITO → EM_TRANSITO → ENTREGUE → PAGO")
     void fluxoCompleto() {
         frete.aceitarPeloValorAnunciado(motorista, null, AUTOR);
@@ -206,5 +215,46 @@ class FreteTest {
         String coleta = frete.getPontoColeta().getEnderecoCompleto();
         assertEquals("Praça da Sé, nº 100 (Sala 3) - Sé, São Paulo/SP - CEP: 01001-000 [Ref: Próximo à Catedral]", coleta);
         assertTrue(frete.getPontoEntrega().getEnderecoCompleto().contains("Rio de Janeiro/RJ"));
+    }
+
+    @Nested
+    @DisplayName("Exigência do rosto na saída")
+    class ExigenciaDeRosto {
+
+        @Test
+        @DisplayName("Começa desligada")
+        void comecaDesligada() {
+            assertFalse(frete.isExigirRostoNaSaida());
+        }
+
+        @Test
+        @DisplayName("Enquanto publicado, o contratante liga e desliga")
+        void mudaEnquantoPublicado() {
+            frete.definirExigenciaDeRosto(true);
+            assertTrue(frete.isExigirRostoNaSaida());
+
+            frete.definirExigenciaDeRosto(false);
+            assertFalse(frete.isExigirRostoNaSaida());
+        }
+
+        @Test
+        @DisplayName("Depois da primeira proposta não muda mais: o motorista propôs sabendo dela")
+        void naoMudaDepoisDaProposta() {
+            frete.receberProposta(AUTOR);
+
+            RegraNegocioException erro = assertThrows(RegraNegocioException.class,
+                    () -> frete.definirExigenciaDeRosto(true));
+
+            assertEquals("A exigência do rosto na saída não muda depois da primeira proposta.", erro.getMessage());
+            assertFalse(frete.isExigirRostoNaSaida());
+        }
+
+        @Test
+        @DisplayName("Depois da proposta, repetir o mesmo valor não é mudança")
+        void mesmoValorDepoisDaPropostaPassa() {
+            frete.receberProposta(AUTOR);
+
+            assertDoesNotThrow(() -> frete.definirExigenciaDeRosto(false));
+        }
     }
 }

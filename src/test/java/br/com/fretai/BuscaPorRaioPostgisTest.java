@@ -28,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.junit.jupiter.Container;
@@ -55,6 +56,7 @@ class BuscaPorRaioPostgisTest {
     @Autowired private BuscaFretes buscaFretes;
     @Autowired private FreteRepository freteRepository;
     @Autowired private EmpresaRepository empresaRepository;
+    @Autowired private JdbcTemplate jdbc;
 
     private static final Coordenadas CAMPINAS = new Coordenadas(-22.9056, -47.0608);
     private static final Coordenadas SAO_PAULO = new Coordenadas(-23.5505, -46.6333);
@@ -66,7 +68,8 @@ class BuscaPorRaioPostgisTest {
 
     @BeforeEach
     void publicar() {
-        freteRepository.deleteAll();
+        // Todo frete nasce com um evento na trilha de auditoria, que não se apaga em cascata pelo JPA.
+        jdbc.execute("TRUNCATE frete CASCADE");
         Empresa empresa = empresaRepository.findAll().stream().findFirst()
                 .orElseGet(() -> empresaRepository.save(Fixtures.embarcador()));
         deCampinas = freteRepository.save(frete(empresa, CAMPINAS, Set.of(), null)).getId();

@@ -10,6 +10,7 @@ import br.com.fretai.endereco.domain.GeocodificacaoGateway;
 import br.com.fretai.frete.application.dto.EnderecoRequest;
 import br.com.fretai.frete.application.dto.FreteResponse;
 import br.com.fretai.frete.application.dto.SolicitarFreteRequest;
+import br.com.fretai.frete.domain.DocumentosDoMotorista;
 import br.com.fretai.frete.domain.EventosFrete;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.PropostaRepository;
@@ -19,6 +20,7 @@ import br.com.fretai.veiculo.domain.VeiculoRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.GarantiaDoFrete;
+import br.com.fretai.frete.domain.IdentidadeDoMotorista;
 import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.rota.domain.Rota;
 import br.com.fretai.rota.domain.RotaGateway;
@@ -33,7 +35,9 @@ import br.com.fretai.usuario.domain.MotoristaRepository;
 import br.com.fretai.usuario.domain.CategoriaVeiculo;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -63,6 +67,7 @@ class FreteServiceTest {
     @Mock private ApplicationEventPublisher eventos;
     @Mock private AvaliacaoPrecoFrete avaliacaoPreco;
     @Mock private GarantiaDoFrete garantia;
+    @Mock private IdentidadeDoMotorista identidade;
 
     private FreteService freteService;
 
@@ -74,9 +79,24 @@ class FreteServiceTest {
         freteService = new FreteService(freteRepository, clienteRepository, motoristaRepository,
                 veiculoRepository, propostaRepository,
                 new PreparacaoFrete(enderecoGateway, geocodificacaoGateway, rotaGateway, calendarioService,
-                        new BigDecimal("20"), avaliacaoPreco), garantia, eventos);
+                        new BigDecimal("20"), avaliacaoPreco), garantia, identidade,
+                new DocumentosEmDia(semDocumentos), new HabilitacaoAntt(motoristaRepository, semDocumentos, identidade, false),
+                eventos);
         cliente = new Cliente("52998224725", "Carlos Silva", "carlos@email.com", "hash", "11999998888");
     }
+
+    /** Nenhum vencido e nenhum em dia: estes testes não são sobre documentos. */
+    private final DocumentosDoMotorista semDocumentos = new DocumentosDoMotorista() {
+        @Override
+        public List<String> vencidos(UUID motoristaId) {
+            return List.of();
+        }
+
+        @Override
+        public Set<String> emDia(UUID motoristaId) {
+            return Set.of();
+        }
+    };
 
     private SolicitarFreteRequest pedido(String cepOrigem, String cepDestino) {
         return pedido(cepOrigem, cepDestino, Fixtures.DIA_COMUM, new BigDecimal("180.00"));
@@ -87,7 +107,7 @@ class FreteServiceTest {
                 new EnderecoRequest(cepOrigem, "100", "Sala 3", "Próximo à Catedral"),
                 new EnderecoRequest(cepDestino, "50", null, null),
                 "Ana Pereira", "21977776666", "Caixa de peças", new BigDecimal("12"), valor, dataColeta,
-                CategoriaVeiculo.UTILITARIO, TipoCarga.CAIXAS);
+                CategoriaVeiculo.UTILITARIO, TipoCarga.CAIXAS, false);
     }
 
     private void diaComum() {
@@ -211,6 +231,7 @@ class FreteServiceTest {
         Motorista motorista = new Motorista("11144477735", "Marcos", "m@email.com", "hash",
                 "11988887777", CategoriaVeiculo.VAN, "ABC1234");
         when(motoristaRepository.findById(motoristaId)).thenReturn(Optional.of(motorista));
+        when(identidade.podeNegociar(motoristaId)).thenReturn(true);
         when(freteRepository.findById(freteId)).thenReturn(Optional.of(frete));
         when(freteRepository.saveAndFlush(frete)).thenReturn(frete);
 

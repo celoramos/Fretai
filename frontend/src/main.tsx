@@ -21,7 +21,10 @@ import { ProvedorSessao } from './sessao'
 // As rotas continuam declaradas em <Routes> dentro do App, abaixo desta rota curinga.
 const roteador = createBrowserRouter([{ path: '*', element: <App /> }])
 
-createRoot(document.getElementById('root')!).render(
+const raiz = document.getElementById('root')
+if (!raiz) throw new Error('O index.html precisa do elemento #root para montar o app.')
+
+createRoot(raiz).render(
   <StrictMode>
     <ProvedorSessao>
       {/* reducedMotion="user": com movimento reduzido no sistema, o Motion corta deslocamento e escala e mantém só opacidade. */}

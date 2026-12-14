@@ -1,0 +1,150 @@
+package br.com.fretai.frete.domain;
+
+import br.com.fretai.endereco.domain.Coordenadas;
+import br.com.fretai.shared.exception.RegraNegocioException;
+import br.com.fretai.shared.seguranca.Papel;
+import br.com.fretai.support.Fixtures;
+import br.com.fretai.usuario.domain.CategoriaVeiculo;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@DisplayName("Estadia (Lei 11.442/2007, art. 11)")
+class EstadiaTest {
+
+    private static final Autor MOTORISTA = new Autor(UUID.randomUUID(), Papel.MOTORISTA);
+    private static final Estadia.Condicoes CONDICOES = new Estadia.Condicoes(new BigDecimal("2.50"), 5, 1.0);
+    private static final Instant CHEGADA = Instant.parse("2026-12-14T10:00:00Z");
+    /** Longe de qualquer endereço de teste: só vale onde o endereço não tem coordenadas. */
+    private static final Coordenadas AQUI = new Coordenadas(-12.97, -38.51);
+
+    private static Estadia comCapacidade(String kg) {
+        Estadia e = Estadia.vazia();
+        e.fixarCondicoes(kg == null ? null : new BigDecimal(kg), Estadia.BaseCapacidade.VEICULO, CONDICOES);
+        return e;
+    }
+
+    private static Estadia.Parada parado(Estadia e, Duration tempo) {
+        return e.calcular(CHEGADA, CHEGADA.plus(tempo), null);
+    }
+
+    @Nested
+    @DisplayName("Conta")
+    class Conta {
+
+        @Test
+        @DisplayName("Dentro das 5 h livres não há estadia")
+        void dentroDaFranquia() {
+            Estadia.Parada p = parado(comCapacidade("30000"), Duration.ofHours(4).plusMinutes(59));
+            assertEquals(299, p.minutos());
+            assertEquals(0, p.horasCobradas());
+            assertEquals(0, new BigDecimal("0.00").compareTo(p.valor()));
+        }
+
+        @Test
+        @DisplayName("Hora começada conta inteira: 5h01 já cobra uma hora")
+        void fracaoContaInteira() {
+            Estadia.Parada p = parado(comCapacidade("30000"), Duration.ofHours(5).plusMinutes(1));
+            assertEquals(1, p.horasCobradas());
+            assertEquals(new BigDecimal("75.00"), p.valor());
+        }
+
+        @Test
+        @DisplayName("Carreta de 30 t parada 8h20: 4 horas além da franquia, R$ 300,00")
+        void exemploDaLei() {
+            Estadia.Parada p = parado(comCapacidade("30000"), Duration.ofHours(8).plusMinutes(20));
+            assertEquals(4, p.horasCobradas());
+            assertEquals(new BigDecimal("300.00"), p.valor());
+        }
+
+        @Test
+        @DisplayName("Ainda parado: conta até agora, sem saída")
+        void emAndamento() {
+            Estadia.Parada p = comCapacidade("14000").calcular(CHEGADA, null, CHEGADA.plus(Duration.ofHours(6)));
+            assertNull(p.saida());
+            assertEquals(1, p.horasCobradas());
+            assertEquals(new BigDecimal("35.00"), p.valor());
+        }
+
+        @Test
+        @DisplayName("Sem capacidade nem peso, mostra o tempo e não inventa valor")
+        void semCapacidade() {
+            Estadia.Parada p = parado(comCapacidade(null), Duration.ofHours(7));
+            assertEquals(2, p.horasCobradas());
+            assertNull(p.valor());
+        }
+    }
+
+    @Nested
+    @DisplayName("Chegada no frete")
+    class Chegada {
+
+        @Test
+        @DisplayName("Aceito: marca a coleta, fixa a capacidade do tamanho e a saída fecha a espera")
+        void coleta() {
+            Frete frete = Fixtures.fretePendente();
+            frete.aceitarPeloValorAnunciado(Fixtures.motorista(CategoriaVeiculo.UTILITARIO), null, MOTORISTA);
+            int eventos = frete.getEventos().size();
+
+            frete.registrarChegada(AQUI, CONDICOES, MOTORISTA);
+
+            Estadia e = frete.getEstadia();
+            assertNotNull(e.getChegadaColetaEm());
+            assertEquals(Estadia.BaseCapacidade.CATEGORIA, e.getBase());
+            assertEquals(0, new BigDecimal("700").compareTo(e.getCapacidadeKg()));
+            assertEquals(5, e.getFranquiaHoras());
+            assertEquals(eventos + 1, frete.getEventos().size());
+            assertEquals(StatusFrete.ACEITO, frete.getEventos().getLast().getStatusNovo());
+
+            frete.iniciarTransporte(MOTORISTA);
+            assertNotNull(e.coleta(Instant.now()).saida());
+        }
+
+        @Test
+        @DisplayName("Em trânsito: marca a entrega; a segunda marcação é recusada")
+        void entrega() {
+            Frete frete = Fixtures.fretePendente();
+            frete.aceitarPeloValorAnunciado(Fixtures.motorista(CategoriaVeiculo.UTILITARIO), null, MOTORISTA);
+            frete.iniciarTransporte(MOTORISTA);
+
+            frete.registrarChegada(AQUI, CONDICOES, MOTORISTA);
+
+            assertNull(frete.getEstadia().getChegadaColetaEm());
+            assertNotNull(frete.getEstadia().getChegadaEntregaEm());
+            RegraNegocioException erro = assertThrows(RegraNegocioException.class,
+                    () -> frete.registrarChegada(AQUI, CONDICOES, MOTORISTA));
+            assertTrue(erro.getMessage().contains("já foi registrada"));
+        }
+
+        @Test
+        @DisplayName("Frete ainda sem motorista não tem chegada")
+        void semMotorista() {
+            Frete frete = Fixtures.fretePendente();
+            assertThrows(RegraNegocioException.class, () -> frete.registrarChegada(AQUI, CONDICOES, MOTORISTA));
+        }
+
+        @Test
+        @DisplayName("Longe do endereço da coleta: recusa e diz a distância")
+        void longeDoEndereco() {
+            Frete frete = new Frete(Fixtures.cliente(),
+                    new EnderecoFrete(Fixtures.enderecoSaoPaulo(), "100", null, null, new Coordenadas(-23.5503898, -46.633081)),
+                    new EnderecoFrete(Fixtures.enderecoRioDeJaneiro(), "50", null, null),
+                    "Ana Pereira", "21977776666", "Caixas", new BigDecimal("12.00"), new BigDecimal("180.00"),
+                    Fixtures.DIA_COMUM, CategoriaVeiculo.UTILITARIO, TipoCarga.CAIXAS);
+            frete.aceitarPeloValorAnunciado(Fixtures.motorista(CategoriaVeiculo.UTILITARIO), null, MOTORISTA);
+
+            RegraNegocioException erro = assertThrows(RegraNegocioException.class,
+                    () -> frete.registrarChegada(new Coordenadas(-23.56, -46.65), CONDICOES, MOTORISTA));
+            assertTrue(erro.getMessage().contains("km do endereço de coleta"), erro.getMessage());
+
+            frete.registrarChegada(new Coordenadas(-23.5510, -46.6335), CONDICOES, MOTORISTA);
+            assertNotNull(frete.getEstadia().getChegadaColetaEm());
+        }
+    }
+}

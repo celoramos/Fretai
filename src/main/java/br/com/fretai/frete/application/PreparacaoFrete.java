@@ -10,6 +10,7 @@ import br.com.fretai.frete.domain.EnderecoFrete;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.rota.domain.RotaGateway;
 import br.com.fretai.shared.exception.RegraNegocioException;
+import br.com.fretai.veiculo.domain.Veiculo;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -59,6 +60,11 @@ public class PreparacaoFrete {
         return geocodificacaoGateway.localizar(endereco, null)
                 .orElseThrow(() -> new RegraNegocioException("Não foi possível localizar o CEP " + cep
                         + " no mapa. Informe latitude e longitude."));
+    }
+
+    /** Proposta abaixo do piso ANTT não chega ao outro lado. */
+    public void conferirProposta(Frete frete, BigDecimal valor, Veiculo veiculo) {
+        avaliacaoPreco.conferirProposta(frete, valor, veiculo);
     }
 
     /** Refaz piso e alertas com o caminhão e o valor do aceite. */

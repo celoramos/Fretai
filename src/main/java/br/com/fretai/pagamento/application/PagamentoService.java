@@ -3,6 +3,7 @@ package br.com.fretai.pagamento.application;
 import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
+import br.com.fretai.frete.domain.OcorrenciaRepository;
 import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.pagamento.application.dto.PagamentoResponse;
 import br.com.fretai.pagamento.domain.EventosPagamento;
@@ -56,11 +57,14 @@ public class PagamentoService {
     private final GatewayPagamento gateway;
     private final ApplicationEventPublisher eventos;
     private final Duration prazoCobranca;
+    private final OcorrenciaRepository ocorrenciaRepository;
 
     public PagamentoService(PagamentoRepository pagamentoRepository, WebhookRecebidoRepository webhookRepository,
                             FreteRepository freteRepository, GatewayPagamento gateway,
                             ApplicationEventPublisher eventos,
-                            @Value("${fretai.pagamento.prazo-cobranca}") Duration prazoCobranca) {
+                            @Value("${fretai.pagamento.prazo-cobranca}") Duration prazoCobranca,
+                            OcorrenciaRepository ocorrenciaRepository) {
+        this.ocorrenciaRepository = ocorrenciaRepository;
         this.pagamentoRepository = pagamentoRepository;
         this.webhookRepository = webhookRepository;
         this.freteRepository = freteRepository;
@@ -183,7 +187,7 @@ public class PagamentoService {
         String transferencia = null;
         if (pagamento.getValorAdiantamento().signum() > 0) {
             transferencia = gateway.transferirPix(new GatewayPagamento.Transferencia(pagamento.getId().toString(),
-                    pagamento.getValorAdiantamento(), pagamento.getMotorista().getChavePix(),
+                    pagamento.getValorAdiantamento(), pagamento.chavePixParaTransferir(),
                     "Adiantamento do frete " + pagamento.getFrete().getId()));
         }
         pagamento.registrarAdiantamento(transferencia);
@@ -224,11 +228,12 @@ public class PagamentoService {
     public boolean liberarSaldo(UUID pagamentoId) {
         Pagamento pagamento = pagamentoRepository.findById(pagamentoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Pagamento não encontrado."));
-        if (!pagamento.saldoPodeSair(Instant.now())) {
+        if (!pagamento.saldoPodeSair(Instant.now())
+                || ocorrenciaRepository.existsByFreteIdAndResolvidaEmIsNull(pagamento.getFrete().getId())) {
             return false;
         }
         String transferencia = gateway.transferirPix(new GatewayPagamento.Transferencia(pagamento.getId().toString(),
-                pagamento.getValorSaldo(), pagamento.getMotorista().getChavePix(),
+                pagamento.getValorSaldo(), pagamento.chavePixParaTransferir(),
                 "Saldo do frete " + pagamento.getFrete().getId()));
         pagamento.registrarSaldo(transferencia);
         Frete frete = pagamento.getFrete();

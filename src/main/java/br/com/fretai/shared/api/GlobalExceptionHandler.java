@@ -4,6 +4,7 @@ import br.com.fretai.shared.exception.AcessoNegadoException;
 import br.com.fretai.shared.exception.CadastroNecessarioException;
 import br.com.fretai.shared.exception.ConflitoException;
 import br.com.fretai.shared.exception.CredenciaisInvalidasException;
+import br.com.fretai.shared.exception.IdentidadeNecessariaException;
 import br.com.fretai.shared.exception.MuitasTentativasException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
@@ -12,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
@@ -53,6 +55,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problema.setProperty("codigo", "CADASTRO_NECESSARIO");
         problema.setProperty("email", e.getEmail());
         problema.setProperty("nome", e.getNome());
+        return problema;
+    }
+
+    @ExceptionHandler(IdentidadeNecessariaException.class)
+    ProblemDetail identidadeNecessaria(IdentidadeNecessariaException e) {
+        ProblemDetail problema = problema(HttpStatus.UNPROCESSABLE_CONTENT, "Rosto não conferido", e.getMessage());
+        problema.setProperty("codigo", "IDENTIDADE_NECESSARIA");
         return problema;
     }
 
@@ -187,8 +196,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     ProblemDetail erroInesperado(Exception e) {
         log.error("Erro inesperado", e);
-        return problema(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno",
+        ProblemDetail problema = problema(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno",
                 "Algo deu errado do nosso lado. Tente de novo em instantes.");
+        // O código da requisição liga o que o usuário viu à linha do log.
+        problema.setProperty("requestId", MDC.get(IdDaRequisicaoFilter.CHAVE_MDC));
+        return problema;
     }
 
     private static ProblemDetail problema(HttpStatus status, String titulo, String detalhe) {

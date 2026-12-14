@@ -102,7 +102,7 @@ class CanhotoIntegrationTest {
                 .andReturn().getResponse().getContentAsString(), "$.id");
         RequestPostProcessor motorista = Login.como(mvc, "entrega@email.com");
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"31432098870\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"31432098870\", \"senhaAtual\": \"senhaForte1\"}"));
         String veiculoId = JsonPath.read(mvc.perform(post("/api/motoristas/{id}/veiculos", motoristaId).with(motorista)
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"placa": "CAN2B22", "categoria": "CAMINHAO", "rntrc": "12345678", "tipo": "CARRETA", "carroceria": "SIDER",

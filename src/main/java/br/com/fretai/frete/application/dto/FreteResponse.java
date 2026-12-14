@@ -4,6 +4,7 @@ import br.com.fretai.empresa.domain.Empresa;
 import br.com.fretai.empresa.domain.TipoEmpresa;
 import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.frete.domain.EnderecoFrete;
+import br.com.fretai.frete.domain.Estadia;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.frete.domain.TipoCarga;
@@ -52,6 +53,7 @@ public record FreteResponse(
         Set<TipoCarroceria> carroceriasAceitas,
         boolean exigeRastreador,
         boolean complemento,
+        boolean exigirRostoNaSaida,
         boolean publicadoPorAgenciador,
         LocalDate dataColeta,
         boolean feriado,
@@ -67,7 +69,8 @@ public record FreteResponse(
         Instant criadoEm,
         Instant aceitoEm,
         Instant concluidoEm,
-        Instant pagoEm) {
+        Instant pagoEm,
+        EstadiaResponse estadia) {
 
     public record Pessoa(UUID id, String nome) {
     }
@@ -81,6 +84,42 @@ public record FreteResponse(
      */
     public record Preco(BigDecimal pisoMinimo, Integer eixosConsiderados, Boolean coeficientesDeExemplo,
                         boolean abaixoDoPiso, boolean acimaDaMedia, BigDecimal mediaRotaPorKm) {
+    }
+
+    /**
+     * Tempo parado na coleta e na entrega. Só para quem participa do frete.
+     *
+     * @param capacidadeKg nula quando não há capacidade nem peso: aí só o tempo aparece
+     * @param total        nulo sem capacidade
+     */
+    public record EstadiaResponse(ParadaResponse coleta, ParadaResponse entrega, BigDecimal capacidadeKg,
+                                  Estadia.BaseCapacidade baseCapacidade, BigDecimal valorToneladaHora,
+                                  Integer franquiaHoras, BigDecimal total) {
+
+        static EstadiaResponse de(Frete frete, Instant agora) {
+            Estadia e = frete.getEstadia();
+            ParadaResponse coleta = ParadaResponse.de(e.coleta(agora));
+            ParadaResponse entrega = ParadaResponse.de(e.entrega(frete.getConcluidoEm(), agora));
+            if (coleta == null && entrega == null) {
+                return null;
+            }
+            BigDecimal total = e.getCapacidadeKg() == null ? null
+                    : valorOuZero(coleta).add(valorOuZero(entrega));
+            return new EstadiaResponse(coleta, entrega, e.getCapacidadeKg(), e.getBase(), e.getValorToneladaHora(),
+                    e.getFranquiaHoras(), total);
+        }
+
+        private static BigDecimal valorOuZero(ParadaResponse p) {
+            return p == null || p.valor() == null ? BigDecimal.ZERO : p.valor();
+        }
+    }
+
+    /** @param saida nula enquanto o motorista ainda está parado; minutos e valor contam até agora */
+    public record ParadaResponse(Instant chegada, Instant saida, long minutos, int horasCobradas, BigDecimal valor) {
+
+        static ParadaResponse de(Estadia.Parada p) {
+            return p == null ? null : new ParadaResponse(p.chegada(), p.saida(), p.minutos(), p.horasCobradas(), p.valor());
+        }
     }
 
     public record EmpresaResumo(UUID id, String razaoSocial, String nomeFantasia, TipoEmpresa tipo) {
@@ -139,8 +178,10 @@ public record FreteResponse(
                 frete.getStatus().getDescricao(),
                 frete.getCliente() == null ? null : new Pessoa(frete.getCliente().getId(), frete.getCliente().getNome()),
                 e == null ? null : new EmpresaResumo(e.getId(), e.getRazaoSocial(), e.getNomeFantasia(), e.getTipo()),
-                m == null ? null : new MotoristaResumo(m.getId(), m.getNome(), m.getTipoVeiculo(), m.getPlaca()),
-                v == null ? null : new VeiculoResumo(v.getId(), v.getPlaca(), v.getCategoria(), v.getModelo(),
+                // Quem não participa não vê quem leva nem o que foi combinado: placa e nome do motorista diziam
+                // quem está na estrada com que carga.
+                m == null || !completo ? null : new MotoristaResumo(m.getId(), m.getNome(), m.getTipoVeiculo(), m.getPlaca()),
+                v == null || !completo ? null : new VeiculoResumo(v.getId(), v.getPlaca(), v.getCategoria(), v.getModelo(),
                         v.getTipo(), v.getCarroceria(), v.getNumeroEixos(), v.isRastreador()),
                 completo ? EnderecoResponse.de(frete.getPontoColeta()) : EnderecoResponse.publico(frete.getPontoColeta()),
                 completo ? EnderecoResponse.de(frete.getPontoEntrega()) : EnderecoResponse.publico(frete.getPontoEntrega()),
@@ -160,6 +201,7 @@ public record FreteResponse(
                 Set.copyOf(frete.getCarroceriasAceitas()),
                 frete.isExigeRastreador(),
                 frete.isComplemento(),
+                frete.isExigirRostoNaSaida(),
                 frete.isPublicadoPorAgenciador(),
                 frete.getDataColeta(),
                 frete.isFeriado(),
@@ -167,15 +209,16 @@ public record FreteResponse(
                 frete.isDomingo(),
                 frete.getDistanciaKm(),
                 frete.getDistanciaEstimada(),
-                frete.getValorAcordado(),
-                frete.getAdiantamentoPercentual(),
-                frete.getPrazoEntrega(),
+                completo ? frete.getValorAcordado() : null,
+                completo ? frete.getAdiantamentoPercentual() : null,
+                completo ? frete.getPrazoEntrega() : null,
                 new Preco(frete.getPisoMinimo(), frete.getPisoEixos(), frete.getPisoExemplo(),
                         frete.isAlertaAbaixoPiso(), frete.isAlertaAcimaMedia(), frete.getMediaRotaPorKm()),
-                frete.getMotivoCancelamento(),
+                completo ? frete.getMotivoCancelamento() : null,
                 frete.getCriadoEm(),
                 frete.getAceitoEm(),
                 frete.getConcluidoEm(),
-                frete.getPagoEm());
+                frete.getPagoEm(),
+                completo ? EstadiaResponse.de(frete, Instant.now()) : null);
     }
 }

@@ -167,6 +167,13 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<!-- mvnw spring-boot:run é desenvolvimento: PSP e rosto falsos, link de senha no log.
+					     O jar sem profile não sobe com isso (ValidadorConfiguracaoProducao). -->
+					<profiles>
+						<profile>dev</profile>
+					</profiles>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

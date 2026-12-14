@@ -40,22 +40,7 @@ export function DadosEmpresa() {
 
       <Cartao id="titulo-vitrine" titulo="Como o motorista vê a empresa">
         <Reputacao nome={nome} perfil={perfil ?? undefined} />
-        {perfil && (
-          <dl className="ficha">
-            <div><dt>Desde</dt><dd>{mesAno(perfil.naPlataformaDesde)}</dd></div>
-            <div><dt>Fretes</dt><dd>{perfil.fretesPublicados} publicados, {perfil.fretesConcluidos} concluídos</dd></div>
-            <div>
-              <dt>Avaliações</dt>
-              <dd>{perfil.quantidadeAvaliacoes === 0 || perfil.mediaNotas == null ? 'nenhuma ainda'
-                : `${perfil.quantidadeAvaliacoes}, média ${perfil.mediaNotas.toFixed(1).replace('.', ',')}`}</dd>
-            </div>
-            <div>
-              <dt>Em dia</dt>
-              <dd>{perfil.percentualSaldosPagosEmDia == null ? 'nenhum saldo pago ainda'
-                : `${Math.round(perfil.percentualSaldosPagosEmDia)}% dos saldos pagos no prazo, em ${perfil.cobrancasConsideradas} ${perfil.cobrancasConsideradas === 1 ? 'cobrança' : 'cobranças'}`}</dd>
-            </div>
-          </dl>
-        )}
+        {perfil && <FichaDoPerfil perfil={perfil} />}
         <p className="campo__ajuda">É a linha que acompanha cada frete da empresa na busca do motorista.</p>
       </Cartao>
 
@@ -70,6 +55,25 @@ export function DadosEmpresa() {
         <p className="campo__ajuda">Razão social e CNPJ vêm da Receita Federal e não mudam por aqui.</p>
       </Cartao>
     </div>
+  )
+}
+
+function FichaDoPerfil({ perfil }: { perfil: PerfilEmpresa }) {
+  return (
+    <dl className="ficha">
+      <div><dt>Desde</dt><dd>{mesAno(perfil.naPlataformaDesde)}</dd></div>
+      <div><dt>Fretes</dt><dd>{perfil.fretesPublicados} publicados, {perfil.fretesConcluidos} concluídos</dd></div>
+      <div>
+        <dt>Avaliações</dt>
+        <dd>{perfil.quantidadeAvaliacoes === 0 || perfil.mediaNotas == null ? 'nenhuma ainda'
+          : `${perfil.quantidadeAvaliacoes}, média ${perfil.mediaNotas.toFixed(1).replace('.', ',')}`}</dd>
+      </div>
+      <div>
+        <dt>Em dia</dt>
+        <dd>{perfil.percentualSaldosPagosEmDia == null ? 'nenhum saldo pago ainda'
+          : `${Math.round(perfil.percentualSaldosPagosEmDia)}% dos saldos pagos no prazo, em ${perfil.cobrancasConsideradas} ${perfil.cobrancasConsideradas === 1 ? 'cobrança' : 'cobranças'}`}</dd>
+      </div>
+    </dl>
   )
 }
 
@@ -105,16 +109,7 @@ function Contato({ empresa, aoSalvar }: { empresa: Empresa; aoSalvar: (nova: Emp
   return (
     <Cartao id="titulo-contato" titulo="Nome e contato">
       <form className="perfil__form" onSubmit={salvar} noValidate>
-        <Campo id="nome-fantasia" rotulo="Nome fantasia" erro={erro('nomeFantasia')} ajuda="Aparece nos fretes no lugar da razão social. Em branco, vale a razão social.">
-          <input id="nome-fantasia" className="campo__entrada" maxLength={255} autoComplete="organization" value={nomeFantasia}
-            onChange={(e) => setNomeFantasia(e.target.value)} aria-invalid={erro('nomeFantasia') ? true : undefined}
-            aria-describedby={erro('nomeFantasia') ? 'nome-fantasia-erro' : 'nome-fantasia-ajuda'} />
-        </Campo>
-        <Campo id="telefone-empresa" rotulo="Telefone com DDD" erro={erro('telefone')}>
-          <input id="telefone-empresa" type="tel" className="campo__entrada" autoComplete="tel" placeholder="(19) 3210-4400" value={fone}
-            onChange={(e) => setFone(e.target.value)} aria-invalid={erro('telefone') ? true : undefined}
-            aria-describedby={erro('telefone') ? 'telefone-empresa-erro' : undefined} />
-        </Campo>
+        <CamposDoContato nomeFantasia={nomeFantasia} setNomeFantasia={setNomeFantasia} fone={fone} setFone={setFone} erro={erro} />
         {problema && !problema.erros && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
         <div className="perfil__estado" aria-live="polite">{salvou && !alterado && <p className="perfil__ok">Dados salvos.</p>}</div>
         {alterado && (
@@ -128,5 +123,24 @@ function Contato({ empresa, aoSalvar }: { empresa: Empresa; aoSalvar: (nova: Emp
       </form>
       <SairSemSalvar alterado={alterado && !enviando} />
     </Cartao>
+  )
+}
+
+function CamposDoContato({ nomeFantasia, setNomeFantasia, fone, setFone, erro }: {
+  nomeFantasia: string; setNomeFantasia: (v: string) => void; fone: string; setFone: (v: string) => void; erro: (campo: string) => string | undefined
+}) {
+  return (
+    <>
+      <Campo id="nome-fantasia" rotulo="Nome fantasia" erro={erro('nomeFantasia')} ajuda="Aparece nos fretes no lugar da razão social. Em branco, vale a razão social.">
+        <input id="nome-fantasia" className="campo__entrada" maxLength={255} autoComplete="organization" value={nomeFantasia}
+          onChange={(e) => setNomeFantasia(e.target.value)} aria-invalid={erro('nomeFantasia') ? true : undefined}
+          aria-describedby={erro('nomeFantasia') ? 'nome-fantasia-erro' : 'nome-fantasia-ajuda'} />
+      </Campo>
+      <Campo id="telefone-empresa" rotulo="Telefone com DDD" erro={erro('telefone')}>
+        <input id="telefone-empresa" type="tel" className="campo__entrada" autoComplete="tel" placeholder="(19) 3210-4400" value={fone}
+          onChange={(e) => setFone(e.target.value)} aria-invalid={erro('telefone') ? true : undefined}
+          aria-describedby={erro('telefone') ? 'telefone-empresa-erro' : undefined} />
+      </Campo>
+    </>
   )
 }

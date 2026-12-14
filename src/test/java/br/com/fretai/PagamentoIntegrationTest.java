@@ -6,12 +6,16 @@ import br.com.fretai.empresa.domain.EmpresaGateway;
 import br.com.fretai.endereco.domain.Endereco;
 import br.com.fretai.endereco.domain.EnderecoGateway;
 import br.com.fretai.endereco.domain.GeocodificacaoGateway;
+import br.com.fretai.frete.application.OcorrenciaService;
+import br.com.fretai.frete.application.dto.ResolverOcorrenciaRequest;
 import br.com.fretai.pagamento.application.PagamentoService;
 import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.pagamento.domain.WebhookRecebidoRepository;
 import br.com.fretai.pagamento.infra.FakeGatewayPagamento;
 import br.com.fretai.rota.domain.Rota;
 import br.com.fretai.rota.domain.RotaGateway;
+import br.com.fretai.shared.seguranca.Papel;
+import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.support.Login;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
@@ -33,6 +37,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -54,6 +59,7 @@ class PagamentoIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private FakeGatewayPagamento psp;
     @Autowired private PagamentoService pagamentoService;
+    @Autowired private OcorrenciaService ocorrenciaService;
     @Autowired private WebhookRecebidoRepository webhooks;
 
     @MockitoBean private EnderecoGateway enderecoGateway;
@@ -107,7 +113,7 @@ class PagamentoIntegrationTest {
         String freteId = freteAceitoCom40PorCento();
 
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"recebe@email.com\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"recebe@email.com\", \"senhaAtual\": \"senhaForte1\"}"))
                 .andExpect(jsonPath("$.temChavePix").value(true));
 
         String cobranca = JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa))
@@ -149,15 +155,61 @@ class PagamentoIntegrationTest {
                         "Este frete tem pagamento com garantia: confirme a entrega pelo canhoto digital, que libera o saldo."));
         mvc.perform(get("/api/fretes/{id}", freteId).with(motorista)).andExpect(jsonPath("$.status").value("EM_TRANSITO"));
 
+        // Estadia: só o motorista marca a chegada, pelo GPS; o caminhão sem capacidade cadastrada conta pelo peso.
+        String aqui = "{\"latitude\":-23.5505,\"longitude\":-46.6333}";
+        mvc.perform(post("/api/fretes/{id}/chegada", freteId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content(aqui))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/fretes/{id}/chegada", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/fretes/{id}/chegada", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content(aqui))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estadia.coleta").doesNotExist())
+                .andExpect(jsonPath("$.estadia.entrega.chegada").exists())
+                .andExpect(jsonPath("$.estadia.entrega.saida").doesNotExist())
+                .andExpect(jsonPath("$.estadia.entrega.horasCobradas").value(0))
+                .andExpect(jsonPath("$.estadia.franquiaHoras").value(5))
+                .andExpect(jsonPath("$.estadia.valorToneladaHora").value(2.5))
+                .andExpect(jsonPath("$.estadia.baseCapacidade").value("PESO_DA_CARGA"));
+
         mvc.perform(multipart("/api/fretes/{id}/canhoto", freteId)
                         .file(new MockMultipartFile("foto", "foto.png", "image/png", PNG))
                         .file(new MockMultipartFile("assinatura", "assinatura.png", "image/png", PNG))
                         .param("nomeRecebedor", "Joana Recebedora")
                         .param("latitude", "-23.5505").param("longitude", "-46.6333").with(motorista))
                 .andExpect(status().isCreated());
+        mvc.perform(get("/api/fretes/{id}", freteId).with(empresa))
+                .andExpect(jsonPath("$.estadia.entrega.saida").exists());
         // O canhoto agendou o saldo para depois da janela de contestação; aqui ela já venceu.
         assertFalse(pagamentoService.liberarSaldo(UUID.fromString(cobranca)), "antes da janela o saldo não sai");
         pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
+
+        // Ocorrência: com ela aberta, o saldo fica guardado mesmo com a janela vencida.
+        String quebra = "{\"tipo\":\"DIVERGENCIA_NA_ENTREGA\",\"descricao\":\"Faltaram duas caixas.\"}";
+        String ocorrencia = JsonPath.read(mvc.perform(post("/api/fretes/{id}/ocorrencias", freteId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content(quebra))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rotulo").value("Divergência na entrega"))
+                .andExpect(jsonPath("$.abertaPor").value("EMPRESA"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(post("/api/fretes/{id}/ocorrencias", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content(quebra))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(post("/api/fretes/{id}/ocorrencias", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"tipo\":\"QUEBRA\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/fretes/{id}/ocorrencias", freteId).with(motorista))
+                .andExpect(jsonPath("$[0].descricao").value("Faltaram duas caixas."))
+                .andExpect(jsonPath("$[0].contato").doesNotExist());
+        mvc.perform(get("/api/ocorrencias").with(motorista)).andExpect(status().isForbidden());
+        assertFalse(pagamentoService.liberarSaldo(UUID.fromString(cobranca)), "com ocorrência aberta o saldo não sai");
+
+        ocorrenciaService.resolver(UUID.fromString(ocorrencia), new ResolverOcorrenciaRequest(
+                "Caixas achadas no depósito; entrega completa."), new UsuarioLogado(UUID.randomUUID(), Papel.ADMIN, null));
+        mvc.perform(get("/api/fretes/{id}/eventos", freteId).with(empresa))
+                .andExpect(jsonPath("$[?(@.observacao =~ /Ocorrência resolvida.*/)]").exists());
         assertTrue(pagamentoService.liberarSaldo(UUID.fromString(cobranca)));
 
         mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa))
@@ -165,6 +217,34 @@ class PagamentoIntegrationTest {
         mvc.perform(get("/api/fretes/{id}", freteId).with(empresa))
                 .andExpect(jsonPath("$.status").value("PAGO"))
                 .andExpect(jsonPath("$.pagoEm").exists());
+
+        // Comprovante de renda: as duas parcelas deste frete entram no mês em que caíram.
+        String mes = java.time.YearMonth.now(java.time.ZoneId.of("America/Sao_Paulo")).toString();
+        String pedido = "{\"de\": \"" + mes + "\", \"ate\": \"" + mes + "\"}";
+        mvc.perform(post("/api/motoristas/{id}/comprovantes-renda", motoristaId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content(pedido))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/motoristas/{id}/comprovantes-renda", motoristaId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"de\": \"" + mes + "\", \"ate\": \"2099-01\"}"))
+                .andExpect(status().isBadRequest());
+        String comprovante = mvc.perform(post("/api/motoristas/{id}/comprovantes-renda", motoristaId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content(pedido))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cpf").value("291.358.025-45"))
+                .andExpect(jsonPath("$.meses.length()").value(1))
+                .andExpect(jsonPath("$.linhas[?(@.freteId == '%s')].valor".formatted(freteId),
+                        containsInAnyOrder(4000.0, 6000.0)))
+                .andReturn().getResponse().getContentAsString();
+        String codigo = JsonPath.read(comprovante, "$.codigo");
+        Double total = JsonPath.read(comprovante, "$.total");
+        // O banco confere sem login, digitando o código como estiver no papel.
+        mvc.perform(get("/api/comprovantes-renda/{codigo}", codigo.toLowerCase().replace("-", " ")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cpfMascarado").value("***.358.025-**"))
+                .andExpect(jsonPath("$.total").value(total))
+                .andExpect(jsonPath("$.linhas").doesNotExist());
+        mvc.perform(get("/api/comprovantes-renda/{codigo}", "AAAA-BBBB-CCCC")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -195,10 +275,44 @@ class PagamentoIntegrationTest {
     }
 
     @Test
+    @DisplayName("Trocar a chave Pix pede a senha atual")
+    void trocarChavePedeSenha() throws Exception {
+        // Antes: a sessão bastava, e um token roubado mudava para onde ia o pagamento.
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"sem.senha@email.com\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("A senha não confere."));
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chavePix\": \"senha.errada@email.com\", \"senhaAtual\": \"chute1234\"}"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    @DisplayName("Trocar a chave depois da cobrança não desvia o dinheiro deste frete")
+    void trocaDeChaveDepoisDaCobrancaNaoDesvia() throws Exception {
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chavePix\": \"original.p0c@email.com\", \"senhaAtual\": \"senhaForte1\"}"))
+                .andExpect(status().isOk());
+        String freteId = freteAceitoCom40PorCento();
+        mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa)).andExpect(status().isCreated());
+        mvc.perform(post("/api/webhooks/pagamentos").header("X-Webhook-Token", "fake-dev")
+                .contentType(MediaType.APPLICATION_JSON).content(webhook("evt-" + UUID.randomUUID(), cobrancaDoPsp(freteId))));
+
+        // Antes: a transferência lia a chave na hora de pagar, e a chave trocada levava o adiantamento.
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chavePix\": \"desvio.p0c@email.com\", \"senhaAtual\": \"senhaForte1\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+
+        assertTrue(psp.transferencias().stream().anyMatch(t -> t.chavePix().equals("original.p0c@email.com")));
+        assertFalse(psp.transferencias().stream().anyMatch(t -> t.chavePix().equals("desvio.p0c@email.com")));
+    }
+
+    @Test
     @DisplayName("Cancelado depois de pago e antes da saída: o PSP devolve o valor")
     void estorno() throws Exception {
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\", \"senhaAtual\": \"senhaForte1\"}"));
         String freteId = freteAceitoCom40PorCento();
         mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa)).andExpect(status().isCreated());
         String cobrancaId = cobrancaDoPsp(freteId);
@@ -217,7 +331,7 @@ class PagamentoIntegrationTest {
     @DisplayName("PSP fora do ar no cancelamento: o frete cancela mesmo assim e o job devolve o valor depois")
     void estornoQueFalhouETentadoDeNovo() throws Exception {
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\", \"senhaAtual\": \"senhaForte1\"}"));
         String freteId = freteAceitoCom40PorCento();
         UUID pagamentoId = UUID.fromString(JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId)
                 .with(empresa)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"));
@@ -256,7 +370,7 @@ class PagamentoIntegrationTest {
     @DisplayName("Pix que cai depois do cancelamento, com a cobrança ainda aberta no PSP, é devolvido")
     void pixPagoDepoisDoCancelamento() throws Exception {
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\", \"senhaAtual\": \"senhaForte1\"}"));
         String freteId = freteAceitoCom40PorCento();
         UUID pagamentoId = UUID.fromString(JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId)
                 .with(empresa)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"));
@@ -287,7 +401,7 @@ class PagamentoIntegrationTest {
     @DisplayName("PSP fora do ar na saída: a carga sai mesmo assim e o job manda o adiantamento depois")
     void adiantamentoQueFalhouETentadoDeNovo() throws Exception {
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"recebe@email.com\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"recebe@email.com\", \"senhaAtual\": \"senhaForte1\"}"));
         String freteId = freteAceitoCom40PorCento();
         UUID pagamentoId = UUID.fromString(JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId)
                 .with(empresa)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"));

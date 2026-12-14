@@ -33,6 +33,8 @@ class SecurityConfig {
                         // Consulta de CNPJ (formulário de cadastro), feriados e calendário: dados públicos.
                         .requestMatchers(HttpMethod.GET, "/api/empresas/{cnpj:[0-9A-Za-z.\\-]{14,18}}").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/feriados/**", "/api/calendario/**").permitAll()
+                        // Conferência do comprovante de renda pelo banco: o código de 12 caracteres é a chave.
+                        .requestMatchers(HttpMethod.GET, "/api/comprovantes-renda/*").permitAll()
                         // Link assinado de arquivo: a permissão foi conferida quando o link foi gerado.
                         .requestMatchers(HttpMethod.GET, "/api/arquivos/*").permitAll()
                         // Webhook do PSP: autenticado pelo token/assinatura que o gateway confere.

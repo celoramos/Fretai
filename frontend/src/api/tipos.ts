@@ -91,6 +91,8 @@ export interface Frete {
   carroceriasAceitas: string[]
   exigeRastreador: boolean
   complemento: boolean
+  /** O contratante pediu a selfie do motorista na saída da carga. */
+  exigirRostoNaSaida: boolean
   publicadoPorAgenciador: boolean
   dataColeta: string
   feriado: boolean
@@ -107,6 +109,29 @@ export interface Frete {
   aceitoEm: string | null
   concluidoEm: string | null
   pagoEm: string | null
+  /** Só para quem participa, e só depois de o motorista marcar uma chegada. */
+  estadia?: Estadia | null
+}
+
+/** Uma parada da estadia. Sem saída, o motorista ainda está lá: minutos e valor contam até agora. */
+export interface ParadaEstadia {
+  chegada: string
+  saida: string | null
+  minutos: number
+  horasCobradas: number
+  valor: number | null
+}
+
+/** Lei 11.442/2007, art. 11: horas livres, depois R$ por tonelada de capacidade por hora ou fração. */
+export interface Estadia {
+  coleta: ParadaEstadia | null
+  entrega: ParadaEstadia | null
+  capacidadeKg: number | null
+  /** VEICULO: a capacidade cadastrada; CATEGORIA: o teto do tamanho; PESO_DA_CARGA: caminhão sem capacidade. */
+  baseCapacidade: 'VEICULO' | 'CATEGORIA' | 'PESO_DA_CARGA' | null
+  valorToneladaHora: number | null
+  franquiaHoras: number | null
+  total: number | null
 }
 
 export interface FreteEncontrado {
@@ -181,11 +206,18 @@ export interface PerfilMotorista {
   quantidadeAvaliacoes: number
   fretesConcluidos: number
   documentosVerificados: string[]
+  /** Selfie do cadastro conferida com a CNH (na hora ou pela revisão do admin). */
+  rostoConferido: boolean
+  rostoConferidoEm: string | null
+  /** Checklist da ANTT completo: pode fechar frete de empresa. */
+  habilitadoAntt: boolean
 }
 
 export interface Veiculo extends VeiculoResumo {
   motoristaId: string
   rntrc: string | null
+  /** Em kg, como no CRLV: a estadia conta por ela. */
+  capacidadeKg?: number | null
   criadoEm: string
 }
 
@@ -221,6 +253,8 @@ export interface Problema {
   detail: string
   status: number
   erros?: Record<string, string>
+  /** No erro 500: o código para o suporte achar o log. */
+  requestId?: string
   /** CADASTRO_NECESSARIO: entrou com Google, mas ainda não tem conta. Vem com o e-mail e o nome do Google. */
   codigo?: string
   email?: string
@@ -283,6 +317,7 @@ export interface SolicitarFrete {
   dataColeta: string
   categoriaVeiculo: CategoriaVeiculo
   tipoCarga: TipoCarga
+  exigirRostoNaSaida: boolean
 }
 
 /** GET /api/enderecos/cep/{cep}: o que o pedido mostra logo depois do CEP ("bairro, cidade"). */
@@ -316,6 +351,7 @@ export interface PublicarFrete {
   carroceriasAceitas: string[]
   exigeRastreador: boolean
   complemento: boolean
+  exigirRostoNaSaida: boolean
 }
 
 /** GET /api/calendario/verificacao?data=AAAA-MM-DD */
@@ -379,7 +415,82 @@ export interface Motorista {
   placa: string
   aceitaFeriado: boolean
   temChavePix: boolean
+  /** A conta entra com senha? Diz como confirmar a troca da chave Pix: a senha, ou o Google. */
+  temSenha: boolean
   criadoEm: string
+  /** Categoria no RNTRC e jeito de receber: nulos até o motorista declarar (habilitação ANTT). */
+  categoriaAntt: CategoriaAntt | null
+  enquadramentoFiscal: EnquadramentoFiscal | null
+}
+
+export type CategoriaAntt = 'TAC' | 'ETC' | 'CTC'
+export type EnquadramentoFiscal = 'AUTONOMO_PF' | 'MEI_CAMINHONEIRO' | 'EMPRESA'
+
+/** POST /api/motoristas/{id}/comprovantes-renda: o comprovante inteiro, para imprimir. Datas AAAA-MM-DD; mês AAAA-MM. */
+export interface ComprovanteRenda {
+  codigo: string
+  nome: string
+  cpf: string
+  periodoInicio: string
+  periodoFim: string
+  total: number
+  /** Total dividido por todos os meses do período, inclusive os sem frete. */
+  mediaMensal: number
+  fretes: number
+  meses: { mes: string; total: number; fretes: number }[]
+  linhas: { data: string; freteId: string; rota: string; parcela: 'Adiantamento' | 'Saldo'; valor: number }[]
+  emitidoEm: string
+}
+
+/** GET /api/comprovantes-renda/{codigo}, sem login: só o resumo, com o CPF mascarado. */
+export interface VerificacaoComprovante {
+  codigo: string
+  nome: string
+  cpfMascarado: string
+  periodoInicio: string
+  periodoFim: string
+  total: number
+  fretes: number
+  emitidoEm: string
+}
+
+export type TipoOcorrencia = 'QUEBRA' | 'ACIDENTE' | 'ROUBO' | 'DIVERGENCIA_NA_ENTREGA' | 'OUTRO'
+
+/** Problema na estrada. O contato (nomes e telefones) só vem na fila do suporte. */
+export interface Ocorrencia {
+  id: string
+  freteId: string
+  tipo: TipoOcorrencia
+  rotulo: string
+  descricao: string
+  abertaPor: Papel
+  abertaEm: string
+  latitude: number | null
+  longitude: number | null
+  resolvidaEm: string | null
+  resolucao: string | null
+  contato: { coleta: string; entrega: string; motorista: string | null; telefoneMotorista: string | null; contratante: string | null; telefoneContratante: string | null } | null
+}
+
+/** GET /api/admin/liquidez: se os fretes estão fechando, onde e em quanto tempo, e quais estão parados. */
+export interface Liquidez {
+  de: string
+  ate: string
+  publicados: number
+  aceitos: number
+  canceladosSemAceite: number
+  /** De 0 a 1; nula sem frete no período. */
+  taxaAceite: number | null
+  minutosAteAceiteMediana: number | null
+  minutosAteAceiteP90: number | null
+  porPraca: { cidade: string; uf: string; publicados: number; aceitos: number; taxaAceite: number | null }[]
+  travados: { freteId: string; status: StatusFrete; motivo: string; coleta: string; entrega: string; desde: string | null; prazoEntrega: string | null }[]
+}
+
+/** O checklist de GET /api/motoristas/{id}/habilitacao. Frete de empresa só fecha com tudo atendido. */
+export interface Habilitacao {
+  habilitado: boolean
+  requisitos: { codigo: string; rotulo: string; atendido: boolean }[]
 }
 
 /**
@@ -395,6 +506,7 @@ export interface NovoVeiculo {
   carroceria?: string | null
   numeroEixos?: number | null
   rastreador: boolean
+  capacidadeKg?: number | null
 }
 
 /** POST /api/calculadora/frete: "esse frete paga a viagem?". Tipo de carga e eixos trazem o piso ANTT. */
@@ -419,11 +531,14 @@ export interface ResultadoCalculo {
 }
 
 /** Metadados de um documento do motorista. O arquivo só abre por POST /api/documentos/{id}/link, que registra o acesso. */
+export type TipoDocumento = 'CNH' | 'CRLV' | 'RNTRC' | 'APOLICE_RCTRC' | 'APOLICE_RCDC' | 'APOLICE_RCV' | 'COMPROVANTE'
+
 export interface Documento {
   id: string
   motoristaId: string
-  freteId: string
-  tipo: 'CNH' | 'CRLV' | 'COMPROVANTE'
+  /** Nulo para documento do cofre do motorista: vale para todos os fretes. */
+  freteId: string | null
+  tipo: TipoDocumento
   contentType: string
   tamanhoBytes: number
   verificado: boolean
@@ -432,6 +547,10 @@ export interface Documento {
   recusadoEm: string | null
   motivoRecusa: string | null
   criadoEm: string
+  /** Validade conferida pelo admin (AAAA-MM-DD); nula antes da verificação e no comprovante. */
+  validoAte: string | null
+  /** Verificado e com a validade já passada: o motorista não negocia até mandar outro. */
+  vencido: boolean
 }
 
 /** Link temporário: depois de expiraEm é preciso pedir outro. */
@@ -471,4 +590,40 @@ export interface Coeficiente {
   /** true enquanto a fonte for "EXEMPLO": valores de desenvolvimento, não os da ANTT. */
   exemplo: boolean
   atualizadoEm: string
+}
+
+/** Cadastro facial do motorista (NENHUMA = ainda não enviou). */
+export type StatusIdentidade = 'NENHUMA' | 'APROVADA' | 'EM_REVISAO' | 'RECUSADA'
+
+export interface SituacaoIdentidade {
+  status: StatusIdentidade
+  motivoRecusa: string | null
+  enviadaEm: string | null
+  decididaEm: string | null
+}
+
+/** Resultado de uma selfie da saída. falhaTecnica: o serviço de rosto não respondeu (conta como tentativa). */
+export interface ConferenciaSaida {
+  aprovada: boolean
+  falhaTecnica: boolean
+  tentativasRestantes: number
+}
+
+/** Como está a selfie da saída de um frete, para o motorista e para o contratante. */
+export interface SituacaoSaida {
+  exigida: boolean
+  conferida: boolean
+  /** Alguma selfie não bateu: o contratante pode liberar a saída na mão. */
+  falhou: boolean
+  tentativasRestantes: number
+}
+
+/** Cadastro facial na fila do admin. similaridade nula: não achamos rosto na foto da CNH. */
+export interface IdentidadePendente {
+  id: string
+  motoristaId: string
+  nomeMotorista: string
+  similaridade: number | null
+  confiancaVida: number
+  enviadaEm: string
 }

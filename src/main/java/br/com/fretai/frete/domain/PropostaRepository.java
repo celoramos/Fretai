@@ -18,4 +18,7 @@ public interface PropostaRepository extends JpaRepository<Proposta, UUID> {
     List<Proposta> findByFreteIdAndStatus(UUID freteId, StatusProposta status);
 
     boolean existsByFreteIdAndMotoristaIdAndStatus(UUID freteId, UUID motoristaId, StatusProposta status);
+
+    /** O motorista mandou alguma proposta para este frete (em qualquer situação)? */
+    boolean existsByFreteIdAndMotoristaId(UUID freteId, UUID motoristaId);
 }

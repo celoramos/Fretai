@@ -4,6 +4,7 @@ import br.com.fretai.precificacao.domain.AvaliacaoPreco;
 import br.com.fretai.precificacao.domain.PisoMinimo;
 import br.com.fretai.precificacao.domain.TipoCargaAntt;
 import br.com.fretai.empresa.domain.Empresa;
+import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.rota.domain.Rota;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.Papel;
@@ -89,6 +90,10 @@ public class Frete {
     @Embedded
     private EnderecoFrete pontoEntrega;
 
+    /** Chegadas à coleta e à entrega, para a estadia. Nula até a primeira (o Hibernate não cria embutido vazio). */
+    @Embedded
+    private Estadia estadia;
+
     @Column(length = 100)
     private String nomeDestinatario;
 
@@ -154,6 +159,13 @@ public class Frete {
     @Column(nullable = false)
     private boolean publicadoPorAgenciador;
 
+    /**
+     * O contratante pede a selfie do motorista na hora da saída. Escolhido ao publicar ou pedir; depois da
+     * primeira proposta não muda mais, porque o motorista propôs sabendo dela.
+     */
+    @Column(name = "exigir_rosto_saida", nullable = false)
+    private boolean exigirRostoNaSaida;
+
     @Column(nullable = false)
     private LocalDate dataColeta;
 
@@ -206,6 +218,7 @@ public class Frete {
     private Instant aceitoEm;
     private Instant concluidoEm;
     private Instant pagoEm;
+    private Instant retornoAvisadoEm;
 
     // MERGE também: saveAndFlush faz merge, e sem ele o Hibernate copia o evento novo vazio.
     @OneToMany(mappedBy = "frete", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
@@ -311,11 +324,16 @@ public class Frete {
      * os tipos aceitos, que dá o piso mais baixo possível (o anúncio não pode ficar abaixo nem dele).
      */
     public int eixosParaPiso() {
-        if (veiculo != null && veiculo.getNumeroEixos() != null) {
-            return veiculo.getNumeroEixos();
+        return eixosParaPiso(veiculo);
+    }
+
+    /** Eixos para o piso se o frete fosse feito com este caminhão (null = ainda não escolhido). */
+    public int eixosParaPiso(Veiculo candidato) {
+        if (candidato != null && candidato.getNumeroEixos() != null) {
+            return candidato.getNumeroEixos();
         }
-        if (veiculo != null && veiculo.getTipo() != null) {
-            return veiculo.getTipo().getEixosTipicos();
+        if (candidato != null && candidato.getTipo() != null) {
+            return candidato.getTipo().getEixosTipicos();
         }
         return veiculosAceitos.stream().mapToInt(TipoVeiculo::getEixosTipicos).min().orElse(Veiculo.EIXOS_MINIMO);
     }
@@ -329,6 +347,11 @@ public class Frete {
     public boolean ehContratante(UsuarioLogado usuario) {
         return (cliente != null && cliente.getId().equals(usuario.id()))
                 || (empresa != null && usuario.papel() == Papel.EMPRESA && empresa.getId().equals(usuario.empresaId()));
+    }
+
+    /** Uma anotação na trilha do frete, sem mudar o status (ocorrência aberta, resolvida). */
+    public void anotar(Autor autor, String observacao) {
+        this.eventos.add(new EventoFrete(this, status, status, autor, observacao));
     }
 
     public boolean ehMotoristaDoFrete(UsuarioLogado usuario) {
@@ -405,6 +428,17 @@ public class Frete {
         this.distanciaEstimada = rota.estimada();
     }
 
+    /** Liga ou desliga a selfie na saída. Repetir o valor atual nunca é mudança, em qualquer status. */
+    public void definirExigenciaDeRosto(boolean exigir) {
+        if (exigir == exigirRostoNaSaida) {
+            return;
+        }
+        if (status != StatusFrete.PUBLICADO) {
+            throw new RegraNegocioException("A exigência do rosto na saída não muda depois da primeira proposta.");
+        }
+        this.exigirRostoNaSaida = exigir;
+    }
+
     // ---------- Transições de estado ----------
 
     /** Primeira proposta tira o frete de PUBLICADO; as seguintes não mudam o status. */
@@ -475,9 +509,78 @@ public class Frete {
     }
 
     public void iniciarTransporte(Autor autor) {
+        iniciarTransporte(autor, null);
+    }
+
+    /** @param observacao ex.: "Rosto conferido na saída." */
+    public void iniciarTransporte(Autor autor, String observacao) {
         MaquinaEstadosFrete.exigir(status, StatusFrete.EM_TRANSITO,
                 "Para iniciar o transporte, o frete deve estar aceito por um motorista.");
-        transicionar(StatusFrete.EM_TRANSITO, autor, null);
+        if (estadia != null) {
+            estadia.saiuDaColeta(Instant.now());
+        }
+        transicionar(StatusFrete.EM_TRANSITO, autor, observacao);
+    }
+
+    /**
+     * O motorista chegou ao endereço: com o frete aceito, à coleta; em trânsito, à entrega. A partir daqui corre
+     * o prazo de carga ou descarga da estadia. O GPS tem de estar perto do endereço, quando ele tem coordenadas.
+     */
+    public void registrarChegada(Coordenadas ondeEstava, Estadia.Condicoes condicoes, Autor autor) {
+        boolean naColeta = status == StatusFrete.ACEITO;
+        if (!naColeta && status != StatusFrete.EM_TRANSITO) {
+            throw new RegraNegocioException("A chegada vale com o frete aceito (na coleta) ou em trânsito (na entrega).");
+        }
+        String onde = naColeta ? "coleta" : "entrega";
+        exigirPerto(naColeta ? pontoColeta : pontoEntrega, ondeEstava, condicoes.raioMaximoKm(), onde);
+        if (estadia == null) {
+            estadia = Estadia.vazia();
+        }
+        Instant agora = Instant.now();
+        if (naColeta) {
+            estadia.chegouNaColeta(agora);
+        } else {
+            estadia.chegouNaEntrega(agora);
+        }
+        if (!estadia.temCondicoes()) {
+            fixarCondicoesDaEstadia(condicoes);
+        }
+        this.eventos.add(new EventoFrete(this, status, status, autor, "Motorista chegou ao endereço de " + onde
+                + ". A estadia conta depois de " + estadia.getFranquiaHoras() + " h."));
+    }
+
+    private static void exigirPerto(EnderecoFrete endereco, Coordenadas ondeEstava, double raioMaximoKm, String onde) {
+        Coordenadas alvo = endereco.getCoordenadas().orElse(null);
+        if (alvo == null) {
+            return;
+        }
+        double km = alvo.distanciaLinhaRetaKm(ondeEstava);
+        if (km > raioMaximoKm) {
+            NumberFormat f = NumberFormat.getNumberInstance(Locale.of("pt", "BR"));
+            f.setMaximumFractionDigits(1);
+            throw new RegraNegocioException("Você está a " + f.format(km) + " km do endereço de " + onde
+                    + ". A chegada vale a até " + f.format(raioMaximoKm) + " km dele.");
+        }
+    }
+
+    /** § 7º: a capacidade do veículo. Sem ela cadastrada, o teto do tamanho; no caminhão, o peso levado. */
+    private void fixarCondicoesDaEstadia(Estadia.Condicoes condicoes) {
+        if (veiculo != null && veiculo.getCapacidadeKg() != null) {
+            estadia.fixarCondicoes(BigDecimal.valueOf(veiculo.getCapacidadeKg()), Estadia.BaseCapacidade.VEICULO, condicoes);
+            return;
+        }
+        CategoriaVeiculo tamanho = veiculo != null ? veiculo.getCategoria()
+                : motorista == null ? null : motorista.getTipoVeiculo();
+        if (tamanho != null && tamanho.capacidadeKg() != null) {
+            estadia.fixarCondicoes(tamanho.capacidadeKg(), Estadia.BaseCapacidade.CATEGORIA, condicoes);
+            return;
+        }
+        estadia.fixarCondicoes(pesoKg, Estadia.BaseCapacidade.PESO_DA_CARGA, condicoes);
+    }
+
+    /** Nunca nula: sem chegada registrada, vem vazia. */
+    public Estadia getEstadia() {
+        return estadia == null ? Estadia.vazia() : estadia;
     }
 
     public void concluir(Autor autor) {
@@ -555,6 +658,7 @@ public class Frete {
     public boolean isExigeRastreador() {return exigeRastreador;}
     public boolean isComplemento() {return complemento;}
     public boolean isPublicadoPorAgenciador() {return publicadoPorAgenciador;}
+    public boolean isExigirRostoNaSaida() {return exigirRostoNaSaida;}
     public List<EventoFrete> getEventos() {return Collections.unmodifiableList(eventos);}
     public EnderecoFrete getPontoColeta() {return pontoColeta;}
     public EnderecoFrete getPontoEntrega() {return pontoEntrega;}
@@ -576,6 +680,14 @@ public class Frete {
     public Instant getCriadoEm() {return criadoEm;}
     public Instant getAceitoEm() {return aceitoEm;}
     public Instant getConcluidoEm() {return concluidoEm;}
+    public Instant getRetornoAvisadoEm() {return retornoAvisadoEm;}
+
+    /** O aviso de frete de volta sai uma vez por frete. */
+    public void registrarAvisoDeRetorno(Instant agora) {
+        if (retornoAvisadoEm == null) {
+            retornoAvisadoEm = agora;
+        }
+    }
     public Instant getPagoEm() {return pagoEm;}
     public BigDecimal getValorAcordado() {return valorAcordado;}
     public BigDecimal getAdiantamentoPercentual() {return adiantamentoPercentual;}
