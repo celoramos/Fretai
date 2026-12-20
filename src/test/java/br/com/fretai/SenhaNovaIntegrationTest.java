@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -97,13 +98,34 @@ class SenhaNovaIntegrationTest {
     @DisplayName("Trocar a senha derruba as sessões abertas")
     void trocaDeSenhaDerrubaAsSessoes() throws Exception {
         cadastrarCliente("16180341389", "sessao.senha@email.com");
-        String refresh = JsonPath.read(entrar("sessao.senha@email.com", "senhaForte1")
-                .andReturn().getResponse().getContentAsString(), "$.refreshToken");
+        String sessao = entrar("sessao.senha@email.com", "senhaForte1").andReturn().getResponse().getContentAsString();
+        String refresh = JsonPath.read(sessao, "$.refreshToken");
+        String access = JsonPath.read(sessao, "$.accessToken");
+        euCom(access).andExpect(status().isOk());
+
         definirSenha(tokenDoLink("sessao.senha@email.com"), "outraSenha9").andExpect(status().isNoContent());
 
+        // O access token ainda não venceu, mas quem estava logado sai na hora.
+        euCom(access).andExpect(status().isUnauthorized());
+        euCom(JsonPath.read(entrar("sessao.senha@email.com", "outraSenha9").andReturn().getResponse()
+                .getContentAsString(), "$.accessToken")).andExpect(status().isOk());
         mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\": \"%s\"}".formatted(refresh)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Senha das mais usadas não entra, e o link continua valendo para outra")
+    void senhaComumNaoEntra() throws Exception {
+        cadastrarCliente("57722358349", "senha.comum@email.com");
+        String token = tokenDoLink("senha.comum@email.com");
+
+        definirSenha(token, "senha123").andExpect(status().isBadRequest());
+        definirSenha(token, "outraSenha9").andExpect(status().isNoContent());
+    }
+
+    private ResultActions euCom(String accessToken) throws Exception {
+        return mvc.perform(get("/api/auth/eu").header("Authorization", "Bearer " + accessToken));
     }
 
     private String tokenDoLink(String email) throws Exception {

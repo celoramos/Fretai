@@ -6,6 +6,11 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/fretai}
     username: ${DB_USER:fretai}
     password: ${DB_PASSWORD:fretai}
+    hikari:
+      data-source-properties:
+        # O PostgreSQL põe na mensagem de erro o valor repetido, "Key (cpf)=(...) already exists": sem isto o
+        # CPF de quem tentou se cadastrar duas vezes iria para o log.
+        logServerErrorDetail: false
   jpa:
     # O banco é descrito pelas migrations do Flyway; o Hibernate só confere se bate.
     hibernate:
@@ -49,7 +54,20 @@ spring:
     # db/vendor/postgresql só no PostgreSQL: PostGIS, colunas geography e índices espaciais.
     locations: classpath:db/migration,classpath:db/vendor/{vendor}
 
+server:
+  # Atrás de proxy (nginx, a plataforma de hospedagem), o IP e o https de quem chamou vêm em X-Forwarded-*.
+  # "native" só acredita neles quando a conexão vem de rede interna. Sem isto, os limites por IP contariam
+  # todo mundo junto, e o HSTS não sairia.
+  forward-headers-strategy: ${FRETAI_PROXY:native}
+
 fretai:
+  limite-ip:
+    # Teto de pedidos por IP nas rotas sem login (LimitePorIpConfig). A janela é a de fretai.login.janela.
+    habilitado: true
+  senha:
+    # Recusa senha que já apareceu em vazamento. Vão só os 5 primeiros caracteres do hash, nunca a senha.
+    conferir-vazamento: ${FRETAI_SENHA_CONFERIR_VAZAMENTO:true}
+    timeout: 2s
   jwt:
     # Pelo menos 32 bytes. Sem ele, um segredo aleatório é gerado a cada subida.
     segredo: ${FRETAI_JWT_SEGREDO:}
@@ -227,6 +245,21 @@ management:
       # O health não abre conexão com o servidor de e-mail: SMTP fora do ar não derruba a API.
       enabled: false
 
+# A documentação da API mostra todas as rotas e campos: só nos profiles dev e test.
 springdoc:
+  api-docs:
+    enabled: false
   swagger-ui:
+    enabled: false
     path: /swagger-ui.html
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev | test
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

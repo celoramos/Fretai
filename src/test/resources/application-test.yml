@@ -6,6 +6,12 @@ spring:
     username: sa
     password:
 fretai:
+  limite-ip:
+    # Os testes fazem centenas de cadastros do mesmo IP. O LimitePorIpIntegrationTest liga de volta.
+    habilitado: false
+  senha:
+    # Teste não depende da internet: só a lista local de senhas fáceis.
+    conferir-vazamento: false
   arquivos:
     local:
       diretorio: target/arquivos-teste

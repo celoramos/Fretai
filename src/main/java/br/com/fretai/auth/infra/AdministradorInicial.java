@@ -41,13 +41,20 @@ class AdministradorInicial implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (email.isBlank() || senha.isBlank() || cpf.isBlank() || usuarioRepository.existsByEmailIgnoreCase(email)) {
+        if (email.isBlank() && senha.isBlank() && cpf.isBlank()) {
+            return;
+        }
+        if (email.isBlank() || senha.isBlank() || cpf.isBlank()) {
+            log.warn("Administrador inicial não criado: defina FRETAI_ADMIN_EMAIL, FRETAI_ADMIN_SENHA e FRETAI_ADMIN_CPF juntos.");
+            return;
+        }
+        if (usuarioRepository.existsByEmailIgnoreCase(email)) {
             return;
         }
         if (senha.length() < 12) {
             throw new IllegalStateException("FRETAI_ADMIN_SENHA precisa ter pelo menos 12 caracteres.");
         }
         usuarioRepository.save(new Administrador(cpf, "Administrador", email, passwordEncoder.encode(senha), ""));
-        log.info("Administrador inicial criado: {}", email);
+        log.info("Administrador inicial criado.");
     }
 }

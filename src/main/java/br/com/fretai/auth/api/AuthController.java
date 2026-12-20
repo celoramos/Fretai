@@ -9,6 +9,7 @@ import br.com.fretai.auth.application.dto.GoogleLoginRequest;
 import br.com.fretai.auth.application.dto.LoginRequest;
 import br.com.fretai.auth.application.dto.RefreshRequest;
 import br.com.fretai.auth.application.dto.TokensResponse;
+import br.com.fretai.shared.api.OrigemDaRequisicao;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -36,8 +37,8 @@ public class AuthController {
     /** Esqueci a senha. Sempre 204, exista a conta ou não: a resposta não entrega quem tem cadastro. */
     @PostMapping("/senha/link")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void pedirLinkSenha(@Valid @RequestBody PedidoLinkSenhaRequest request) {
-        senhaService.pedirLink(request.email());
+    public void pedirLinkSenha(@Valid @RequestBody PedidoLinkSenhaRequest request, HttpServletRequest http) {
+        senhaService.pedirLink(request.email(), OrigemDaRequisicao.de(http));
     }
 
     /** Grava a senha nova com o token do link. Link usado, vencido ou desconhecido: 422. */
@@ -47,10 +48,9 @@ public class AuthController {
         senhaService.definirSenha(request.token(), request.senha());
     }
 
-    /** IP direto da conexão. Atrás de proxy, configurar server.forward-headers-strategy. */
     @PostMapping("/login")
     public TokensResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return authService.login(request, http.getRemoteAddr());
+        return authService.login(request, OrigemDaRequisicao.de(http));
     }
 
     /** Entrar com Google. 404 com e-mail e nome quando a pessoa ainda não tem conta. */

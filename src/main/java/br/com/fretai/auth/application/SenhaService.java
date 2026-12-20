@@ -26,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class SenhaService {
 
     private static final Duration VALIDADE = Duration.ofHours(1);
+    /** Links por caixa de e-mail na janela, venham de onde vierem. */
+    private static final int MAXIMO_POR_CAIXA = 15;
     private static final String LINK_INVALIDO = "Este link não vale mais. Peça outro na tela de entrar.";
     private static final SecureRandom ALEATORIO = new SecureRandom();
 
@@ -50,13 +52,20 @@ public class SenhaService {
         this.urlFront = urlFront;
     }
 
-    /** Cada pedido conta como tentativa: depois do limite, o mesmo 429 do login, para ninguém encher a caixa de alguém. */
+    /**
+     * Cada pedido conta como tentativa: depois do limite, o mesmo 429 do login, para ninguém encher a caixa de
+     * alguém. Conta por origem e e-mail, como no login: só pelo e-mail, qualquer um trancaria o dono da conta. O
+     * teto da caixa é maior e vale para quem troca de IP; quem chega nele já tem links válidos na caixa.
+     *
+     * @param origem IP de quem chamou
+     */
     @Transactional
-    public void pedirLink(String email) {
+    public void pedirLink(String email, String origem) {
         String normalizado = email.trim().toLowerCase(Locale.ROOT);
-        String chave = "senha:" + normalizado;
+        String chave = "senha|" + origem + "|" + normalizado;
         limitador.verificar(chave);
         limitador.registrarFalha(chave);
+        limitador.reservar("senha|" + normalizado, MAXIMO_POR_CAIXA);
         usuarioRepository.findByEmailIgnoreCase(normalizado).filter(Usuario::isAtivo).ifPresent(usuario -> {
             Instant agora = Instant.now();
             tokenSenhaRepository.invalidarAbertos(usuario.getId(), agora);

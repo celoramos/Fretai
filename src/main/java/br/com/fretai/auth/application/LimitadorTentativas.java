@@ -61,9 +61,36 @@ public class LimitadorTentativas {
             }
             return registro.isEmpty() ? null : registro;
         });
-        if (maisAntiga.get() != null) {
-            throw new MuitasTentativasException("Muitas tentativas de login. Tente de novo em alguns minutos.",
-                    Duration.between(agora, maisAntiga.get().plus(janela)));
+        recusarSe(maisAntiga.get(), agora);
+    }
+
+    /**
+     * Confere e já conta, numa operação só: pedidos simultâneos não passam juntos do teto. Para limites de uso
+     * (pedidos por IP), em que todo pedido conta e não só o que falhou.
+     *
+     * @throws MuitasTentativasException se a chave já usou os {@code maximo} pedidos da janela
+     */
+    public void reservar(String chave, int maximo) {
+        Instant agora = relogio.instant();
+        AtomicReference<Instant> maisAntiga = new AtomicReference<>();
+        falhas.compute(chave, (k, registro) -> {
+            Deque<Instant> atual = registro != null ? registro : new ArrayDeque<>();
+            descartarAntigas(atual, agora);
+            if (atual.size() >= maximo) {
+                maisAntiga.set(atual.peekFirst());
+            } else {
+                atual.addLast(agora);
+            }
+            return atual;
+        });
+        fazerFaxinaSeForHora(agora);
+        recusarSe(maisAntiga.get(), agora);
+    }
+
+    private void recusarSe(Instant maisAntiga, Instant agora) {
+        if (maisAntiga != null) {
+            throw new MuitasTentativasException("Muitas tentativas. Espere alguns minutos e tente de novo.",
+                    Duration.between(agora, maisAntiga.plus(janela)));
         }
     }
 
