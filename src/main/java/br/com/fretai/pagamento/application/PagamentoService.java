@@ -212,18 +212,15 @@ public class PagamentoService {
                 pagamento.getValorAdiantamento()));
     }
 
-    /** O canhoto chegou: o saldo sai em {@code aPartirDe}, se ninguém contestar até lá. */
+    /**
+     * O canhoto chegou: o saldo sai em {@code aPartirDe}, se ninguém contestar até lá. A data é gravada mesmo
+     * com o Pix ainda não pago ou com o adiantamento atrasado: quando isso se resolve, o job segue daqui.
+     */
     @Transactional
     public void agendarSaldo(UUID freteId, Instant aPartirDe) {
-        vigenteTravado(freteId).ifPresent(p -> {
-            // Saída sem adiantamento liberado (PSP fora do ar na hora): libera agora, antes de agendar.
-            if (p.getStatus() == StatusPagamento.RETIDO) {
-                liberarAdiantamento(p);
-            }
-            if (p.getStatus() == StatusPagamento.ADIANTAMENTO_LIBERADO) {
-                p.agendarLiberacaoSaldo(aPartirDe);
-            }
-        });
+        vigenteTravado(freteId)
+                .filter(p -> p.getStatus() != StatusPagamento.LIBERADO)
+                .ifPresent(p -> p.agendarLiberacaoSaldo(aPartirDe));
     }
 
     @Transactional

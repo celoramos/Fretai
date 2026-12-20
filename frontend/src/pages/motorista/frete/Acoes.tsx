@@ -197,6 +197,14 @@ function Entregue({ pagamento }: { pagamento: Pagamento | null }) {
       </div>
     )
   }
+  if (pagamento?.status === 'PENDENTE') {
+    return (
+      <div className="frete-m__painel">
+        <p className="frete-m__estado frete-m__estado--alerta" role="status">Entrega registrada, mas o Pix deste frete ainda não foi pago.</p>
+        <p className="frete-c__texto--menor">Quando o contratante pagar, o dinheiro cai na sua chave Pix depois do prazo de contestação.</p>
+      </div>
+    )
+  }
   if (saldo <= 0) return <div className="frete-m__painel"><p className="frete-m__estado frete-m__estado--info" role="status">Entrega registrada.</p></div>
   return (
     <div className="frete-m__painel">

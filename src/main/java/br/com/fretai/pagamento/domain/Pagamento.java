@@ -154,10 +154,13 @@ public class Pagamento {
         this.adiantamentoLiberadoEm = Instant.now();
     }
 
-    /** Canhoto recebido: o saldo pode sair depois da janela de contestação. */
+    /**
+     * Canhoto recebido: o saldo pode sair depois da janela de contestação. A data sozinha não libera nada:
+     * {@link #saldoPodeSair} ainda exige o Pix pago e o adiantamento feito.
+     */
     public void agendarLiberacaoSaldo(Instant aPartirDe) {
-        if (status != StatusPagamento.ADIANTAMENTO_LIBERADO) {
-            throw new IllegalStateException("O saldo só é agendado depois que a carga saiu com o pagamento retido.");
+        if (status == StatusPagamento.LIBERADO || status == StatusPagamento.ESTORNADO) {
+            throw new IllegalStateException("Não há saldo a agendar. (status atual: " + status + ")");
         }
         this.saldoLiberavelApos = aPartirDe;
     }
