@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -98,20 +99,22 @@ class SenhaNovaIntegrationTest {
     @DisplayName("Trocar a senha derruba as sessões abertas")
     void trocaDeSenhaDerrubaAsSessoes() throws Exception {
         cadastrarCliente("16180341389", "sessao.senha@email.com");
-        String sessao = entrar("sessao.senha@email.com", "senhaForte1").andReturn().getResponse().getContentAsString();
-        String refresh = JsonPath.read(sessao, "$.refreshToken");
-        String access = JsonPath.read(sessao, "$.accessToken");
+        MockHttpServletResponse sessao = entrar("sessao.senha@email.com", "senhaForte1").andReturn().getResponse();
+        String access = JsonPath.read(sessao.getContentAsString(), "$.accessToken");
         euCom(access).andExpect(status().isOk());
 
         definirSenha(tokenDoLink("sessao.senha@email.com"), "outraSenha9").andExpect(status().isNoContent());
 
         // O access token ainda não venceu, mas quem estava logado sai na hora.
         euCom(access).andExpect(status().isUnauthorized());
-        euCom(JsonPath.read(entrar("sessao.senha@email.com", "outraSenha9").andReturn().getResponse()
-                .getContentAsString(), "$.accessToken")).andExpect(status().isOk());
-        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\": \"%s\"}".formatted(refresh)))
+        String nova = JsonPath.read(entrar("sessao.senha@email.com", "outraSenha9").andReturn().getResponse()
+                .getContentAsString(), "$.accessToken");
+        euCom(nova).andExpect(status().isOk());
+
+        // O aparelho antigo tenta seguir com a sessão que caiu: não volta, e não derruba quem acabou de entrar.
+        mvc.perform(post("/api/auth/refresh").cookie(sessao.getCookie("fretai_sessao")))
                 .andExpect(status().isUnauthorized());
+        euCom(nova).andExpect(status().isOk());
     }
 
     @Test

@@ -1,7 +1,9 @@
 package br.com.fretai.usuario.domain;
 
+import br.com.fretai.shared.cifra.ChavePixCifrada;
 import br.com.fretai.shared.seguranca.Papel;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -40,7 +42,8 @@ public class Motorista extends Usuario {
     }
 
     /** Para onde o PSP manda adiantamento e saldo. Sem ela, o frete não pode ser cobrado com garantia. */
-    @Column(length = 77)
+    @Convert(converter = ChavePixCifrada.class)
+    @Column(length = 400)
     private String chavePix;
 
     @Override

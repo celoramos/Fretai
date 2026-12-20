@@ -52,8 +52,8 @@ export function MinhaProposta({ proposta, frete, aoMudar }: { proposta: Proposta
 
 /** Aceitar pelo valor ou propor outro. O aceite vai com o primeiro veículo que leva o frete. */
 export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void }) {
-  const { tokens } = useSessao()
-  const [veiculos] = useRecurso(() => api<Veiculo[]>('GET', `/api/motoristas/${tokens?.usuarioId ?? ''}/veiculos`).catch(() => [] as Veiculo[]), [tokens?.usuarioId])
+  const { conta } = useSessao()
+  const [veiculos] = useRecurso(() => api<Veiculo[]>('GET', `/api/motoristas/${conta?.usuarioId ?? ''}/veiculos`).catch(() => [] as Veiculo[]), [conta?.usuarioId])
   const [propondo, setPropondo] = useState(false)
   const valor = frete.valorTotal ?? frete.valor
   const [proposto, setProposto] = useState(valor != null ? String(valor) : '')
@@ -75,8 +75,8 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
     setFalha(null)
     setSemRosto(false)
     try {
-      if (acao === 'aceite') await api('POST', `/api/fretes/${frete.id}/aceite`, { motoristaId: tokens?.usuarioId, veiculoId: leva?.id ?? null })
-      else await api('POST', `/api/fretes/${frete.id}/propostas`, { motoristaId: tokens?.usuarioId, veiculoId: leva?.id ?? null, valor: numero, adiantamentoPercentual: adiantamento })
+      if (acao === 'aceite') await api('POST', `/api/fretes/${frete.id}/aceite`, { motoristaId: conta?.usuarioId, veiculoId: leva?.id ?? null })
+      else await api('POST', `/api/fretes/${frete.id}/propostas`, { motoristaId: conta?.usuarioId, veiculoId: leva?.id ?? null, valor: numero, adiantamentoPercentual: adiantamento })
       aoMudar()
     } catch (erro) {
       setFalha(comoProblema(erro).detail)

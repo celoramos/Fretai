@@ -71,7 +71,9 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 |---|---|---|
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | banco | valores do `docker-compose.yml` |
 | `FRETAI_JWT_SEGREDO` | assinatura dos tokens (32+ bytes) | segredo aleatório a cada subida |
+| `FRETAI_DADOS_CHAVE` | cifra CPF e chave Pix no banco (base64 de 32 bytes: `openssl rand -base64 32`). **Guarde uma cópia longe do backup do banco e não troque**: sem ela, esses dados não voltam | em `dev`, uma chave fixa do código, que não protege nada |
 | `FRETAI_GOOGLE_CLIENT_ID` | login e cadastro com Google (ID do cliente OAuth, tipo Aplicativo da Web) | `/api/auth/google` responde 422 |
+| `FRETAI_CAPTCHA_SEGREDO` | verificação contra robôs (Cloudflare Turnstile) ao criar conta e ao pedir senha nova; ligue antes no app ([como](frontend/README.md#verificação-contra-robôs)) | desligada: só o limite por IP segura o cadastro em massa |
 | `FRETAI_ADMIN_EMAIL`, `_SENHA`, `_CPF` | primeiro administrador | nenhum administrador |
 | `FRETAI_PROXY` | de onde vem o IP de quem chama, usado nos limites de tentativas: `native` lê o `X-Forwarded-For` de um proxy em rede privada; `none` ignora o cabeçalho, para a API exposta sem proxy | `native` |
 | `FRETAI_SENHA_CONFERIR_VAZAMENTO` | recusa senha que já vazou, consultando o Have I Been Pwned (vão só os 5 primeiros caracteres do hash; fora do ar, a senha passa) | `true` |
@@ -102,6 +104,7 @@ Outros números de negócio ficam em `application.yml`, como o raio do canhoto, 
 >
 > - o profile `asaas`, com `ASAAS_WEBHOOK_TOKEN` de 32 caracteres ou mais;
 > - `FRETAI_ROSTO_PROVEDOR=uniface`, `FRETAI_ROSTO_TOKEN` e `FRETAI_ROSTO_CHAVE` (base64 de exatamente 32 bytes);
+> - `FRETAI_DADOS_CHAVE` (base64 de exatamente 32 bytes);
 > - `FRETAI_EMAIL_HABILITADO=true`;
 > - `FRETAI_JWT_SEGREDO`, com 32 bytes ou mais;
 > - `FRETAI_ARQUIVOS_SEGREDO` (32 bytes ou mais) e `FRETAI_URL_PUBLICA` em https, no provedor `local`;
@@ -213,10 +216,10 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 | Método | Caminho | O que faz |
 |---|---|---|
-| POST | `/api/auth/login` | público; devolve access token (15 min) e refresh token |
+| POST | `/api/auth/login` | público; devolve o access token (15 min) e grava o refresh token num cookie `httpOnly`, que o JavaScript não lê |
 | POST | `/api/auth/google` | público; entra com o ID token do botão do Google (404 CADASTRO_NECESSARIO se não tem conta) |
-| POST | `/api/auth/refresh` | público; troca o refresh token por um par novo |
-| POST | `/api/auth/logout` | revoga o refresh token |
+| POST | `/api/auth/refresh` | público; pelo cookie, devolve outro access token e troca o cookie |
+| POST | `/api/auth/logout` | público; encerra a sessão do cookie e o apaga |
 | GET | `/api/auth/eu` | quem está logado, com nome e e-mail |
 | POST | `/api/auth/senha/link` | público; manda ao e-mail um link de senha nova (uso único, prazo curto) |
 | POST | `/api/auth/senha/nova` | público; troca a senha com o token do link |

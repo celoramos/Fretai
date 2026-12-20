@@ -1,8 +1,10 @@
 package br.com.fretai.usuario.domain;
 
+import br.com.fretai.shared.cifra.CpfCifrado;
 import br.com.fretai.shared.seguranca.Papel;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -26,7 +28,8 @@ public abstract class Usuario {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false, unique = true, length = 11)
+    @Convert(converter = CpfCifrado.class)
+    @Column(nullable = false, unique = true, length = 100)
     private String cpf;
 
     @Column(nullable = false, length = 100)

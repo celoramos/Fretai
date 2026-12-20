@@ -31,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -61,6 +62,7 @@ class PagamentoIntegrationTest {
     @Autowired private PagamentoService pagamentoService;
     @Autowired private OcorrenciaService ocorrenciaService;
     @Autowired private WebhookRecebidoRepository webhooks;
+    @Autowired private JdbcTemplate jdbc;
 
     @MockitoBean private EnderecoGateway enderecoGateway;
     @MockitoBean private GeocodificacaoGateway geocodificacaoGateway;
@@ -147,6 +149,13 @@ class PagamentoIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ADIANTAMENTO_LIBERADO"));
         assertTrue(psp.transferencias().stream().anyMatch(t -> t.valor().compareTo(new BigDecimal("4000.00")) == 0
                 && t.chavePix().equals("recebe@email.com")));
+
+        // No banco, o CPF e a chave Pix estão cifrados; para o app e para o PSP, em claro.
+        for (String sql : List.of("SELECT cpf FROM usuario WHERE id = ?", "SELECT chave_pix FROM motorista WHERE id = ?",
+                "SELECT chave_pix_destino FROM pagamento WHERE motorista_id = ? AND chave_pix_destino IS NOT NULL LIMIT 1")) {
+            String guardado = jdbc.queryForObject(sql, String.class, UUID.fromString(motoristaId));
+            assertTrue(guardado.startsWith("v1:"), sql);
+        }
 
         // Com o dinheiro retido, a entrega só se confirma pelo canhoto: concluir sem ele deixaria o saldo preso.
         mvc.perform(post("/api/fretes/{id}/conclusao", freteId).with(motorista))
@@ -450,7 +459,73 @@ class PagamentoIntegrationTest {
         assertFalse(psp.foiEstornada(cobrancaId));
     }
 
+    @Test
+    @DisplayName("Pix pago só depois do canhoto: o saldo sai sozinho quando o dinheiro chega")
+    void pixPagoDepoisDoCanhoto() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = cobrar(freteId);
+        String cobrancaId = cobrancaDoPsp(freteId);
+        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+        entregarComCanhoto(freteId);
+        pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
+        assertFalse(pagamentoService.liberarSaldo(pagamentoId), "sem o Pix não há o que liberar");
+
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaId));
+
+        rodarJob(pagamentoId);
+        mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(motorista))
+                .andExpect(jsonPath("$.status").value("LIBERADO"));
+    }
+
+    @Test
+    @DisplayName("PSP fora do ar da saída ao canhoto: a data do saldo não se perde")
+    void pspForaDoArNoCanhoto() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = cobrar(freteId);
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaDoPsp(freteId)));
+        psp.foraDoAr(true);
+        try {
+            mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+            entregarComCanhoto(freteId);
+            mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(motorista))
+                    .andExpect(jsonPath("$.status").value("RETIDO"))
+                    .andExpect(jsonPath("$.saldoLiberavelApos").exists());
+        } finally {
+            psp.foraDoAr(false);
+        }
+        pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
+
+        rodarJob(pagamentoId);
+        mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(motorista))
+                .andExpect(jsonPath("$.status").value("LIBERADO"));
+    }
+
     // ---------- auxiliares ----------
+
+    private UUID cobrar(String freteId) throws Exception {
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"chavePix\": \"recebe@email.com\", \"senhaAtual\": \"senhaForte1\"}")).andExpect(status().isOk());
+        return UUID.fromString(JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"));
+    }
+
+    private void entregarComCanhoto(String freteId) throws Exception {
+        mvc.perform(multipart("/api/fretes/{id}/canhoto", freteId)
+                        .file(new MockMultipartFile("foto", "foto.png", "image/png", PNG))
+                        .file(new MockMultipartFile("assinatura", "assinatura.png", "image/png", PNG))
+                        .param("nomeRecebedor", "Joana Recebedora")
+                        .param("latitude", "-23.5505").param("longitude", "-46.6333").with(motorista))
+                .andExpect(status().isCreated());
+    }
+
+    /** O mesmo que o LiberacaoSaldoJob faz, só para este pagamento. */
+    private void rodarJob(UUID pagamentoId) {
+        assertTrue(pagamentoService.adiantamentosPendentes().contains(pagamentoId));
+        pagamentoService.retentarAdiantamento(pagamentoId);
+        assertTrue(pagamentoService.saldosProntos().contains(pagamentoId));
+        assertTrue(pagamentoService.liberarSaldo(pagamentoId));
+    }
 
     private void receber(String corpo) throws Exception {
         mvc.perform(post("/api/webhooks/pagamentos").header("X-Webhook-Token", "fake-dev")

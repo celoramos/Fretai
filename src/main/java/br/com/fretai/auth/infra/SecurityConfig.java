@@ -35,7 +35,8 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain filtroSeguranca(HttpSecurity http, UsuarioRepository usuarios) throws Exception {
         http
-                // Sem cookie de sessão não há CSRF a proteger: o token vai no cabeçalho.
+                // O access token vai no cabeçalho, que outro site não consegue mandar. O único cookie (CookieSessao)
+                // é SameSite=Strict e só serve para renovar e sair: sem CSRF a proteger.
                 .csrf(AbstractHttpConfigurer::disable)
                 // Somam-se aos padrões do Spring Security: nosniff, X-Frame-Options, no-store e HSTS (em HTTPS).
                 .headers(h -> h
@@ -46,8 +47,9 @@ class SecurityConfig {
                                 new StaticHeadersWriter("Content-Security-Policy", CSP_DA_API))))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(rotas -> rotas
+                        // Renovar e sair se autenticam pelo cookie da sessão.
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/google", "/api/auth/refresh",
-                                "/api/auth/senha/link", "/api/auth/senha/nova").permitAll()
+                                "/api/auth/logout", "/api/auth/senha/link", "/api/auth/senha/nova").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/clientes", "/api/motoristas", "/api/empresas").permitAll()
                         // Consulta de CNPJ (formulário de cadastro), feriados e calendário: dados públicos.
                         .requestMatchers(HttpMethod.GET, "/api/empresas/{cnpj:[0-9A-Za-z.\\-]{14,18}}").permitAll()

@@ -20,18 +20,18 @@ const FILTROS: { id: string; rotulo: string; status: StatusFrete[] | null }[] = 
 
 export function FretesEmpresa() {
   useTitulo('Fretes da empresa')
-  const { tokens } = useSessao()
+  const { conta } = useSessao()
   const [params, setParams] = useSearchParams()
   const filtro = FILTROS.find((f) => f.id === params.get('filtro')) ?? FILTROS[0]
 
   const [estado, recarregar] = useRecurso(async () => {
-    const pagina = await api<Pagina<Frete>>('GET', `/api/fretes/empresa/${tokens?.empresaId}?size=100&sort=criadoEm,desc`)
+    const pagina = await api<Pagina<Frete>>('GET', `/api/fretes/empresa/${conta?.empresaId}?size=100&sort=criadoEm,desc`)
     // Frete aceito pode estar esperando o Pix da empresa: só para esses a cobrança é consultada.
     const aceitos = pagina.content.filter((f) => f.status === 'ACEITO')
     const cobrancas = await Promise.all(aceitos.map((f) => api<Pagamento>('GET', `/api/fretes/${f.id}/pagamento`).catch(() => null)))
     const semPix = new Set(aceitos.filter((_, i) => !cobrancas[i] || cobrancas[i]?.status === 'PENDENTE').map((f) => f.id))
     return { fretes: pagina.content, semPix }
-  }, [tokens?.empresaId])
+  }, [conta?.empresaId])
 
   const todos = estado.fase === 'pronto' ? estado.dados.fretes : []
   const visiveis = filtro.status ? todos.filter((f) => filtro.status?.includes(f.status)) : todos

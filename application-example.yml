@@ -14,6 +14,13 @@ fretai:
   jwt:
     # 32+ bytes aleatórios. Gere com: openssl rand -base64 48
     segredo: ${FRETAI_JWT_SEGREDO}
+  dados:
+    # Cifra CPF e chave Pix no banco. Base64 de 32 bytes: openssl rand -base64 32
+    # GUARDE UMA CÓPIA fora do servidor e longe do backup do banco: sem ela, esses dados não voltam. Não troque depois.
+    chave: ${FRETAI_DADOS_CHAVE}
+  captcha:
+    # Opcional: secret key do widget do Cloudflare Turnstile. Ligue primeiro no app (VITE_TURNSTILE_SITE_KEY).
+    segredo: ${FRETAI_CAPTCHA_SEGREDO}
   google:
     # ID do cliente OAuth (Aplicativo da Web), o mesmo do VITE_GOOGLE_CLIENT_ID do front.
     client-id: ${FRETAI_GOOGLE_CLIENT_ID}

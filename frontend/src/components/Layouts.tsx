@@ -96,8 +96,8 @@ const DESTINOS_MOTORISTA = [
  */
 export function LayoutMotorista() {
   const { pathname } = useLocation()
-  const { tokens } = useSessao()
-  const [eu] = useRecurso(() => api<Eu>('GET', '/api/auth/eu'), [tokens?.usuarioId])
+  const { conta } = useSessao()
+  const [eu] = useRecurso(() => api<Eu>('GET', '/api/auth/eu'), [conta?.usuarioId])
   return (
     <div className="app-motorista">
       <FaixaDemo />

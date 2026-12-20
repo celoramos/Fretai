@@ -1,6 +1,12 @@
-import type { Problema, Tokens } from './tipos'
+import type { Conta, Problema, Tokens } from './tipos'
 
-const CHAVE_SESSAO = 'fretai.sessao'
+/*
+ * A sessão fica em três lugares: o refresh token num cookie httpOnly, que só o servidor lê; o access token (15 min)
+ * na memória desta aba; e no localStorage só quem é a conta, para a tela certa abrir antes da primeira resposta.
+ * Assim, um script que entrasse na página não acha no navegador uma sessão para levar embora.
+ */
+const CHAVE_CONTA = 'fretai.conta'
+const CHAVE_SAIDA = 'fretai.saida-pendente'
 export const MODO_DEMO = import.meta.env.VITE_DEMO === 'true'
 /** Evento da janela: o nome de quem está logado mudou. Quem o mostra fora da página (o menu da conta) busca de novo. */
 export const CONTA_ATUALIZADA = 'fretai:conta-atualizada'
@@ -18,24 +24,38 @@ export function comoProblema(falha: unknown, titulo = 'Erro'): Problema {
   return falha instanceof ErroApi ? falha.problema : { title: titulo, detail: falha instanceof Error ? falha.message : String(falha), status: 0 }
 }
 
-/** Sessão corrompida ou armazenamento bloqueado (aba anônima, cota cheia) vira "sem sessão", não tela branca. */
-export function lerSessao(): Tokens | null {
+let acesso: { token: string; usuarioId: string } | null = null
+
+/** Conta corrompida ou armazenamento bloqueado (aba anônima, cota cheia) vira "sem sessão", não tela branca. */
+export function lerConta(): Conta | null {
   try {
-    const bruto = localStorage.getItem(CHAVE_SESSAO)
-    return bruto ? (JSON.parse(bruto) as Tokens) : null
+    const bruto = localStorage.getItem(CHAVE_CONTA)
+    return bruto ? (JSON.parse(bruto) as Conta) : null
   } catch {
     return null
   }
 }
 
-export function gravarSessao(tokens: Tokens | null) {
-  if (tokens) localStorage.setItem(CHAVE_SESSAO, JSON.stringify(tokens))
-  else localStorage.removeItem(CHAVE_SESSAO)
+function guardarSessao(tokens: Tokens | null) {
+  acesso = tokens && { token: tokens.accessToken, usuarioId: tokens.usuarioId }
+  if (tokens) {
+    const conta: Conta = { usuarioId: tokens.usuarioId, papel: tokens.papel, empresaId: tokens.empresaId }
+    localStorage.setItem(CHAVE_CONTA, JSON.stringify(conta))
+  } else localStorage.removeItem(CHAVE_CONTA)
+}
+
+/** Avisa quando outra aba entra, sai ou troca de conta: as abas dividem o mesmo cookie. Devolve como parar de ouvir. */
+export function aoMudarEmOutraAba(mudou: (conta: Conta | null) => void) {
+  const ouvir = (e: StorageEvent) => {
+    if (e.key === CHAVE_CONTA || e.key === null) mudou(lerConta())
+  }
+  window.addEventListener('storage', ouvir)
+  return () => window.removeEventListener('storage', ouvir)
 }
 
 type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-async function transportar(metodo: Metodo, caminho: string, corpo?: unknown, token?: string): Promise<Response> {
+async function transportar(metodo: Metodo, caminho: string, corpo?: unknown, { token, captcha }: { token?: string; captcha?: string } = {}): Promise<Response> {
   if (MODO_DEMO) {
     const { responderDemo } = await import('./demo')
     return responderDemo(metodo, caminho, corpo, token)
@@ -48,6 +68,7 @@ async function transportar(metodo: Metodo, caminho: string, corpo?: unknown, tok
     headers: {
       ...(corpo !== undefined && !arquivo ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(captcha ? { 'X-Captcha': captcha } : {}),
     },
     body: corpo === undefined ? undefined : arquivo ? corpo : JSON.stringify(corpo),
     // Na estrada a resposta pode nunca chegar: sem prazo, o botão ficava em "Enviando…" para sempre.
@@ -76,34 +97,56 @@ async function lerProblema(resposta: Response): Promise<Problema> {
   }
 }
 
-let renovacao: Promise<Tokens | null> | null = null
+/**
+ * O cookie é trocado a cada renovação. Duas abas trocando ao mesmo tempo mandariam o mesmo cookie duas vezes, então
+ * quem mexe nele espera a vez. Sem a trava (navegador antigo, página sem https), o servidor ainda aceita o cookie
+ * anterior por um minuto.
+ */
+function umaAbaPorVez<T>(acao: () => Promise<T>): Promise<T> {
+  return 'locks' in navigator ? navigator.locks.request('fretai-sessao', acao) : acao()
+}
 
-/** Troca o refresh token por um par novo. Chamadas simultâneas esperam a mesma renovação. */
-function renovar(): Promise<Tokens | null> {
-  const atual = lerSessao()
-  if (!atual) return Promise.resolve(null)
-  renovacao ??= transportar('POST', '/api/auth/refresh', { refreshToken: atual.refreshToken })
-    .then(async (r) => {
-      const novos = r.ok ? ((await r.json()) as Tokens) : null
-      gravarSessao(novos)
-      if (!novos) window.dispatchEvent(new Event('fretai:sessao-expirada'))
-      return novos
-    })
-    .finally(() => {
-      renovacao = null
-    })
+let renovacao: Promise<string | undefined> | null = null
+
+/** Access token novo a partir do cookie. Chamadas simultâneas esperam a mesma renovação. */
+function renovar(): Promise<string | undefined> {
+  renovacao ??= umaAbaPorVez(async () => {
+    const resposta = await transportar('POST', '/api/auth/refresh')
+    if (resposta.status === 401) {
+      guardarSessao(null)
+      window.dispatchEvent(new Event('fretai:sessao-expirada'))
+      return undefined
+    }
+    // API reiniciando ou sobrecarregada não é fim de sessão: a tela mostra o erro e a pessoa segue logada.
+    if (!resposta.ok) throw new ErroApi(await lerProblema(resposta))
+    const tokens = (await resposta.json()) as Tokens
+    guardarSessao(tokens)
+    return tokens.accessToken
+  }).finally(() => {
+    renovacao = null
+  })
   return renovacao
 }
 
-export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown): Promise<T> {
+/** O token desta aba, ou um novo: ao abrir a página não há nenhum, e outra aba pode ter trocado de conta. */
+async function tokenAtual(): Promise<string | undefined> {
+  const conta = lerConta()
+  if (!conta) return undefined
+  return acesso?.usuarioId === conta.usuarioId ? acesso.token : renovar()
+}
+
+/** captcha: o token de provarQueEGente, nas rotas abertas que o pedem. */
+export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown, captcha?: string): Promise<T> {
   let resposta: Response
   try {
-    resposta = await transportar(metodo, caminho, corpo, lerSessao()?.accessToken)
-    if (resposta.status === 401 && lerSessao()) {
-      const novos = await renovar()
-      if (novos) resposta = await transportar(metodo, caminho, corpo, novos.accessToken)
+    const token = await tokenAtual()
+    resposta = await transportar(metodo, caminho, corpo, { token, captcha })
+    if (resposta.status === 401 && token) {
+      const novo = await renovar()
+      if (novo) resposta = await transportar(metodo, caminho, corpo, { token: novo })
     }
   } catch (falha) {
+    if (falha instanceof ErroApi) throw falha
     // Prazo estourado é diferente de sem rede: o pedido pode ter chegado. Quem cria algo (frete, proposta)
     // confere antes de mandar de novo, para não criar duas vezes.
     const demorou = falha instanceof DOMException && falha.name === 'TimeoutError'
@@ -116,24 +159,47 @@ export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown): 
   return (await resposta.json()) as T
 }
 
-export async function entrar(email: string, senha: string): Promise<Tokens> {
-  const tokens = await api<Tokens>('POST', '/api/auth/login', { email, senha })
-  gravarSessao(tokens)
+async function abrirSessao(caminho: string, corpo: unknown): Promise<Conta> {
+  // A saída que ficou pendente termina antes: depois do login, ela encerraria a sessão nova.
+  await saidaPendente
+  const tokens = await api<Tokens>('POST', caminho, corpo)
+  localStorage.removeItem(CHAVE_SAIDA)
+  guardarSessao(tokens)
   return tokens
+}
+
+export function entrar(email: string, senha: string): Promise<Conta> {
+  return abrirSessao('/api/auth/login', { email, senha })
 }
 
 /** Entrar com a credencial do botão do Google. Sem conta, a API responde 404 com codigo CADASTRO_NECESSARIO. */
-export async function entrarComGoogle(credencial: string): Promise<Tokens> {
-  const tokens = await api<Tokens>('POST', '/api/auth/google', { credencial })
-  gravarSessao(tokens)
-  return tokens
+export function entrarComGoogle(credencial: string): Promise<Conta> {
+  return abrirSessao('/api/auth/google', { credencial })
+}
+
+/** Só o servidor apaga o cookie. Sem rede na hora de sair, fica a marca e o app tenta de novo quando abrir. */
+async function encerrarNoServidor() {
+  try {
+    const resposta = await umaAbaPorVez(() => transportar('POST', '/api/auth/logout'))
+    if (resposta.ok) localStorage.removeItem(CHAVE_SAIDA)
+  } catch {
+    // A marca continua lá.
+  }
 }
 
 export async function sair() {
-  const atual = lerSessao()
-  if (atual) {
-    // Revogar no servidor é cortesia; a sessão local sai de qualquer jeito.
-    await api('POST', '/api/auth/logout', { refreshToken: atual.refreshToken }).catch(() => undefined)
-  }
-  gravarSessao(null)
+  localStorage.setItem(CHAVE_SAIDA, '1')
+  guardarSessao(null)
+  await encerrarNoServidor()
 }
+
+/** Roda quando o app abre: termina uma saída que ficou sem rede e apaga os tokens que a versão anterior guardava aqui. */
+function arrumarSessaoAnterior(): Promise<void> | null {
+  try {
+    localStorage.removeItem('fretai.sessao')
+    return localStorage.getItem(CHAVE_SAIDA) ? encerrarNoServidor() : null
+  } catch {
+    return null
+  }
+}
+const saidaPendente = arrumarSessaoAnterior()

@@ -2,6 +2,7 @@ import { type FormEvent, type InputHTMLAttributes, type RefObject, useEffect, us
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, comoProblema } from '../api/cliente'
 import type { CadastroCliente, CadastroEmpresa, CadastroMotorista, CategoriaVeiculo, DadosCnpj, Problema, TipoEmpresa } from '../api/tipos'
+import { provarQueEGente } from '../captcha'
 import { BotaoGoogle } from '../components/BotaoGoogle'
 import { CabecalhoPagina } from '../components/CabecalhoPagina'
 import { GOOGLE_DISPONIVEL } from '../google'
@@ -53,10 +54,10 @@ const corpoEmpresa = (campos: Campos, email: string, acesso: Acesso): CadastroEm
 })
 
 /** O POST de cada perfil, com os nomes dos DTOs da API. */
-async function cadastrar(perfil: Perfil, campos: Campos, email: string, acesso: Acesso) {
-  if (perfil === 'MOTORISTA') await api('POST', '/api/motoristas', corpoMotorista(campos, email, acesso))
-  else if (perfil === 'CLIENTE') await api('POST', '/api/clientes', corpoCliente(campos, email, acesso))
-  else await api('POST', '/api/empresas', corpoEmpresa(campos, email, acesso))
+const CADASTROS: Record<Perfil, { caminho: string; corpo: (campos: Campos, email: string, acesso: Acesso) => unknown }> = {
+  MOTORISTA: { caminho: '/api/motoristas', corpo: corpoMotorista },
+  CLIENTE: { caminho: '/api/clientes', corpo: corpoCliente },
+  EMPRESA: { caminho: '/api/empresas', corpo: corpoEmpresa },
 }
 
 /** A conta Google que o Entrar mandou pelo state, quando a pessoa ainda não tem cadastro. */
@@ -87,7 +88,7 @@ function useFocoNoErro(problema: Problema | null, formulario: RefObject<HTMLForm
 export function Cadastro() {
   useTitulo('Criar conta')
   const computador = useComputador()
-  const { tokens, entrar, entrarComGoogle } = useSessao()
+  const { conta, entrar, entrarComGoogle } = useSessao()
   const navegar = useNavigate()
   const [google, setGoogle] = useContaGoogle()
   const [perfil, setPerfil] = usePerfilDaUrl()
@@ -99,7 +100,7 @@ export function Cadastro() {
   const formulario = useRef<HTMLFormElement>(null)
   useFocoNoErro(problema, formulario)
 
-  if (tokens) return <Navigate to="/" replace />
+  if (conta) return <Navigate to="/" replace />
 
   const muda = (nome: string) => (e: { target: { value: string } }) => setCampos((c) => ({ ...c, [nome]: e.target.value }))
   const erro = (nome: string) => erroDoCampo(problema, perfil, nome)
@@ -140,7 +141,8 @@ export function Cadastro() {
     const email = google ? google.email : (campos.email ?? '').trim()
     const acesso = google ? { credencialGoogle: google.credencial } : { senha: campos.senha ?? '' }
     try {
-      await cadastrar(perfil, campos, email, acesso)
+      const { caminho, corpo } = CADASTROS[perfil]
+      await api('POST', caminho, corpo(campos, email, acesso), await provarQueEGente(formulario.current))
       const t = google ? await entrarComGoogle(google.credencial) : await entrar(email, campos.senha ?? '')
       navegar(INICIO[t.papel])
     } catch (erro) {
@@ -173,6 +175,8 @@ export function Cadastro() {
           {perfil === 'MOTORISTA' && <VeiculoDoMotorista campos={campos} muda={muda} erro={erro} />}
 
           <AceiteDosTermos aceite={aceite} mudar={setAceite} erro={erro('aceite')} />
+
+          <div className="captcha" />
 
           <div aria-live="polite" id="erro-cadastro" tabIndex={-1}>
             <AvisoDoCadastro problema={problema} />

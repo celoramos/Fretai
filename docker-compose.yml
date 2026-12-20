@@ -74,8 +74,11 @@ services:
       FRETAI_ROSTO_TOKEN: ${FRETAI_ROSTO_TOKEN:-rosto-dev}
       # Cifra o rosto do cadastro. Sem ela, uma chave nova a cada subida: todo mundo refaz o cadastro facial.
       FRETAI_ROSTO_CHAVE: ${FRETAI_ROSTO_CHAVE:-}
+      # Cifra CPF e chave Pix no banco. Sem ela, a chave de desenvolvimento, que está no código.
+      FRETAI_DADOS_CHAVE: ${FRETAI_DADOS_CHAVE:-}
       # Opcionais: sem eles, segredos aleatórios a cada subida e nenhum administrador.
       FRETAI_JWT_SEGREDO: ${FRETAI_JWT_SEGREDO:-}
+      FRETAI_CAPTCHA_SEGREDO: ${FRETAI_CAPTCHA_SEGREDO:-}
       FRETAI_ADMIN_EMAIL: ${FRETAI_ADMIN_EMAIL:-}
       FRETAI_ADMIN_SENHA: ${FRETAI_ADMIN_SENHA:-}
       FRETAI_ADMIN_CPF: ${FRETAI_ADMIN_CPF:-}

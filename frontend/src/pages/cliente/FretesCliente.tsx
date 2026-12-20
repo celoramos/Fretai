@@ -64,8 +64,8 @@ function situacao({ frete: f, abertas, pago }: Linha): { texto: string; tom: 'in
  */
 export function FretesCliente() {
   useTitulo('Seus fretes')
-  const { tokens } = useSessao()
-  const clienteId = tokens?.usuarioId ?? ''
+  const { conta } = useSessao()
+  const clienteId = conta?.usuarioId ?? ''
   const [eu] = useRecurso(() => api<Eu>('GET', '/api/auth/eu'), [clienteId])
   const [estado, recarregar] = useRecurso(async () => {
     const pagina = await api<Pagina<Frete>>('GET', `/api/fretes/cliente/${clienteId}?size=100&sort=criadoEm,desc`)

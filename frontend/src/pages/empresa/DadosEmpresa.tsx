@@ -16,8 +16,8 @@ import { useTitulo } from '../../useTitulo'
  */
 export function DadosEmpresa() {
   useTitulo('Dados da empresa')
-  const { tokens } = useSessao()
-  const id = tokens?.empresaId ?? ''
+  const { conta } = useSessao()
+  const id = conta?.empresaId ?? ''
   const [estado, recarregar] = useRecurso(async () => {
     const [empresa, perfil] = await Promise.all([
       api<Empresa>('GET', `/api/empresas/${id}`),

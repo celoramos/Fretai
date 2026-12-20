@@ -24,17 +24,29 @@ O modo demo emula também os endpoints do redesign: consulta de CEP, fotos da ca
 
 Sem o ID, o botão não aparece fora do modo demo, e a API responde 422 em `/api/auth/google`.
 
+### Verificação contra robôs
+
+Opcional, com o [Cloudflare Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile): protege o cadastro e o pedido de senha nova. Quase sempre a pessoa não vê nada.
+
+1. No painel da Cloudflare, crie um widget do tipo **Managed** só com o domínio de produção. Ele dá uma *site key* (pública) e uma *secret key*.
+2. Publique o app com `VITE_TURNSTILE_SITE_KEY`.
+3. Só depois, ligue na API `FRETAI_CAPTCHA_SEGREDO` com a *secret key*. Na ordem contrária, ninguém cria conta até o app novo ir ao ar.
+
+Para testar no seu computador, a Cloudflare tem [chaves de teste](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) que sempre passam ou sempre falham.
+
 No `npm run dev`, o Vite repassa `/api` para a API, então o backend não precisa de CORS. Para apontar para outra API, defina `FRETAI_API`.
 
 ### Publicar
 
-O build põe uma Content-Security-Policy na página: só rodam os scripts do app e o do Google. Um serviço novo de fora (mapa, métricas) precisa entrar na lista de `vite.config.ts`. O que não funciona em `<meta>` é cabeçalho da hospedagem:
+O build põe uma Content-Security-Policy na página: só rodam os scripts do app, o do Google e o da Cloudflare (a verificação contra robôs). Um serviço novo de fora (mapa, métricas) precisa entrar na lista de `vite.config.ts`. O que não funciona em `<meta>` é cabeçalho da hospedagem:
 
 ```
 Content-Security-Policy: frame-ancestors 'none'
 Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
 ```
+
+A hospedagem também repassa `/api` para a API, no mesmo domínio do app: a sessão vive num cookie `SameSite=Strict`, que o navegador não manda para outro site.
 
 ## O que já existe
 

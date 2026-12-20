@@ -2,10 +2,12 @@ package br.com.fretai.pagamento.domain;
 
 import br.com.fretai.empresa.domain.Empresa;
 import br.com.fretai.frete.domain.Frete;
+import br.com.fretai.shared.cifra.ChavePixCifrada;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.Motorista;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -62,7 +64,8 @@ public class Pagamento {
     @JoinColumn(name = "motorista_id")
     private Motorista motorista;
 
-    @Column(name = "chave_pix_destino", length = 77)
+    @Convert(converter = ChavePixCifrada.class)
+    @Column(name = "chave_pix_destino", length = 400)
     private String chavePixDestino;
 
     @Column(nullable = false, precision = 12, scale = 2)
@@ -154,10 +157,13 @@ public class Pagamento {
         this.adiantamentoLiberadoEm = Instant.now();
     }
 
-    /** Canhoto recebido: o saldo pode sair depois da janela de contestação. */
+    /**
+     * Canhoto recebido: o saldo pode sair depois da janela de contestação. A data sozinha não libera nada:
+     * {@link #saldoPodeSair} ainda exige o Pix pago e o adiantamento feito.
+     */
     public void agendarLiberacaoSaldo(Instant aPartirDe) {
-        if (status != StatusPagamento.ADIANTAMENTO_LIBERADO) {
-            throw new IllegalStateException("O saldo só é agendado depois que a carga saiu com o pagamento retido.");
+        if (status == StatusPagamento.LIBERADO || status == StatusPagamento.ESTORNADO) {
+            throw new IllegalStateException("Não há saldo a agendar. (status atual: " + status + ")");
         }
         this.saldoLiberavelApos = aPartirDe;
     }

@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api, comoProblema, MODO_DEMO } from '../api/cliente'
 import { INICIO } from '../inicio'
 import type { Problema } from '../api/tipos'
+import { provarQueEGente } from '../captcha'
 import { useTitulo } from '../useTitulo'
 import { Aviso } from '../components/ui'
 import { BotaoGoogle } from '../components/BotaoGoogle'
@@ -38,7 +39,7 @@ function errosDoLogin(problema: Problema | null) {
 export function Entrar() {
   const computador = useComputador()
   useTitulo('Entrar')
-  const { tokens, entrar, entrarComGoogle } = useSessao()
+  const { conta, entrar, entrarComGoogle } = useSessao()
   const navegar = useNavigate()
   const { state } = useLocation() as { state: { aviso?: string } | null }
   const [email, setEmail] = useState('')
@@ -49,7 +50,7 @@ export function Entrar() {
   const campoEmail = useRef<HTMLInputElement>(null)
   const campoSenha = useRef<HTMLInputElement>(null)
 
-  if (tokens) return <Navigate to="/" replace />
+  if (conta) return <Navigate to="/" replace />
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -80,7 +81,7 @@ export function Entrar() {
     }
     setLink('pedindo')
     try {
-      await api('POST', '/api/auth/senha/link', { email: digitado })
+      await api('POST', '/api/auth/senha/link', { email: digitado }, await provarQueEGente(campoEmail.current?.form))
       setLink('enviado')
     } catch (erro) {
       setLink('parado')
@@ -125,6 +126,8 @@ export function Entrar() {
             <CampoEmail refCampo={campoEmail} email={email} erro={erroEmail} mudar={(v) => { setEmail(v); setLink('parado') }} />
 
             <CampoSenha refCampo={campoSenha} senha={senha} erro={erroSenha} mudar={setSenha} link={link} pedirLink={pedirLink} />
+
+            <div className="captcha" />
 
             <p className="entrar__link-enviado" role="status">
               {link === 'enviado' && 'Se esse e-mail tiver conta, enviamos um link para criar uma senha nova.'}

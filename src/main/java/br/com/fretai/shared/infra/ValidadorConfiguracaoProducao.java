@@ -59,6 +59,10 @@ public class ValidadorConfiguracaoProducao implements BeanFactoryPostProcessor, 
         if (!chaveAes(env.getProperty("fretai.rosto.chave"))) {
             faltas.add("biometria: defina FRETAI_ROSTO_CHAVE (base64 de 32 bytes)");
         }
+        if (!chaveAes(env.getProperty("fretai.dados.chave"))) {
+            faltas.add("dados pessoais: defina FRETAI_DADOS_CHAVE (base64 de 32 bytes) e guarde uma cópia em lugar seguro "
+                    + "(sem ela, os CPFs e as chaves Pix do banco não abrem)");
+        }
         if ("uniface".equals(env.getProperty("fretai.rosto.provedor")) && vazio(env, "fretai.rosto.token")) {
             faltas.add("conferência facial: defina FRETAI_ROSTO_TOKEN (sem ele, qualquer um na rede chama o serviço de rosto)");
         }

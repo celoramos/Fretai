@@ -2,20 +2,20 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 /*
- * O que a página pode carregar: só o próprio app e o botão do Google. Se um script de fora entrar por alguma
- * brecha, o navegador não o executa nem deixa mandar a sessão para outro endereço.
+ * O que a página pode carregar: só o próprio app, o botão do Google e a verificação contra robôs da Cloudflare. Se um
+ * script de fora entrar por alguma brecha, o navegador não o executa nem deixa mandar dados para outro endereço.
  * - img-src https: as fotos vêm do endereço do armazenamento (S3), que muda por ambiente.
  * - style-src 'unsafe-inline': o botão do Google e as animações criam <style> na hora.
  * frame-ancestors não funciona em <meta>: é cabeçalho da hospedagem (README).
  */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://accounts.google.com/gsi/client",
+  "script-src 'self' https://accounts.google.com/gsi/client https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' https://accounts.google.com/gsi/",
-  'frame-src https://accounts.google.com/gsi/',
+  'frame-src https://accounts.google.com/gsi/ https://challenges.cloudflare.com',
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

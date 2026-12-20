@@ -33,7 +33,7 @@ class LimpezaTokensIntegrationTest {
     @Autowired private ClienteRepository clientes;
 
     @Test
-    @DisplayName("Sai o que venceu; fica o que ainda vale e o revogado que denuncia reuso")
+    @DisplayName("Sai o que venceu; fica o que ainda vale e o trocado que denuncia reuso")
     void apagaSoOsVencidos() {
         UUID usuario = clientes.saveAndFlush(new Cliente("90817263544", "Dona dos Tokens",
                 "limpeza.tokens@email.com", "hash", "11999990000")).getId();
@@ -42,9 +42,9 @@ class LimpezaTokensIntegrationTest {
         Instant aindaVale = agora.plus(Duration.ofDays(1));
 
         refreshTokens.saveAndFlush(new RefreshToken(usuario, "limpeza-refresh-vencido", passou));
-        refreshTokens.saveAndFlush(revogado(new RefreshToken(usuario, "limpeza-refresh-revogado-vencido", passou)));
+        refreshTokens.saveAndFlush(trocado(new RefreshToken(usuario, "limpeza-refresh-trocado-vencido", passou)));
         refreshTokens.saveAndFlush(new RefreshToken(usuario, "limpeza-refresh-valido", aindaVale));
-        refreshTokens.saveAndFlush(revogado(new RefreshToken(usuario, "limpeza-refresh-revogado", aindaVale)));
+        refreshTokens.saveAndFlush(trocado(new RefreshToken(usuario, "limpeza-refresh-trocado", aindaVale)));
         tokensSenha.saveAndFlush(new TokenSenha(usuario, "limpeza-senha-vencido", passou));
         tokensSenha.saveAndFlush(new TokenSenha(usuario, "limpeza-senha-valido", aindaVale));
 
@@ -53,16 +53,16 @@ class LimpezaTokensIntegrationTest {
         // Outros testes deixam tokens vencidos no mesmo banco: pelo menos os três daqui saíram.
         assertTrue(apagados >= 3, "apagados: " + apagados);
         assertFalse(refreshTokens.findByHash("limpeza-refresh-vencido").isPresent());
-        assertFalse(refreshTokens.findByHash("limpeza-refresh-revogado-vencido").isPresent());
+        assertFalse(refreshTokens.findByHash("limpeza-refresh-trocado-vencido").isPresent());
         assertFalse(tokensSenha.findByHash("limpeza-senha-vencido").isPresent());
         assertTrue(refreshTokens.findByHash("limpeza-refresh-valido").isPresent());
-        assertTrue(refreshTokens.findByHash("limpeza-refresh-revogado").isPresent(),
-                "revogado e dentro da validade fica: é ele que denuncia a sessão copiada");
+        assertTrue(refreshTokens.findByHash("limpeza-refresh-trocado").isPresent(),
+                "trocado e dentro da validade fica: é ele que denuncia a sessão copiada");
         assertTrue(tokensSenha.findByHash("limpeza-senha-valido").isPresent());
     }
 
-    private static RefreshToken revogado(RefreshToken token) {
-        token.revogar();
+    private static RefreshToken trocado(RefreshToken token) {
+        token.trocar(Instant.now());
         return token;
     }
 }

@@ -22,10 +22,10 @@ import { errosDoFormulario, type Formulario, useEnvioDoPedido, useFotosDoPedido,
  */
 export function PedirFrete() {
   useTitulo('Pedir frete')
-  const { tokens } = useSessao()
+  const { conta } = useSessao()
   const computador = useComputador()
   const { params, passo, irPara } = usePassoNaUrl(computador)
-  const usuarioId = tokens?.usuarioId ?? ''
+  const usuarioId = conta?.usuarioId ?? ''
   const chaveRascunho = `${CHAVE_RASCUNHO}.${usuarioId}`
   const [r, setR] = useRascunho(chaveRascunho, params)
   const muda = <K extends keyof Rascunho>(campo: K) => (valor: Rascunho[K]) => setR((x) => ({ ...x, [campo]: valor }))

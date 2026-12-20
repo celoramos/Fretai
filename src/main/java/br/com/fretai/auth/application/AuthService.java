@@ -2,6 +2,7 @@ package br.com.fretai.auth.application;
 
 import br.com.fretai.auth.application.dto.EuResponse;
 import br.com.fretai.auth.application.dto.LoginRequest;
+import br.com.fretai.auth.application.dto.SessaoAberta;
 import br.com.fretai.auth.application.dto.TokensResponse;
 import br.com.fretai.auth.domain.EmissorToken;
 import br.com.fretai.auth.domain.RefreshToken;
@@ -68,7 +69,7 @@ public class AuthService {
      *         (sempre a mesma mensagem, para não revelar quais e-mails existem)
      */
     @Transactional
-    public TokensResponse login(LoginRequest request, String origem) {
+    public SessaoAberta login(LoginRequest request, String origem) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         String chave = origem + "|" + email;
         limitador.verificar(chave);
@@ -98,7 +99,7 @@ public class AuthService {
      * @throws CadastroNecessarioException ninguém com esse Google nem esse e-mail
      */
     @Transactional
-    public TokensResponse entrarComGoogle(String credencial) {
+    public SessaoAberta entrarComGoogle(String credencial) {
         IdentidadeGoogle google = verificadorGoogle.verificar(credencial);
         Optional<Usuario> jaLigada = usuarioRepository.findByGoogleSub(google.sub());
         Usuario usuario = jaLigada
@@ -120,27 +121,32 @@ public class AuthService {
     }
 
     /**
-     * Troca um refresh token válido por um par novo. Se o token apresentado já
-     * tinha sido usado, é sinal de que vazou: todas as sessões do usuário caem.
+     * Troca um refresh token válido por um par novo. Se volta um token trocado há tempo, alguém guardou uma
+     * cópia: todas as sessões do usuário caem. Um token que caiu por saída ou senha nova só é recusado: é o
+     * aparelho antigo tentando seguir, e derrubar tudo tiraria também quem acabou de entrar.
      * A revogação em massa grava mesmo que a exceção desfaça o resto.
+     *
+     * @param refreshToken nulo quando o navegador não mandou o cookie
      */
     @Transactional(noRollbackFor = CredenciaisInvalidasException.class)
-    public TokensResponse renovar(String refreshToken) {
-        RefreshToken atual = refreshTokenRepository.findByHash(hash(refreshToken))
+    public SessaoAberta renovar(String refreshToken) {
+        RefreshToken atual = Optional.ofNullable(refreshToken)
+                .flatMap(token -> refreshTokenRepository.findByHash(hash(token)))
                 .orElseThrow(() -> new CredenciaisInvalidasException("Sessão inválida. Faça login de novo."));
-        if (atual.isRevogado()) {
+        Instant agora = Instant.now();
+        if (atual.reusado(agora)) {
             refreshTokenRepository.revogarTodos(atual.getUsuarioId());
             // O access token de quem copiou a sessão também cai, sem esperar a validade dele.
             usuarioRepository.findById(atual.getUsuarioId()).ifPresent(Usuario::derrubarSessoes);
             throw new CredenciaisInvalidasException("Sessão inválida. Faça login de novo.");
         }
-        if (!atual.valido(Instant.now())) {
+        if (!atual.valido(agora)) {
             throw new CredenciaisInvalidasException("Sessão expirada. Faça login de novo.");
         }
         Usuario usuario = usuarioRepository.findById(atual.getUsuarioId())
                 .filter(Usuario::isAtivo)
                 .orElseThrow(() -> new CredenciaisInvalidasException("Sessão inválida. Faça login de novo."));
-        atual.revogar();
+        atual.trocar(agora);
         return emitir(usuario);
     }
 
@@ -152,20 +158,23 @@ public class AuthService {
         return new EuResponse(quem.id(), quem.papel(), quem.empresaId(), usuario.getNome(), usuario.getEmail());
     }
 
+    /** @param refreshToken nulo quando o navegador não mandou o cookie: não há sessão a encerrar */
     @Transactional
     public void sair(String refreshToken) {
-        refreshTokenRepository.findByHash(hash(refreshToken)).ifPresent(RefreshToken::revogar);
+        if (refreshToken != null) {
+            refreshTokenRepository.findByHash(hash(refreshToken)).ifPresent(RefreshToken::revogar);
+        }
     }
 
-    private TokensResponse emitir(Usuario dono) {
+    private SessaoAberta emitir(Usuario dono) {
         UsuarioLogado usuario = dono.comoUsuarioLogado();
         byte[] bytes = new byte[32];
         ALEATORIO.nextBytes(bytes);
         String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         refreshTokenRepository.save(new RefreshToken(usuario.id(), hash(refresh), Instant.now().plus(validadeRefresh)));
 
-        return new TokensResponse(emissorToken.emitir(usuario, dono.getVersaoSessao()), refresh, "Bearer",
-                emissorToken.validade().toSeconds(), usuario.id(), usuario.papel(), usuario.empresaId());
+        return new SessaoAberta(new TokensResponse(emissorToken.emitir(usuario, dono.getVersaoSessao()), "Bearer",
+                emissorToken.validade().toSeconds(), usuario.id(), usuario.papel(), usuario.empresaId()), refresh);
     }
 
     static String hash(String token) {

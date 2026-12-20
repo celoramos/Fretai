@@ -18,6 +18,7 @@ class ValidadorConfiguracaoProducaoTest {
             "spring.profiles.active=asaas",
             "fretai.rosto.provedor=uniface",
             "fretai.rosto.chave=Y2hhdmUtZGUtdGVzdGUtY29tLTMyLWJ5dGVzLW9rISE=",
+            "fretai.dados.chave=Y2hhdmUtZGUtdGVzdGUtY29tLTMyLWJ5dGVzLW9rISE=",
             "fretai.email.habilitado=true",
             "fretai.jwt.segredo=segredo-de-teste-com-mais-de-32-bytes-ok",
             "fretai.arquivos.segredo=segredo-dos-links-com-mais-de-32-bytes",
@@ -62,6 +63,14 @@ class ValidadorConfiguracaoProducaoTest {
     void comOEmailDesligadoNaoSobe() {
         contexto.withPropertyValues(trocando("fretai.email.habilitado=false")).run(ctx ->
                 assertThat(ctx).getFailure().hasMessageContaining("FRETAI_EMAIL_HABILITADO=true"));
+    }
+
+    @Test
+    void semAChaveDosDadosPessoaisNaoSobe() {
+        contexto.withPropertyValues(sem("fretai.dados.chave")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("FRETAI_DADOS_CHAVE"));
+        contexto.withPropertyValues(trocando("fretai.dados.chave=Y3VydGE=")).run(ctx ->
+                assertThat(ctx).getFailure().hasMessageContaining("FRETAI_DADOS_CHAVE"));
     }
 
     @Test

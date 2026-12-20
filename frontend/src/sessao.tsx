@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { entrar as entrarApi, entrarComGoogle as entrarComGoogleApi, lerSessao, sair as sairApi } from './api/cliente'
-import type { Tokens } from './api/tipos'
+import { aoMudarEmOutraAba, entrar as entrarApi, entrarComGoogle as entrarComGoogleApi, lerConta, sair as sairApi } from './api/cliente'
+import type { Conta } from './api/tipos'
 
 type Tema = 'claro' | 'escuro'
 
 interface Sessao {
-  tokens: Tokens | null
-  entrar: (email: string, senha: string) => Promise<Tokens>
-  entrarComGoogle: (credencial: string) => Promise<Tokens>
+  conta: Conta | null
+  entrar: (email: string, senha: string) => Promise<Conta>
+  entrarComGoogle: (credencial: string) => Promise<Conta>
   sair: () => Promise<void>
   tema: Tema
   alternarTema: () => void
@@ -17,12 +17,12 @@ const Contexto = createContext<Sessao | null>(null)
 const CHAVE_TEMA = 'fretai.tema'
 
 /** Motorista abre no escuro (cabine, noite, bateria); empresa e tela de login abrem no claro. */
-const temaPadrao = (t: Tokens | null): Tema => (t?.papel === 'MOTORISTA' ? 'escuro' : 'claro')
+const temaPadrao = (c: Conta | null): Tema => (c?.papel === 'MOTORISTA' ? 'escuro' : 'claro')
 
 export function ProvedorSessao({ children }: { children: ReactNode }) {
-  const [tokens, setTokens] = useState<Tokens | null>(lerSessao)
+  const [conta, setConta] = useState<Conta | null>(lerConta)
   const [escolhaTema, setEscolhaTema] = useState<Tema | null>(() => localStorage.getItem(CHAVE_TEMA) as Tema | null)
-  const tema = escolhaTema ?? temaPadrao(tokens)
+  const tema = escolhaTema ?? temaPadrao(conta)
 
   useEffect(() => {
     const raiz = document.documentElement
@@ -34,26 +34,28 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   }, [tema])
 
   useEffect(() => {
-    const expirou = () => setTokens(null)
+    const expirou = () => setConta(null)
     window.addEventListener('fretai:sessao-expirada', expirou)
     return () => window.removeEventListener('fretai:sessao-expirada', expirou)
   }, [])
 
+  useEffect(() => aoMudarEmOutraAba(setConta), [])
+
   const entrar = useCallback(async (email: string, senha: string) => {
-    const novos = await entrarApi(email, senha)
-    setTokens(novos)
-    return novos
+    const nova = await entrarApi(email, senha)
+    setConta(nova)
+    return nova
   }, [])
 
   const entrarComGoogle = useCallback(async (credencial: string) => {
-    const novos = await entrarComGoogleApi(credencial)
-    setTokens(novos)
-    return novos
+    const nova = await entrarComGoogleApi(credencial)
+    setConta(nova)
+    return nova
   }, [])
 
   const sair = useCallback(async () => {
     await sairApi()
-    setTokens(null)
+    setConta(null)
   }, [])
 
   const alternarTema = useCallback(() => {
@@ -62,7 +64,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     setEscolhaTema(proximo)
   }, [tema])
 
-  return <Contexto.Provider value={{ tokens, entrar, entrarComGoogle, sair, tema, alternarTema }}>{children}</Contexto.Provider>
+  return <Contexto.Provider value={{ conta, entrar, entrarComGoogle, sair, tema, alternarTema }}>{children}</Contexto.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

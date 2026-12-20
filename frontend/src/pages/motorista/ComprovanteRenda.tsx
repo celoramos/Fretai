@@ -22,7 +22,7 @@ const nomeDoMes = (mes: string) => new Date(`${mes}-15T12:00:00`).toLocaleDateSt
 
 /** No Extrato: escolhe o período e emite. O comprovante abre numa página própria, pronta para imprimir. */
 export function GerarComprovante() {
-  const { tokens } = useSessao()
+  const { conta } = useSessao()
   const navegar = useNavigate()
   const [meses, setMeses] = useState<number>(6)
   const [enviando, setEnviando] = useState(false)
@@ -32,7 +32,7 @@ export function GerarComprovante() {
     setEnviando(true)
     setErro(null)
     try {
-      const comprovante = await api<Comprovante>('POST', `/api/motoristas/${tokens?.usuarioId}/comprovantes-renda`, { de: mesAtual(meses - 1), ate: mesAtual() })
+      const comprovante = await api<Comprovante>('POST', `/api/motoristas/${conta?.usuarioId}/comprovantes-renda`, { de: mesAtual(meses - 1), ate: mesAtual() })
       navegar('/motorista/comprovante-renda', { state: comprovante })
     } catch (falha) {
       setErro(comoProblema(falha).detail)

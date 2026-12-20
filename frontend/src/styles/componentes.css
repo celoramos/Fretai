@@ -26,6 +26,8 @@
 .botao--google { width: 100%; }
 .botao--google__demo { font-size: var(--tam-legenda); font-weight: var(--peso-normal); color: var(--cor-texto-secundario); }
 .google-oficial { min-height: var(--alvo); display: grid; justify-items: center; }
+/* Vazio até a verificação contra robôs pedir um toque; sem isto, contaria como um espaço a mais no formulário. */
+.captcha:empty { display: none; }
 
 /* Primário: tinta cheia, que se inverte no escuro sem regra extra (texto e fundo trocam com o tema).
    Hover ganha um anel por dentro; pressionado cai para o tom secundário. */

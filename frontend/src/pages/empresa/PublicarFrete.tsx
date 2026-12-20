@@ -18,7 +18,7 @@ import { assinatura, CAMPOS_DESENHADOS, pedidoDe, RASCUNHO_VAZIO, rascunhoDe, ty
  */
 export function PublicarFrete() {
   useTitulo('Publicar frete')
-  const { tokens } = useSessao()
+  const { conta } = useSessao()
   const navegar = useNavigate()
   return (
     <div className="publicar">
@@ -26,7 +26,7 @@ export function PublicarFrete() {
       <h1 className="titulo-pagina">Publicar frete</h1>
       <FormularioFrete inicial={RASCUNHO_VAZIO} rotuloEnviar="Publicar frete" rotuloEnviando="Publicando…" cancelarPara="/empresa"
         enviar={async (pedido) => {
-          const novo = await api<Frete>('POST', `/api/fretes/empresa/${tokens?.empresaId}`, pedido)
+          const novo = await api<Frete>('POST', `/api/fretes/empresa/${conta?.empresaId}`, pedido)
           navegar(`/empresa/fretes/${novo.id}`, { state: { publicado: true } })
         }} />
     </div>
