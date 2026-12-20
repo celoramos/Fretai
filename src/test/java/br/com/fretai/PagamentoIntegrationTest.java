@@ -31,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -61,6 +62,7 @@ class PagamentoIntegrationTest {
     @Autowired private PagamentoService pagamentoService;
     @Autowired private OcorrenciaService ocorrenciaService;
     @Autowired private WebhookRecebidoRepository webhooks;
+    @Autowired private JdbcTemplate jdbc;
 
     @MockitoBean private EnderecoGateway enderecoGateway;
     @MockitoBean private GeocodificacaoGateway geocodificacaoGateway;
@@ -147,6 +149,13 @@ class PagamentoIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ADIANTAMENTO_LIBERADO"));
         assertTrue(psp.transferencias().stream().anyMatch(t -> t.valor().compareTo(new BigDecimal("4000.00")) == 0
                 && t.chavePix().equals("recebe@email.com")));
+
+        // No banco, o CPF e a chave Pix estão cifrados; para o app e para o PSP, em claro.
+        for (String sql : List.of("SELECT cpf FROM usuario WHERE id = ?", "SELECT chave_pix FROM motorista WHERE id = ?",
+                "SELECT chave_pix_destino FROM pagamento WHERE motorista_id = ? AND chave_pix_destino IS NOT NULL LIMIT 1")) {
+            String guardado = jdbc.queryForObject(sql, String.class, UUID.fromString(motoristaId));
+            assertTrue(guardado.startsWith("v1:"), sql);
+        }
 
         // Com o dinheiro retido, a entrega só se confirma pelo canhoto: concluir sem ele deixaria o saldo preso.
         mvc.perform(post("/api/fretes/{id}/conclusao", freteId).with(motorista))

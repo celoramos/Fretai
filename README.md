@@ -71,6 +71,7 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 |---|---|---|
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | banco | valores do `docker-compose.yml` |
 | `FRETAI_JWT_SEGREDO` | assinatura dos tokens (32+ bytes) | segredo aleatório a cada subida |
+| `FRETAI_DADOS_CHAVE` | cifra CPF e chave Pix no banco (base64 de 32 bytes: `openssl rand -base64 32`). **Guarde uma cópia longe do backup do banco e não troque**: sem ela, esses dados não voltam | em `dev`, uma chave fixa do código, que não protege nada |
 | `FRETAI_GOOGLE_CLIENT_ID` | login e cadastro com Google (ID do cliente OAuth, tipo Aplicativo da Web) | `/api/auth/google` responde 422 |
 | `FRETAI_ADMIN_EMAIL`, `_SENHA`, `_CPF` | primeiro administrador | nenhum administrador |
 | `FRETAI_PROXY` | de onde vem o IP de quem chama, usado nos limites de tentativas: `native` lê o `X-Forwarded-For` de um proxy em rede privada; `none` ignora o cabeçalho, para a API exposta sem proxy | `native` |
@@ -102,6 +103,7 @@ Outros números de negócio ficam em `application.yml`, como o raio do canhoto, 
 >
 > - o profile `asaas`, com `ASAAS_WEBHOOK_TOKEN` de 32 caracteres ou mais;
 > - `FRETAI_ROSTO_PROVEDOR=uniface`, `FRETAI_ROSTO_TOKEN` e `FRETAI_ROSTO_CHAVE` (base64 de exatamente 32 bytes);
+> - `FRETAI_DADOS_CHAVE` (base64 de exatamente 32 bytes);
 > - `FRETAI_EMAIL_HABILITADO=true`;
 > - `FRETAI_JWT_SEGREDO`, com 32 bytes ou mais;
 > - `FRETAI_ARQUIVOS_SEGREDO` (32 bytes ou mais) e `FRETAI_URL_PUBLICA` em https, no provedor `local`;

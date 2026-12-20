@@ -61,7 +61,7 @@ export function Privacidade() {
         <dl className="legal__lista">
           <div>
             <dt>Nome, CPF, e-mail e telefone</dt>
-            <dd>Para criar sua conta, saber que é você e avisar sobre seus fretes. Base: execução do contrato (LGPD, art. 7, V).</dd>
+            <dd>Para criar sua conta, saber que é você e avisar sobre seus fretes. O CPF fica cifrado no nosso banco. Base: execução do contrato (LGPD, art. 7, V).</dd>
           </div>
           <div>
             <dt>Senha</dt>
@@ -73,7 +73,7 @@ export function Privacidade() {
           </div>
           <div>
             <dt>Motorista: placa, RNTRC, tipo de caminhão, CNH, CRLV e chave Pix</dt>
-            <dd>Para a empresa saber quem vai levar a carga, e para o dinheiro do frete cair na sua chave Pix. Base: execução do contrato.</dd>
+            <dd>Para a empresa saber quem vai levar a carga, e para o dinheiro do frete cair na sua chave Pix, que fica cifrada no nosso banco. Base: execução do contrato.</dd>
           </div>
           <div>
             <dt>Empresa: CNPJ, razão social, nome fantasia e telefone</dt>
