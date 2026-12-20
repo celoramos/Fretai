@@ -26,6 +26,16 @@ Sem o ID, o botão não aparece fora do modo demo, e a API responde 422 em `/api
 
 No `npm run dev`, o Vite repassa `/api` para a API, então o backend não precisa de CORS. Para apontar para outra API, defina `FRETAI_API`.
 
+### Publicar
+
+O build põe uma Content-Security-Policy na página: só rodam os scripts do app e o do Google. Um serviço novo de fora (mapa, métricas) precisa entrar na lista de `vite.config.ts`. O que não funciona em `<meta>` é cabeçalho da hospedagem:
+
+```
+Content-Security-Policy: frame-ancestors 'none'
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+```
+
 ## O que já existe
 
 | Tela | Endpoints |
