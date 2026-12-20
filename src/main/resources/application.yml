@@ -64,6 +64,10 @@ fretai:
   limite-ip:
     # Teto de pedidos por IP nas rotas sem login (LimitePorIpConfig). A janela é a de fretai.login.janela.
     habilitado: true
+  captcha:
+    # Cloudflare Turnstile no cadastro e no link de senha nova. Vazio = desligado.
+    segredo: ${FRETAI_CAPTCHA_SEGREDO:}
+    timeout: 5s
   senha:
     # Recusa senha que já apareceu em vazamento. Vão só os 5 primeiros caracteres do hash, nunca a senha.
     conferir-vazamento: ${FRETAI_SENHA_CONFERIR_VAZAMENTO:true}

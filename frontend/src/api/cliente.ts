@@ -55,7 +55,7 @@ export function aoMudarEmOutraAba(mudou: (conta: Conta | null) => void) {
 
 type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-async function transportar(metodo: Metodo, caminho: string, corpo?: unknown, token?: string): Promise<Response> {
+async function transportar(metodo: Metodo, caminho: string, corpo?: unknown, { token, captcha }: { token?: string; captcha?: string } = {}): Promise<Response> {
   if (MODO_DEMO) {
     const { responderDemo } = await import('./demo')
     return responderDemo(metodo, caminho, corpo, token)
@@ -68,6 +68,7 @@ async function transportar(metodo: Metodo, caminho: string, corpo?: unknown, tok
     headers: {
       ...(corpo !== undefined && !arquivo ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(captcha ? { 'X-Captcha': captcha } : {}),
     },
     body: corpo === undefined ? undefined : arquivo ? corpo : JSON.stringify(corpo),
     // Na estrada a resposta pode nunca chegar: sem prazo, o botão ficava em "Enviando…" para sempre.
@@ -134,14 +135,15 @@ async function tokenAtual(): Promise<string | undefined> {
   return acesso?.usuarioId === conta.usuarioId ? acesso.token : renovar()
 }
 
-export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown): Promise<T> {
+/** captcha: o token de provarQueEGente, nas rotas abertas que o pedem. */
+export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown, captcha?: string): Promise<T> {
   let resposta: Response
   try {
     const token = await tokenAtual()
-    resposta = await transportar(metodo, caminho, corpo, token)
+    resposta = await transportar(metodo, caminho, corpo, { token, captcha })
     if (resposta.status === 401 && token) {
       const novo = await renovar()
-      if (novo) resposta = await transportar(metodo, caminho, corpo, novo)
+      if (novo) resposta = await transportar(metodo, caminho, corpo, { token: novo })
     }
   } catch (falha) {
     if (falha instanceof ErroApi) throw falha

@@ -11,7 +11,7 @@ import { useTitulo } from '../useTitulo'
  */
 
 /** Cada página tem a sua data: os termos prometem que ela muda quando o texto deles muda, não o da outra. */
-const PRIVACIDADE_ATUALIZADA_EM = '10 de novembro de 2026'
+const PRIVACIDADE_ATUALIZADA_EM = '20 de dezembro de 2026'
 const TERMOS_ATUALIZADOS_EM = '7 de novembro de 2026'
 
 /** Fato que falta. Fica visível de propósito: a página não está pronta sem ele. */
@@ -126,6 +126,7 @@ export function Privacidade() {
         <ul className="legal__itens">
           <li><strong>Asaas</strong> (pagamentos): nome e CPF ou CNPJ de quem paga, e a chave Pix de quem recebe.</li>
           <li><strong>Google</strong>: só se você escolher entrar com o Google.</li>
+          <li><strong>Cloudflare</strong>: dados do seu navegador e o endereço de internet (IP), ao criar conta ou pedir senha nova, para saber que não é um robô, quando essa verificação estiver ligada.</li>
           <li><strong>WhatsApp (Meta)</strong>: seu telefone, para os avisos de frete, quando os avisos estiverem ligados.</li>
           <li><strong>Armazenamento de arquivos</strong> (S3 ou compatível): fotos de documentos e do canhoto.</li>
           <li><strong>BrasilAPI</strong>: o CNPJ da empresa, para buscar os dados públicos dela.</li>
@@ -145,9 +146,9 @@ export function Privacidade() {
         <p>
           O Fretaí guarda no seu navegador só o que precisa para funcionar: sua sessão, num cookie que só o servidor do
           Fretaí lê, qual é a sua conta e o tema (claro ou escuro).
-          Não tem propaganda nem rastreamento de terceiros, e as fontes vêm do próprio Fretaí. A exceção é o botão
-          "Entrar com Google", nas telas de entrar e de criar conta: ele é carregado do Google, que pode ler os cookies
-          dele no seu navegador.
+          Não tem propaganda nem rastreamento de terceiros, e as fontes vêm do próprio Fretaí. As exceções ficam nas
+          telas de entrar e de criar conta: o botão "Entrar com Google", carregado do Google, que pode ler os cookies
+          dele no seu navegador, e a verificação contra robôs da Cloudflare, quando estiver ligada.
         </p>
       </section>
 

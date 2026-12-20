@@ -73,6 +73,7 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 | `FRETAI_JWT_SEGREDO` | assinatura dos tokens (32+ bytes) | segredo aleatório a cada subida |
 | `FRETAI_DADOS_CHAVE` | cifra CPF e chave Pix no banco (base64 de 32 bytes: `openssl rand -base64 32`). **Guarde uma cópia longe do backup do banco e não troque**: sem ela, esses dados não voltam | em `dev`, uma chave fixa do código, que não protege nada |
 | `FRETAI_GOOGLE_CLIENT_ID` | login e cadastro com Google (ID do cliente OAuth, tipo Aplicativo da Web) | `/api/auth/google` responde 422 |
+| `FRETAI_CAPTCHA_SEGREDO` | verificação contra robôs (Cloudflare Turnstile) ao criar conta e ao pedir senha nova; ligue antes no app ([como](frontend/README.md#verificação-contra-robôs)) | desligada: só o limite por IP segura o cadastro em massa |
 | `FRETAI_ADMIN_EMAIL`, `_SENHA`, `_CPF` | primeiro administrador | nenhum administrador |
 | `FRETAI_PROXY` | de onde vem o IP de quem chama, usado nos limites de tentativas: `native` lê o `X-Forwarded-For` de um proxy em rede privada; `none` ignora o cabeçalho, para a API exposta sem proxy | `native` |
 | `FRETAI_SENHA_CONFERIR_VAZAMENTO` | recusa senha que já vazou, consultando o Have I Been Pwned (vão só os 5 primeiros caracteres do hash; fora do ar, a senha passa) | `true` |

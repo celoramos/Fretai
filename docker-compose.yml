@@ -78,6 +78,7 @@ services:
       FRETAI_DADOS_CHAVE: ${FRETAI_DADOS_CHAVE:-}
       # Opcionais: sem eles, segredos aleatórios a cada subida e nenhum administrador.
       FRETAI_JWT_SEGREDO: ${FRETAI_JWT_SEGREDO:-}
+      FRETAI_CAPTCHA_SEGREDO: ${FRETAI_CAPTCHA_SEGREDO:-}
       FRETAI_ADMIN_EMAIL: ${FRETAI_ADMIN_EMAIL:-}
       FRETAI_ADMIN_SENHA: ${FRETAI_ADMIN_SENHA:-}
       FRETAI_ADMIN_CPF: ${FRETAI_ADMIN_CPF:-}
