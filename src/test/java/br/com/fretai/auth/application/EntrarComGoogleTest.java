@@ -69,7 +69,7 @@ class EntrarComGoogleTest {
     void entraPeloSub() {
         when(usuarioRepository.findByGoogleSub("sub-123")).thenReturn(Optional.of(motorista(null)));
 
-        TokensResponse tokens = service.entrarComGoogle("credencial");
+        TokensResponse tokens = service.entrarComGoogle("credencial").tokens();
 
         assertEquals("access", tokens.accessToken());
     }

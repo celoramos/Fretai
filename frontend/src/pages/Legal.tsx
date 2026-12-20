@@ -143,7 +143,8 @@ export function Privacidade() {
       <section>
         <h2>No seu navegador</h2>
         <p>
-          O Fretaí guarda no seu navegador só o que precisa para funcionar: sua sessão e o tema (claro ou escuro).
+          O Fretaí guarda no seu navegador só o que precisa para funcionar: sua sessão, num cookie que só o servidor do
+          Fretaí lê, qual é a sua conta e o tema (claro ou escuro).
           Não tem propaganda nem rastreamento de terceiros, e as fontes vêm do próprio Fretaí. A exceção é o botão
           "Entrar com Google", nas telas de entrar e de criar conta: ele é carregado do Google, que pode ler os cookies
           dele no seu navegador.

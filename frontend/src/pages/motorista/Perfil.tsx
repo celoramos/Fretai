@@ -37,9 +37,9 @@ type TipoPix = keyof typeof TIPOS_PIX
 export function Perfil() {
   useTitulo('Perfil')
   const computador = useComputador()
-  const { tokens, sair } = useSessao()
+  const { conta, sair } = useSessao()
   const navegar = useNavigate()
-  const id = tokens?.usuarioId ?? ''
+  const id = conta?.usuarioId ?? ''
   const [estado, recarregar] = useRecurso(async () => {
     const [motorista, reputacao, veiculos] = await Promise.all([
       api<Motorista>('GET', `/api/motoristas/${id}`),

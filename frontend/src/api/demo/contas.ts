@@ -40,7 +40,7 @@ export const GOOGLE_DEMO = { email: 'voce@gmail.com', nome: 'Você (Google de de
 export function tokensDe(papel: ContaDemo['papel']): Tokens {
   const usuario = { MOTORISTA: M1, EMPRESA: U_EMPRESA, CLIENTE: U_CLIENTE, ADMIN: U_ADMIN }[papel]
   return {
-    accessToken: `demo-${papel.toLowerCase()}`, refreshToken: 'demo-refresh', tokenType: 'Bearer',
+    accessToken: `demo-${papel.toLowerCase()}`, tokenType: 'Bearer',
     expiresIn: 900, usuarioId: usuario, papel, empresaId: papel === 'EMPRESA' ? E1 : null,
   }
 }

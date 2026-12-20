@@ -15,14 +15,18 @@ export type StatusPagamento = 'PENDENTE' | 'RETIDO' | 'ADIANTAMENTO_LIBERADO' | 
 export type StatusProposta = 'ENVIADA' | 'ACEITA' | 'RECUSADA' | 'RETIRADA'
 export type TipoEmpresa = 'EMBARCADOR' | 'AGENCIADOR'
 
-export interface Tokens {
-  accessToken: string
-  refreshToken: string
-  tokenType: string
-  expiresIn: number
+/** Quem está logado: o que as telas precisam saber da sessão. */
+export interface Conta {
   usuarioId: string
   papel: Papel
   empresaId: string | null
+}
+
+/** Resposta do login e da renovação. O refresh token não aparece: vem num cookie que o JavaScript não lê. */
+export interface Tokens extends Conta {
+  accessToken: string
+  tokenType: string
+  expiresIn: number
 }
 
 /**

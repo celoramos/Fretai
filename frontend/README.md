@@ -36,6 +36,8 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Content-Type-Options: nosniff
 ```
 
+A hospedagem também repassa `/api` para a API, no mesmo domínio do app: a sessão vive num cookie `SameSite=Strict`, que o navegador não manda para outro site.
+
 ## O que já existe
 
 | Tela | Endpoints |

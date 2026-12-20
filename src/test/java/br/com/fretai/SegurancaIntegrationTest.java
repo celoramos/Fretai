@@ -10,8 +10,10 @@ import br.com.fretai.rota.domain.Rota;
 import br.com.fretai.rota.domain.RotaGateway;
 import br.com.fretai.support.Login;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,9 +24,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.hamcrest.Matchers.containsString;
@@ -36,6 +41,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,7 +52,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("Segurança: login, refresh token, limite de tentativas e dono do recurso")
 class SegurancaIntegrationTest {
 
+    private static final String COOKIE = "fretai_sessao";
+
     @Autowired private MockMvc mvc;
+    @Autowired private JdbcTemplate jdbc;
 
     @MockitoBean private EnderecoGateway enderecoGateway;
     @MockitoBean private GeocodificacaoGateway geocodificacaoGateway;
@@ -120,31 +129,55 @@ class SegurancaIntegrationTest {
     }
 
     @Test
-    @DisplayName("Refresh troca o par de tokens; reusar o antigo derruba todas as sessões")
+    @DisplayName("O refresh token só existe no cookie httpOnly, preso às rotas de login; sair apaga e revoga")
+    void sessaoNoCookie() throws Exception {
+        cadastrarMotorista("17925599847", "cookie@email.com", "COK1A11");
+        MockHttpServletResponse login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"cookie@email.com\", \"senha\": \"senhaForte1\"}"))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andExpect(cookie().httpOnly(COOKIE, true))
+                .andExpect(cookie().path(COOKIE, "/api/auth"))
+                .andExpect(cookie().sameSite(COOKIE, "Strict"))
+                .andReturn().getResponse();
+        Cookie sessao = login.getCookie(COOKIE);
+
+        mvc.perform(post("/api/auth/refresh")).andExpect(status().isUnauthorized());
+        // Sair não pede access token: quem volta depois de um tempo já o tem vencido.
+        mvc.perform(post("/api/auth/logout").cookie(sessao))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge(COOKIE, 0));
+        mvc.perform(post("/api/auth/logout")).andExpect(status().isNoContent());
+        mvc.perform(post("/api/auth/refresh").cookie(sessao)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Refresh troca o cookie; o antigo vale mais um instante e, depois disso, derruba todas as sessões")
     void refreshComRotacao() throws Exception {
         cadastrarMotorista("12296296378", "sessao@email.com", "SES1A11");
-        String login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        Cookie primeiro = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": \"sessao@email.com\", \"senha\": \"senhaForte1\"}"))
-                .andReturn().getResponse().getContentAsString();
-        String refresh1 = JsonPath.read(login, "$.refreshToken");
+                .andReturn().getResponse().getCookie(COOKIE);
 
-        String renovado = mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\": \"%s\"}".formatted(refresh1)))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String refresh2 = JsonPath.read(renovado, "$.refreshToken");
-        assertNotEquals(refresh1, refresh2);
+        MockHttpServletResponse renovado = renovar(primeiro).andExpect(status().isOk()).andReturn().getResponse();
+        Cookie segundo = renovado.getCookie(COOKIE);
+        assertNotEquals(primeiro.getValue(), segundo.getValue());
 
-        // Alguém reaproveita o token velho (vazou): 401, e o novo também deixa de valer.
-        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\": \"%s\"}".formatted(refresh1)))
-                .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\": \"%s\"}".formatted(refresh2)))
-                .andExpect(status().isUnauthorized());
+        // A resposta se perdeu no caminho e o app pede de novo com o cookie antigo: segue logado.
+        renovar(primeiro).andExpect(status().isOk());
+        renovar(segundo).andExpect(status().isOk());
+
+        // Bem depois da troca, só quem guardou uma cópia ainda tem o antigo: 401, e cai tudo.
+        jdbc.update("UPDATE refresh_token SET trocado_em = ? WHERE trocado_em IS NOT NULL",
+                OffsetDateTime.now().minusSeconds(61));
+        renovar(primeiro).andExpect(status().isUnauthorized());
+        renovar(segundo).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/auth/eu").header(HttpHeaders.AUTHORIZATION,
-                        "Bearer " + JsonPath.<String>read(renovado, "$.accessToken")))
+                        "Bearer " + JsonPath.<String>read(renovado.getContentAsString(), "$.accessToken")))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions renovar(Cookie sessao) throws Exception {
+        return mvc.perform(post("/api/auth/refresh").cookie(sessao));
     }
 
     @Test

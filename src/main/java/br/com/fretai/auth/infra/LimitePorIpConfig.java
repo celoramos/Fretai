@@ -29,7 +29,9 @@ class LimitePorIpConfig {
     static final List<Regra> REGRAS = List.of(
             new Regra("POST", "/api/auth/login", 100),
             new Regra("POST", "/api/auth/google", 100),
-            new Regra("POST", "/api/auth/refresh", 600),
+            // O app renova cada vez que abre; não há o que adivinhar aqui (o token tem 256 bits).
+            new Regra("POST", "/api/auth/refresh", 3000),
+            new Regra("POST", "/api/auth/logout", 600),
             new Regra("POST", "/api/auth/senha/link", 20),
             new Regra("POST", "/api/auth/senha/nova", 30),
             new Regra("POST", "/api/clientes", 20),

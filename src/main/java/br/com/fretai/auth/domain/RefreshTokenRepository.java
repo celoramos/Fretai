@@ -11,9 +11,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
 
     Optional<RefreshToken> findByHash(String hash);
 
-    /** Usado quando um token já revogado volta: alguém copiou a sessão, então todas caem. */
+    /** Senha nova, ou um token trocado há tempo que voltou: todas as sessões caem, sem tolerância. */
     @Modifying
-    @Query("UPDATE RefreshToken r SET r.revogado = true WHERE r.usuarioId = :usuarioId")
+    @Query("UPDATE RefreshToken r SET r.revogado = true, r.trocadoEm = null WHERE r.usuarioId = :usuarioId")
     int revogarTodos(UUID usuarioId);
 
     /** Vencido não renova a sessão nem denuncia reuso: já pode sair do banco. */

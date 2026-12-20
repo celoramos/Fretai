@@ -1,4 +1,5 @@
 /** Rotas que respondem sem login: entrar, cadastrar, contestar entrega, senha e calendário. */
+import { lerConta } from '../../cliente'
 import { CREDENCIAL_GOOGLE_DEMO, GOOGLE_DEMO, contas, emailDoLink, guardarConta, tokensDe } from '../contas'
 import { canhotos, codigos, contestar } from '../entrega'
 import { verificarData } from '../regras'
@@ -75,6 +76,14 @@ export const rotasPublicas: Rota[] = [
       const doLink = emailDoLink.ler()
       if (doLink && contas[doLink]) guardarConta(doLink, { ...contas[doLink], senha })
       return new Response(null, { status: 204 })
+    },
+  },
+  {
+    // Na API, o cookie diz de quem é a sessão. Aqui não há servidor: vale a conta que o app guardou.
+    metodo: 'POST', caminho: '/api/auth/refresh',
+    responder: () => {
+      const conta = lerConta()
+      return conta ? json(tokensDe(conta.papel)) : problema(401, 'Login inválido', 'Sessão inválida. Faça login de novo.')
     },
   },
   {

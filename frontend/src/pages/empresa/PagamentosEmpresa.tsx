@@ -37,8 +37,8 @@ function repasse({ pagamento: p }: Linha) {
  */
 export function PagamentosEmpresa() {
   useTitulo('Pagamentos')
-  const { tokens } = useSessao()
-  const empresaId = tokens?.empresaId ?? ''
+  const { conta } = useSessao()
+  const empresaId = conta?.empresaId ?? ''
   const [estado, recarregar] = useRecurso(async () => {
     const pagina = await api<Pagina<Frete>>('GET', `/api/fretes/empresa/${empresaId}?size=100`)
     const fechados = pagina.content.filter((f) => !['PUBLICADO', 'PROPOSTA_ENVIADA'].includes(f.status))

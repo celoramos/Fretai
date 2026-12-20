@@ -23,8 +23,8 @@ import { useTitulo } from '../../useTitulo'
 export function DadosCliente() {
   useTitulo('Meus dados')
   const computador = useComputador()
-  const { tokens } = useSessao()
-  const id = tokens?.usuarioId ?? ''
+  const { conta } = useSessao()
+  const id = conta?.usuarioId ?? ''
   const [estado, recarregar] = useRecurso(() => api<Cliente>('GET', `/api/clientes/${id}`), [id])
   // O PUT devolve o cadastro: a tela troca os dados sem buscar de novo.
   const [salvo, setSalvo] = useState<Cliente | null>(null)

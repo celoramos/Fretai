@@ -213,10 +213,10 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 | Método | Caminho | O que faz |
 |---|---|---|
-| POST | `/api/auth/login` | público; devolve access token (15 min) e refresh token |
+| POST | `/api/auth/login` | público; devolve o access token (15 min) e grava o refresh token num cookie `httpOnly`, que o JavaScript não lê |
 | POST | `/api/auth/google` | público; entra com o ID token do botão do Google (404 CADASTRO_NECESSARIO se não tem conta) |
-| POST | `/api/auth/refresh` | público; troca o refresh token por um par novo |
-| POST | `/api/auth/logout` | revoga o refresh token |
+| POST | `/api/auth/refresh` | público; pelo cookie, devolve outro access token e troca o cookie |
+| POST | `/api/auth/logout` | público; encerra a sessão do cookie e o apaga |
 | GET | `/api/auth/eu` | quem está logado, com nome e e-mail |
 | POST | `/api/auth/senha/link` | público; manda ao e-mail um link de senha nova (uso único, prazo curto) |
 | POST | `/api/auth/senha/nova` | público; troca a senha com o token do link |

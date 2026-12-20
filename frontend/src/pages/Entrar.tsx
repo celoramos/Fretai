@@ -38,7 +38,7 @@ function errosDoLogin(problema: Problema | null) {
 export function Entrar() {
   const computador = useComputador()
   useTitulo('Entrar')
-  const { tokens, entrar, entrarComGoogle } = useSessao()
+  const { conta, entrar, entrarComGoogle } = useSessao()
   const navegar = useNavigate()
   const { state } = useLocation() as { state: { aviso?: string } | null }
   const [email, setEmail] = useState('')
@@ -49,7 +49,7 @@ export function Entrar() {
   const campoEmail = useRef<HTMLInputElement>(null)
   const campoSenha = useRef<HTMLInputElement>(null)
 
-  if (tokens) return <Navigate to="/" replace />
+  if (conta) return <Navigate to="/" replace />
 
   async function enviar(e: FormEvent) {
     e.preventDefault()

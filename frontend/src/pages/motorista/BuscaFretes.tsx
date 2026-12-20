@@ -136,8 +136,8 @@ function BuscaCep({ inicial, aoBuscar }: { inicial: string; aoBuscar: (cep: stri
 }
 
 function Resultados({ raio, cep, lat, lng, aoAumentar }: { raio: number; cep: string; lat: string | null; lng: string | null; aoAumentar?: () => void }) {
-  const { tokens } = useSessao()
-  const motoristaId = tokens?.usuarioId ?? ''
+  const { conta } = useSessao()
+  const motoristaId = conta?.usuarioId ?? ''
   // Os veículos do motorista decidem qual cartão fica apagado. Sem eles, nenhum fica.
   const [veiculos] = useRecurso(() => ouNulo(api<Veiculo[]>('GET', `/api/motoristas/${motoristaId}/veiculos`)).catch(() => null), [motoristaId])
   const meus = veiculos.fase === 'pronto' ? veiculos.dados : null

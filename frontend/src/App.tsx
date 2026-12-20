@@ -45,17 +45,17 @@ const OcorrenciasAdmin = lazy(() => import('./pages/admin/OcorrenciasAdmin').the
 const Liquidez = lazy(() => import('./pages/admin/Liquidez').then((m) => ({ default: m.Liquidez })))
 
 function Protegida({ papel, children }: { papel: Papel; children: React.ReactNode }) {
-  const { tokens } = useSessao()
-  if (!tokens) return <Navigate to="/entrar" replace />
-  if (tokens.papel !== papel) return <Navigate to={INICIO[tokens.papel]} replace />
+  const { conta } = useSessao()
+  if (!conta) return <Navigate to="/entrar" replace />
+  if (conta.papel !== papel) return <Navigate to={INICIO[conta.papel]} replace />
   return children
 }
 
 export function App() {
-  const { tokens } = useSessao()
+  const { conta } = useSessao()
   return (
     <Routes>
-      <Route path="/" element={tokens ? <Navigate to={INICIO[tokens.papel]} replace /> : <Suspense fallback={null}><Inicio /></Suspense>} />
+      <Route path="/" element={conta ? <Navigate to={INICIO[conta.papel]} replace /> : <Suspense fallback={null}><Inicio /></Suspense>} />
       <Route path="/entrar" element={<Entrar />} />
       <Route path="/cadastro" element={<Cadastro />} />
       <Route path="/nova-senha" element={<NovaSenha />} />

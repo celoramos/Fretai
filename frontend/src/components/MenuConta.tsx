@@ -23,7 +23,7 @@ function freteEmAndamento(fretes: Frete[]) {
  */
 export function MenuConta() {
   const computador = useComputador()
-  const { tokens, sair } = useSessao()
+  const { conta, sair } = useSessao()
   const navegar = useNavigate()
   const id = useId()
   const [aberto, setAberto] = useState(false)
@@ -31,8 +31,8 @@ export function MenuConta() {
   const botao = useRef<HTMLButtonElement>(null)
   const caixa = useRef<HTMLDivElement>(null)
 
-  const { eu, pessoa } = useEu(tokens?.usuarioId)
-  const emAndamento = useFreteEmAndamento(aberto, tokens?.usuarioId)
+  const { eu, pessoa } = useEu(conta?.usuarioId)
+  const emAndamento = useFreteEmAndamento(aberto, conta?.usuarioId)
 
   useFecharFora(aberto && computador, caixa, botao, setAberto)
 

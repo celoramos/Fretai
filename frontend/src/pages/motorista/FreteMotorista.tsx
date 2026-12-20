@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api/cliente'
-import type { Contato, EventoFrete, FotoCarga, Frete, Pagamento, Pagina, PerfilEmpresa, Proposta, Tokens } from '../../api/tipos'
+import type { Contato, EventoFrete, FotoCarga, Frete, Pagamento, Pagina, PerfilEmpresa, Proposta, Conta } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { exigenciaDoFrete, tituloDoFrete } from '../../compatibilidade'
 import { Avaliar } from '../../components/Avaliar'
@@ -28,7 +28,7 @@ import { nomeCurto, talvez } from './frete/dados'
  */
 export function FreteMotorista() {
   const { id = '' } = useParams()
-  const { tokens } = useSessao()
+  const { conta } = useSessao()
   const computador = useComputador()
   const [estado, recarregar] = useRecurso(async () => {
     const frete = await api<Frete>('GET', `/api/fretes/${id}`)
@@ -50,7 +50,7 @@ export function FreteMotorista() {
   if (estado.fase === 'erro') return <div className="frete-m"><ErroCarga problema={estado.problema} tentarDeNovo={recarregar} /></div>
 
   const { frete, eventos, perfil, minha, fotos } = estado.dados
-  const { meu, aberto, fechado, valor } = vistaDoFrete(frete, tokens?.usuarioId)
+  const { meu, aberto, fechado, valor } = vistaDoFrete(frete, conta?.usuarioId)
   const quem = contratante(frete)
   const titulo = tituloDoFrete(frete)
 
@@ -66,7 +66,7 @@ export function FreteMotorista() {
           <BlocoQuem frete={frete} perfil={perfil} quem={quem} fechado={fechado} />
           <Andamento frete={frete} eventos={eventos} meu={meu} aberto={aberto} />
           <AvaliacaoDoFrete frete={frete} meu={meu} quem={quem} />
-          <SeusDocumentos frete={frete} tokens={tokens} meu={meu} minha={minha} quem={quem} />
+          <SeusDocumentos frete={frete} conta={conta} meu={meu} minha={minha} quem={quem} />
 
           {meu && fechado && <Ocorrencias frete={frete} souMotorista />}
           {meu && ['EM_TRANSITO', 'ENTREGUE', 'PAGO'].includes(frete.status) && <FretesDeVolta frete={frete} />}
@@ -217,12 +217,12 @@ function AvaliacaoDoFrete({ frete, meu, quem }: { frete: Frete; meu: boolean; qu
 }
 
 /** CNH e CRLV para quem contratou: com proposta enviada ou com o frete fechado e antes da entrega. */
-function SeusDocumentos({ frete, tokens, meu, minha, quem }: { frete: Frete; tokens: Tokens | null; meu: boolean; minha: Proposta | null; quem: Quem }) {
-  if (!tokens || !(minha || (meu && (frete.status === 'ACEITO' || frete.status === 'EM_TRANSITO')))) return null
+function SeusDocumentos({ frete, conta, meu, minha, quem }: { frete: Frete; conta: Conta | null; meu: boolean; minha: Proposta | null; quem: Quem }) {
+  if (!conta || !(minha || (meu && (frete.status === 'ACEITO' || frete.status === 'EM_TRANSITO')))) return null
   return (
     <section className="frete-m__bloco" aria-labelledby="t-documentos">
       <h2 id="t-documentos">Seus documentos para {quem.nome}</h2>
-      <DocumentosDoMotorista freteId={frete.id} motoristaId={tokens.usuarioId} />
+      <DocumentosDoMotorista freteId={frete.id} motoristaId={conta.usuarioId} />
     </section>
   )
 }

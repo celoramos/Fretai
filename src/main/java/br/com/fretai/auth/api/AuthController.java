@@ -7,14 +7,17 @@ import br.com.fretai.auth.application.dto.SenhaNovaRequest;
 import br.com.fretai.auth.application.dto.EuResponse;
 import br.com.fretai.auth.application.dto.GoogleLoginRequest;
 import br.com.fretai.auth.application.dto.LoginRequest;
-import br.com.fretai.auth.application.dto.RefreshRequest;
+import br.com.fretai.auth.application.dto.SessaoAberta;
 import br.com.fretai.auth.application.dto.TokensResponse;
 import br.com.fretai.shared.api.OrigemDaRequisicao;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,10 +31,12 @@ public class AuthController {
 
     private final AuthService authService;
     private final SenhaService senhaService;
+    private final CookieSessao cookie;
 
-    public AuthController(AuthService authService, SenhaService senhaService) {
+    AuthController(AuthService authService, SenhaService senhaService, CookieSessao cookie) {
         this.authService = authService;
         this.senhaService = senhaService;
+        this.cookie = cookie;
     }
 
     /** Esqueci a senha. Sempre 204, exista a conta ou não: a resposta não entrega quem tem cadastro. */
@@ -49,25 +54,32 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public TokensResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return authService.login(request, OrigemDaRequisicao.de(http));
+    public ResponseEntity<TokensResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return abrir(authService.login(request, OrigemDaRequisicao.de(http)));
     }
 
     /** Entrar com Google. 404 com e-mail e nome quando a pessoa ainda não tem conta. */
     @PostMapping("/google")
-    public TokensResponse entrarComGoogle(@Valid @RequestBody GoogleLoginRequest request) {
-        return authService.entrarComGoogle(request.credencial());
+    public ResponseEntity<TokensResponse> entrarComGoogle(@Valid @RequestBody GoogleLoginRequest request) {
+        return abrir(authService.entrarComGoogle(request.credencial()));
     }
 
+    /** Access token novo a partir do cookie, que é trocado junto. Sem cookie, ou com um que não vale mais: 401. */
     @PostMapping("/refresh")
-    public TokensResponse renovar(@Valid @RequestBody RefreshRequest request) {
-        return authService.renovar(request.refreshToken());
+    public ResponseEntity<TokensResponse> renovar(@CookieValue(name = CookieSessao.NOME, required = false) String sessao) {
+        return abrir(authService.renovar(sessao));
     }
 
+    /** Pública: o cookie já diz qual sessão encerrar, e quem sai pode estar com o access token vencido. */
     @PostMapping("/logout")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void sair(@Valid @RequestBody RefreshRequest request) {
-        authService.sair(request.refreshToken());
+    public ResponseEntity<Void> sair(@CookieValue(name = CookieSessao.NOME, required = false) String sessao) {
+        authService.sair(sessao);
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie.apagado()).build();
+    }
+
+    private ResponseEntity<TokensResponse> abrir(SessaoAberta sessao) {
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.com(sessao.refreshToken()))
+                .body(sessao.tokens());
     }
 
     @GetMapping("/eu")

@@ -87,7 +87,7 @@ function useFocoNoErro(problema: Problema | null, formulario: RefObject<HTMLForm
 export function Cadastro() {
   useTitulo('Criar conta')
   const computador = useComputador()
-  const { tokens, entrar, entrarComGoogle } = useSessao()
+  const { conta, entrar, entrarComGoogle } = useSessao()
   const navegar = useNavigate()
   const [google, setGoogle] = useContaGoogle()
   const [perfil, setPerfil] = usePerfilDaUrl()
@@ -99,7 +99,7 @@ export function Cadastro() {
   const formulario = useRef<HTMLFormElement>(null)
   useFocoNoErro(problema, formulario)
 
-  if (tokens) return <Navigate to="/" replace />
+  if (conta) return <Navigate to="/" replace />
 
   const muda = (nome: string) => (e: { target: { value: string } }) => setCampos((c) => ({ ...c, [nome]: e.target.value }))
   const erro = (nome: string) => erroDoCampo(problema, perfil, nome)
