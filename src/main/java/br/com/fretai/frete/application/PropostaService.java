@@ -132,6 +132,9 @@ public class PropostaService {
     public PropostaResponse aceitar(UUID propostaId, UUID veiculoId, UsuarioLogado quem) {
         Proposta proposta = carregar(propostaId);
         exigirOutraParte(proposta, quem);
+        if (!proposta.getMotorista().isAtivo()) {
+            throw new RegraNegocioException("Este motorista não está mais no Fretaí. Escolha outra proposta.");
+        }
         Frete frete = proposta.getFrete();
         Veiculo veiculo = veiculoId == null ? null : carregarVeiculo(veiculoId, proposta.getMotorista().getId());
         exigirAptoANegociar(proposta.getMotorista().getId(), quem);

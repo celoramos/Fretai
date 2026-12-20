@@ -6,11 +6,13 @@ import br.com.fretai.shared.exception.ConflitoException;
 import br.com.fretai.shared.exception.CredenciaisInvalidasException;
 import br.com.fretai.shared.exception.IdentidadeNecessariaException;
 import br.com.fretai.shared.exception.MuitasTentativasException;
+import br.com.fretai.shared.exception.OrdenacaoInvalidaException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -104,10 +106,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "Este frete acabou de ser alterado por outra pessoa. Atualize e tente novamente.");
     }
 
-    /** Rede de segurança: dois cadastros iguais ao mesmo tempo passam pelo existsBy, mas a constraint UNIQUE barra. */
+    /**
+     * Rede de segurança: dois cadastros iguais ao mesmo tempo passam pelo existsBy, mas a constraint UNIQUE barra.
+     * No log vai só o nome da constraint: a mensagem do banco pode trazer o CPF ou o e-mail repetido.
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail violacaoIntegridade(DataIntegrityViolationException e) {
-        log.warn("Violação de integridade", e);
+        log.warn("Violação de integridade: {}",
+                e.getCause() instanceof ConstraintViolationException c ? c.getConstraintName() : "sem constraint");
         return problema(HttpStatus.CONFLICT, "Dado já cadastrado", "Já existe um registro com esses dados.");
     }
 
@@ -134,6 +140,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail ordenacaoInvalida(PropertyReferenceException e) {
         return problema(HttpStatus.BAD_REQUEST, "Ordenação inválida",
                 "Não é possível ordenar por \"" + e.getPropertyName() + "\".");
+    }
+
+    /** ?sort= por um campo que existe, mas que a lista não deixa usar. */
+    @ExceptionHandler(OrdenacaoInvalidaException.class)
+    ProblemDetail ordenacaoNaoPermitida(OrdenacaoInvalidaException e) {
+        return problema(HttpStatus.BAD_REQUEST, "Ordenação inválida", e.getMessage());
     }
 
     /** Erros de @Valid: devolve a lista campo → mensagem para o front marcar o formulário. */

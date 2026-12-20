@@ -1,5 +1,6 @@
 package br.com.fretai.usuario.api;
 
+import br.com.fretai.shared.api.Ordenacao;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.usuario.application.UsuarioService;
 import br.com.fretai.usuario.application.dto.AtualizarContatoRequest;
@@ -71,7 +72,7 @@ public class UsuarioController {
     public Page<MotoristaResponse> listarMotoristas(
             @PageableDefault(size = 20, sort = "nome", direction = Sort.Direction.ASC) Pageable pageable,
             @AuthenticationPrincipal UsuarioLogado usuario) {
-        return usuarioService.listarMotoristas(pageable, usuario);
+        return usuarioService.listarMotoristas(Ordenacao.permitir(pageable, "nome", "criadoEm"), usuario);
     }
 
     /** O cadastro traz telefone e e-mail, então só abre para o próprio motorista e para o administrador. */

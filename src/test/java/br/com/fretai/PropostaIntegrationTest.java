@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -113,6 +114,23 @@ class PropostaIntegrationTest {
                 .andExpect(jsonPath("$[2].autorPapel").value("EMPRESA"));
         // Quem não participou do frete não vê a trilha.
         mvc.perform(get("/api/fretes/{id}/eventos", freteId).with(motorista2)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Proposta de motorista que encerrou a conta não pode mais ser aceita")
+    void motoristaQueSaiuNaoFechaFrete() throws Exception {
+        String empresaId = cadastrarEmpresa("70012345001465", "57727901610", "saiu@empresa.com");
+        RequestPostProcessor empresa = Login.como(mvc, "saiu@empresa.com");
+        String m = cadastrarMotorista("57728693530", "saiu@email.com", "SAI1A11");
+        RequestPostProcessor motorista = Login.como(mvc, "saiu@email.com");
+        String carreta = cadastrarVeiculo(m, motorista, "SAI2B22", "CARRETA", "SIDER");
+        String p = proporComoMotorista(publicarACombinar(empresaId, empresa), motorista, carreta, "5000.00", "20");
+
+        mvc.perform(delete("/api/motoristas/{id}", m).with(motorista)).andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/propostas/{id}/aceite", p).with(empresa))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Este motorista não está mais no Fretaí. Escolha outra proposta."));
     }
 
     @Test

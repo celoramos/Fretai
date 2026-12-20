@@ -27,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -141,6 +142,49 @@ class SegurancaIntegrationTest {
         mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\": \"%s\"}".formatted(refresh2)))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/eu").header(HttpHeaders.AUTHORIZATION,
+                        "Bearer " + JsonPath.<String>read(renovado, "$.accessToken")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Toda resposta da API sai com os cabeçalhos de segurança")
+    void cabecalhosDeSeguranca() throws Exception {
+        mvc.perform(get("/api/auth/eu").secure(true))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string("Content-Security-Policy", containsString("default-src 'none'")))
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(header().exists("Strict-Transport-Security"));
+    }
+
+    @Test
+    @DisplayName("Lista de empresas é só do administrador, e os dados de uma empresa, só dela")
+    void dadosDeEmpresaNaoSaoPublicos() throws Exception {
+        String donaId = cadastrarEmpresa("70012345000140", "57723150210", "dona@empresa.com");
+        cadastrarMotorista("57723942150", "curioso.empresa@email.com", "SGD1A11");
+        RequestPostProcessor motorista = Login.como(mvc, "curioso.empresa@email.com");
+
+        mvc.perform(get("/api/empresas").with(motorista)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/empresas/{id}", donaId).with(motorista)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/empresas/{id}/perfil", donaId).with(motorista))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.telefone").doesNotExist());
+        mvc.perform(get("/api/empresas/{id}", donaId).with(Login.como(mvc, "dona@empresa.com")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Número com expoente gigante na calculadora é recusado antes da conta")
+    void numeroGiganteNaoEntraNaConta() throws Exception {
+        cadastrarMotorista("57724734097", "calculadora@email.com", "FOV1A11");
+        mvc.perform(post("/api/calculadora/frete").with(Login.como(mvc, "calculadora@email.com"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"distanciaKm": 100, "consumoKmPorLitro": 3, "precoDieselLitro": 6,
+                                 "pedagio": 1e999999999}"""))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -13,6 +13,7 @@ import br.com.fretai.frete.application.dto.FreteResponse;
 import br.com.fretai.frete.application.dto.PublicarFreteRequest;
 import br.com.fretai.frete.application.dto.SolicitarFreteRequest;
 import br.com.fretai.frete.domain.StatusFrete;
+import br.com.fretai.shared.api.Ordenacao;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -37,6 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/fretes")
 public class FreteController {
+
+    private static final String[] ORDENAVEIS = {"criadoEm", "dataColeta", "valor"};
 
     private final FreteService freteService;
     private final PublicacaoFreteService publicacaoFreteService;
@@ -72,7 +75,7 @@ public class FreteController {
     public Page<FreteResponse> listarDaEmpresa(
             @PathVariable UUID empresaId,
             @PageableDefault(size = 20, sort = "criadoEm", direction = Sort.Direction.DESC) Pageable pageable) {
-        return publicacaoFreteService.listarDaEmpresa(empresaId, pageable);
+        return publicacaoFreteService.listarDaEmpresa(empresaId, Ordenacao.permitir(pageable, ORDENAVEIS));
     }
 
     /** Os fretes do cliente pessoa física: só ele (ou um administrador) vê a lista. */
@@ -81,7 +84,7 @@ public class FreteController {
     public Page<FreteResponse> listarDoCliente(
             @PathVariable UUID clienteId,
             @PageableDefault(size = 20, sort = "criadoEm", direction = Sort.Direction.DESC) Pageable pageable) {
-        return freteService.listarDoCliente(clienteId, pageable);
+        return freteService.listarDoCliente(clienteId, Ordenacao.permitir(pageable, ORDENAVEIS));
     }
 
     @PutMapping("/{id}")
@@ -130,7 +133,7 @@ public class FreteController {
             @RequestParam(defaultValue = "PUBLICADO") String status,
             @PageableDefault(size = 20, sort = "criadoEm", direction = Sort.Direction.DESC) Pageable pageable,
             @AuthenticationPrincipal UsuarioLogado quem) {
-        return freteService.listarPorStatus(StatusFrete.de(status), pageable, quem);
+        return freteService.listarPorStatus(StatusFrete.de(status), Ordenacao.permitir(pageable, ORDENAVEIS), quem);
     }
 
     @PostMapping("/{id}/aceite")

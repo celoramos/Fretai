@@ -6,6 +6,7 @@ import br.com.fretai.reputacao.application.dto.AvaliacaoResponse;
 import br.com.fretai.reputacao.application.dto.PerfilEmpresaResponse;
 import br.com.fretai.reputacao.application.dto.PerfilMotoristaResponse;
 import br.com.fretai.reputacao.domain.Avaliacao;
+import br.com.fretai.shared.api.Ordenacao;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -40,8 +41,8 @@ public class ReputacaoController {
     }
 
     @GetMapping("/api/fretes/{freteId}/avaliacoes")
-    public List<AvaliacaoResponse> doFrete(@PathVariable UUID freteId) {
-        return reputacaoService.doFrete(freteId);
+    public List<AvaliacaoResponse> doFrete(@PathVariable UUID freteId, @AuthenticationPrincipal UsuarioLogado quem) {
+        return reputacaoService.doFrete(freteId, quem);
     }
 
     @GetMapping("/api/empresas/{id}/perfil")
@@ -53,7 +54,7 @@ public class ReputacaoController {
     public Page<AvaliacaoResponse> avaliacoesDaEmpresa(
             @PathVariable UUID id,
             @PageableDefault(size = 20, sort = "criadaEm", direction = Sort.Direction.DESC) Pageable pageable) {
-        return reputacaoService.recebidas(Avaliacao.TipoAvaliado.EMPRESA, id, pageable);
+        return reputacaoService.recebidas(Avaliacao.TipoAvaliado.EMPRESA, id, Ordenacao.permitir(pageable, "criadaEm"));
     }
 
     @GetMapping("/api/motoristas/{id}/perfil")
@@ -65,6 +66,6 @@ public class ReputacaoController {
     public Page<AvaliacaoResponse> avaliacoesDoMotorista(
             @PathVariable UUID id,
             @PageableDefault(size = 20, sort = "criadaEm", direction = Sort.Direction.DESC) Pageable pageable) {
-        return reputacaoService.recebidas(Avaliacao.TipoAvaliado.MOTORISTA, id, pageable);
+        return reputacaoService.recebidas(Avaliacao.TipoAvaliado.MOTORISTA, id, Ordenacao.permitir(pageable, "criadaEm"));
     }
 }

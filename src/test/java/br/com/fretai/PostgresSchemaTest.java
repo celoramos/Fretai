@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -15,6 +16,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Sobe um PostgreSQL/PostGIS de verdade e confere que as migrations do Flyway
@@ -40,6 +43,18 @@ class PostgresSchemaTest {
     @Test
     void migrationsAplicamESchemaValida() {
         // Se o contexto subiu, o Flyway aplicou as migrations e o Hibernate validou o schema.
+    }
+
+    @Test
+    @DisplayName("O erro de valor repetido não leva o valor (CPF, e-mail) para a mensagem, que vai para o log")
+    void erroDeRepetidoSemOValor() {
+        jdbc.execute("CREATE TABLE repetido (cpf VARCHAR(11) UNIQUE)");
+        jdbc.update("INSERT INTO repetido VALUES ('52998224725')");
+
+        DuplicateKeyException e = assertThrows(DuplicateKeyException.class,
+                () -> jdbc.update("INSERT INTO repetido VALUES (?)", "52998224725"));
+
+        assertFalse(String.valueOf(e.getMostSpecificCause().getMessage()).contains("52998224725"));
     }
 
     @Test

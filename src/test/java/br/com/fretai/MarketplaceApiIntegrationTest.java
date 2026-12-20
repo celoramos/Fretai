@@ -201,12 +201,16 @@ class MarketplaceApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("Ordenar por campo inexistente → 400, não 500")
+    @DisplayName("Ordenar por campo que não é da lista → 400, exista ele na tabela ou não")
     void ordenacaoInvalida() throws Exception {
-        mvc.perform(get("/api/empresas").param("sort", "naoExiste")
-                        .with(empresaLogada("40404040000113", "78978978932", "ordem@email.com")))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Ordenação inválida"));
+        RequestPostProcessor empresa = empresaLogada("40404040000113", "78978978932", "ordem@email.com");
+        // Ordenar pela senha ou pelo telefone de outra pessoa revelaria, página a página, o que a resposta esconde.
+        for (String campo : new String[]{"naoExiste", "cliente.senhaHash", "cliente.telefone"}) {
+            mvc.perform(get("/api/fretes").param("sort", campo).with(empresa))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.title").value("Ordenação inválida"));
+        }
+        mvc.perform(get("/api/fretes").param("sort", "criadoEm,desc").with(empresa)).andExpect(status().isOk());
     }
 
     // ---------- auxiliares ----------

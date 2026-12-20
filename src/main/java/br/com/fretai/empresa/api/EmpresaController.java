@@ -6,6 +6,7 @@ import br.com.fretai.empresa.application.dto.CadastroEmpresaRequest;
 import br.com.fretai.empresa.application.dto.EmpresaResponse;
 import br.com.fretai.empresa.domain.DadosCnpj;
 import br.com.fretai.empresa.domain.EmpresaGateway;
+import br.com.fretai.shared.api.Ordenacao;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
@@ -55,13 +56,17 @@ public class EmpresaController {
         return ResponseEntity.created(URI.create("/api/empresas/" + empresa.id())).body(empresa);
     }
 
+    /** Traz o telefone, que para os outros só sai no contato do frete, depois do aceite. */
     @GetMapping("/api/empresas")
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<EmpresaResponse> listar(
             @PageableDefault(size = 20, sort = "razaoSocial", direction = Sort.Direction.ASC) Pageable pageable) {
-        return empresaService.listar(pageable);
+        return empresaService.listar(Ordenacao.permitir(pageable, "razaoSocial", "criadoEm"));
     }
 
+    /** Só a própria empresa; para os outros existe o perfil, sem telefone. */
     @GetMapping("/api/empresas/" + ROTA_ID)
+    @PreAuthorize("principal.representaOuAdmin(#id)")
     public EmpresaResponse buscar(@PathVariable UUID id) {
         return empresaService.buscar(id);
     }
