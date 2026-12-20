@@ -30,6 +30,8 @@ import java.util.UUID;
  *   PENDENTE ──webhook──▶ RETIDO ──saída──▶ ADIANTAMENTO_LIBERADO ──entrega confirmada──▶ LIBERADO
  *       └──────────────────┴──cancelamento──▶ ESTORNADO
  * </pre>
+ *
+ * O PSP também pode devolver o dinheiro por conta própria, em qualquer ponto: ver {@link #registrarEstornoDoPsp()}.
  */
 @Entity
 public class Pagamento {
@@ -192,6 +194,18 @@ public class Pagamento {
             throw new IllegalStateException("Não há como estornar: o dinheiro já começou a ser liberado.");
         }
         this.status = StatusPagamento.ESTORNADO;
+        this.estornadoEm = Instant.now();
+    }
+
+    /**
+     * O PSP avisou que o dinheiro voltou para o pagador sem o Fretaí pedir: estorno feito no painel dele ou Pix
+     * contestado no banco. Vale mesmo depois do adiantamento, porque sem o dinheiro o saldo não pode sair. Com
+     * tudo já liberado, só fica a data: não há mais o que segurar.
+     */
+    public void registrarEstornoDoPsp() {
+        if (status != StatusPagamento.LIBERADO) {
+            this.status = StatusPagamento.ESTORNADO;
+        }
         this.estornadoEm = Instant.now();
     }
 

@@ -26,7 +26,7 @@ Content-Type: application/json
     "cpf": "123.123.123-87",
     "nome": "Carla Embarcadora",
     "email": "carla@embarcadora.dev",
-    "senha": "senhaForte1",
+    "senha": "trevo-carreta-58",
     "telefone": "(11) 99999-8888"
   }
 }
@@ -37,7 +37,7 @@ Content-Type: application/json
 POST {{base}}/api/auth/login
 Content-Type: application/json
 
-{"email": "carla@embarcadora.dev", "senha": "senhaForte1"}
+{"email": "carla@embarcadora.dev", "senha": "trevo-carreta-58"}
 
 > {% client.global.set("tokenEmpresa", response.body.accessToken); %}
 
@@ -71,7 +71,7 @@ Content-Type: application/json
   "cpf": "234.234.234-98",
   "nome": "João Estradeiro",
   "email": "joao@estrada.dev",
-  "senha": "senhaForte1",
+  "senha": "trevo-carreta-58",
   "telefone": "(11) 98888-7777",
   "tipoVeiculo": "CAMINHAO",
   "placa": "JOA1A23"
@@ -83,7 +83,7 @@ Content-Type: application/json
 POST {{base}}/api/auth/login
 Content-Type: application/json
 
-{"email": "joao@estrada.dev", "senha": "senhaForte1"}
+{"email": "joao@estrada.dev", "senha": "trevo-carreta-58"}
 
 > {% client.global.set("tokenMotorista", response.body.accessToken); %}
 
@@ -101,7 +101,7 @@ PUT {{base}}/api/motoristas/{{motoristaId}}/chave-pix
 Authorization: Bearer {{tokenMotorista}}
 Content-Type: application/json
 
-{"chavePix": "joao@estrada.dev", "senhaAtual": "senhaForte1"}
+{"chavePix": "joao@estrada.dev", "senhaAtual": "trevo-carreta-58"}
 
 ### 7.1 Cadastro facial: a foto da CNH e três quadros da selfie. Sem ele o motorista não manda proposta (422 IDENTIDADE_NECESSARIA).
 ### Com o provedor falso (o padrão fora do compose), o rosto sempre bate e a resposta é APROVADA.

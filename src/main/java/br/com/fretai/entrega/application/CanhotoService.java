@@ -1,6 +1,7 @@
 package br.com.fretai.entrega.application;
 
 import br.com.fretai.arquivo.domain.ArmazenamentoArquivos;
+import br.com.fretai.arquivo.domain.SemMetadados;
 import br.com.fretai.arquivo.domain.TipoArquivo;
 import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.entrega.application.dto.CanhotoResponse;
@@ -96,8 +97,8 @@ public class CanhotoService {
         // O construtor confere o GPS: se estiver longe do destino, nada é gravado.
         Canhoto canhoto = new Canhoto(frete, quem.id(), fotoChave, assinaturaChave, nomeRecebedor.trim(),
                 new Coordenadas(latitude, longitude), raioMaximoKm, contestacaoAte, hash(codigo));
-        armazenamento.salvar(fotoChave, foto, formatoFoto.getContentType());
-        armazenamento.salvar(assinaturaChave, assinatura, TipoArquivo.PNG.getContentType());
+        armazenamento.salvar(fotoChave, SemMetadados.limpar(foto), formatoFoto.getContentType());
+        armazenamento.salvar(assinaturaChave, SemMetadados.limpar(assinatura), TipoArquivo.PNG.getContentType());
         canhotoRepository.save(canhoto);
 
         frete.concluir(Autor.de(quem), "Canhoto digital: recebido por " + canhoto.getNomeRecebedor() + ".");

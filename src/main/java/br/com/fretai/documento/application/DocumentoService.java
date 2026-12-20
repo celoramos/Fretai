@@ -1,6 +1,7 @@
 package br.com.fretai.documento.application;
 
 import br.com.fretai.arquivo.domain.ArmazenamentoArquivos;
+import br.com.fretai.arquivo.domain.SemMetadados;
 import br.com.fretai.arquivo.domain.TipoArquivo;
 import br.com.fretai.documento.application.dto.AcessoDocumentoResponse;
 import br.com.fretai.documento.application.dto.DocumentoResponse;
@@ -122,9 +123,10 @@ public class DocumentoService {
         // A chave não usa o nome do arquivo enviado: nada que venha do usuário vira caminho.
         String chave = "documentos/%s/%s/%s.%s".formatted(motorista.getId(), pasta, UUID.randomUUID(),
                 formato.getExtensao());
-        armazenamento.salvar(chave, conteudo, formato.getContentType());
+        byte[] limpo = SemMetadados.limpar(conteudo);
+        armazenamento.salvar(chave, limpo, formato.getContentType());
         return DocumentoResponse.de(documentoRepository.save(new Documento(motorista, frete, tipo, chave,
-                formato.getContentType(), conteudo.length)));
+                formato.getContentType(), limpo.length)));
     }
 
     /**

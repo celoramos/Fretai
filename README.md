@@ -32,10 +32,12 @@ Isso sobe quatro serviços:
 
 | Serviço | Endereço | O que é |
 |---|---|---|
-| `app` | http://localhost:8080 | a API; Swagger em `/swagger-ui.html` |
+| `app` | http://localhost:8080 | a API; Swagger em `/swagger-ui.html` (só nos profiles `dev` e `test`) |
 | `postgres` | localhost:5432 | PostgreSQL 17 com PostGIS |
 | `minio` | http://localhost:9001 | armazenamento de documentos compatível com S3 (console) |
 | `rosto` | localhost:8090 | conferência facial ([`servicos/rosto`](servicos/rosto/README.md), uniface); só a API fala com ele |
+
+As portas abrem só para a sua máquina (`127.0.0.1`).
 
 Para desenvolver pelo IDE, suba só os serviços e rode a aplicação pelo Maven:
 
@@ -71,6 +73,8 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 | `FRETAI_JWT_SEGREDO` | assinatura dos tokens (32+ bytes) | segredo aleatório a cada subida |
 | `FRETAI_GOOGLE_CLIENT_ID` | login e cadastro com Google (ID do cliente OAuth, tipo Aplicativo da Web) | `/api/auth/google` responde 422 |
 | `FRETAI_ADMIN_EMAIL`, `_SENHA`, `_CPF` | primeiro administrador | nenhum administrador |
+| `FRETAI_PROXY` | de onde vem o IP de quem chama, usado nos limites de tentativas: `native` lê o `X-Forwarded-For` de um proxy em rede privada; `none` ignora o cabeçalho, para a API exposta sem proxy | `native` |
+| `FRETAI_SENHA_CONFERIR_VAZAMENTO` | recusa senha que já vazou, consultando o Have I Been Pwned (vão só os 5 primeiros caracteres do hash; fora do ar, a senha passa) | `true` |
 | `FRETAI_URL_FRONT` | endereço do app; o link de senha nova aponta para `{url}/nova-senha` | `http://localhost:5173` |
 | `FRETAI_EMAIL_HABILITADO`, `FRETAI_EMAIL_REMETENTE` | envio do link de senha nova por e-mail; o remetente tem de ser um que o SMTP aceita | o link sai só no log: em produção, ninguém recupera a senha |
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | servidor SMTP (STARTTLS na 587, timeout de 5 s) | — |
@@ -225,7 +229,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | POST | `/api/clientes` | público; cadastra cliente pessoa física |
 | GET / PUT | `/api/clientes/{id}` | cadastro do cliente: leitura e correção de nome e telefone (só o próprio) |
 | POST | `/api/empresas` | público; cadastra empresa (razão social lida da Receita) e o responsável |
-| GET | `/api/empresas` | lista empresas ativas, paginado |
+| GET | `/api/empresas` | administrador; lista empresas ativas, paginado |
 | GET / PUT / DELETE | `/api/empresas/{id}` | detalhe, edição e desativação (só a própria empresa) |
 | GET | `/api/empresas/{cnpj}` | público; dados de um CNPJ na Receita |
 | POST | `/api/motoristas` | público; cadastra motorista |
@@ -313,7 +317,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | 404 | não existe (ou link de arquivo inválido/expirado) |
 | 409 | duplicado, transição de status inválida, edição concorrente |
 | 422 | regra de negócio: CEP inexistente, veículo incompatível ou que não leva o peso (utilitário até 700 kg, van até 1,5 t), GPS longe do destino, arquivo em formato não aceito; com `codigo: "IDENTIDADE_NECESSARIA"`, motorista sem rosto conferido tentando negociar |
-| 429 | muitas tentativas de login (com `Retry-After`) |
+| 429 | muitas tentativas: login errado, ou pedidos demais do mesmo IP nas rotas abertas (com `Retry-After`) |
 | 500 | erro que ninguém previu: mesmo formato, sem detalhe interno (o detalhe vai para o log) |
 | 503 | serviço externo fora do ar |
 
@@ -335,11 +339,11 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 **Reações a eventos nunca derrubam quem as provocou.** Liberar adiantamento, agendar saldo e notificar rodam depois do commit, numa transação programática nova dentro de try/catch. Se o PSP cair na hora da saída, a saída vale e o job de liberação tenta o adiantamento de novo. Se cair na hora do cancelamento, o frete cancela e o mesmo job tenta o estorno até passar, inclusive quando o Pix é pago depois, com a cobrança ainda aberta no PSP.
 
-**JWT curto, refresh longo e rotativo.** O access token dura 15 min e não é guardado. O refresh token é opaco, guardado só como SHA-256 e trocado a cada uso; se um token já usado reaparecer, todas as sessões do usuário caem (sinal de roubo). Refresh tokens e links de senha vencidos saem do banco por um job (a cada 6 h, `FRETAI_INTERVALO_LIMPEZA_TOKENS`); o revogado que ainda não venceu fica, porque é ele que denuncia o reuso. O login roda BCrypt mesmo para e-mail inexistente, para o tempo de resposta não revelar quem tem conta.
+**JWT curto, refresh longo e rotativo.** O access token dura 15 min e não é guardado. O refresh token é opaco, guardado só como SHA-256 e trocado a cada uso; se um token já usado reaparecer, todas as sessões do usuário caem (sinal de roubo). Cada access token leva a versão da sessão, conferida a cada pedido: trocar a senha, desativar a conta ou reusar um refresh token muda a versão, e quem estava logado sai na hora, sem esperar os 15 min. Refresh tokens e links de senha vencidos saem do banco por um job (a cada 6 h, `FRETAI_INTERVALO_LIMPEZA_TOKENS`); o revogado que ainda não venceu fica, porque é ele que denuncia o reuso. O login roda BCrypt mesmo para e-mail inexistente, para o tempo de resposta não revelar quem tem conta.
 
 **Autorização em dois níveis.** `@PreAuthorize` nas rotas que levam o id do dono na URL; checagem de dono no service quando o dono é do recurso (ex.: só a empresa que publicou edita o frete).
 
-**Documentos e arquivos.** O formato é reconhecido pelos primeiros bytes, não pela extensão. A chave de armazenamento nunca vem do usuário. Ninguém baixa direto: pede um link que expira em minutos, e cada link gerado vira um registro de acesso.
+**Documentos e arquivos.** O formato é reconhecido pelos primeiros bytes, não pela extensão. A chave de armazenamento nunca vem do usuário. Fotos perdem os metadados (GPS, aparelho, hora) antes de ir para o armazenamento. Ninguém baixa direto: pede um link que expira em minutos, e cada link gerado vira um registro de acesso.
 
 **Conferência facial: o serviço mede, a API decide.** O serviço de rosto ([`servicos/rosto`](servicos/rosto/README.md)) roda o uniface no nosso servidor, sem estado: devolve se achou rosto, a prova de vida e o cosseno. Os limiares ficam em `fretai.rosto` (cadastro 0,40, saída 0,50, vida 0,70), e são valores de partida. Rosto que não bate não é recusado na hora: vai para a fila do admin, e só aí a selfie fica guardada, até a decisão. Fora disso fica o resultado e o embedding, cifrado com AES-GCM, que serve de referência para a selfie da saída e é apagado quando o motorista desativa a conta. Só modelos de uso comercial: RetinaFace, EdgeFace e MiniFASNet V2 (o BlazeFace não alinha o rosto para a comparação; ArcFace e SCRFD têm pesos de uso não comercial). A selfie da saída só existe no frete em que o contratante marcou "exigir rosto na saída", que trava depois da primeira proposta. Se ela falhar, ou o serviço estiver fora do ar, a saída trava, e quem libera é o contratante, que está no pátio. O frete pergunta pela porta `IdentidadeDoMotorista`, sem depender do módulo de identidade.
 
@@ -374,7 +378,7 @@ O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tudo isso em 
 - **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
 - **Custódia real do pagamento** (split/escrow do PSP), como descrito acima.
 - **Contestação procedente:** o saldo fica bloqueado; o acerto (estorno parcial, etc.) ainda é manual.
-- Limite de tentativas de login em memória: com mais de uma instância, trocar por Redis.
+- Limites de tentativas (login e por IP) em memória: com mais de uma instância, trocar por Redis.
 - **Aviso de documento recusado:** o motorista vê a recusa e o motivo no app, mas o WhatsApp ainda não tem um modelo de mensagem para ela.
 - **Conferência facial, antes de produção:**
   - checagem jurídica dos pesos: o EdgeFace foi treinado no WebFace260M e o RetinaFace no WIDER FACE, conjuntos com termos de pesquisa;

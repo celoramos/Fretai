@@ -65,7 +65,7 @@ class FotoCargaIntegrationTest {
     }
 
     @Test
-    @DisplayName("O dono envia a foto e qualquer pessoa logada vê a lista, com link que abre")
+    @DisplayName("O dono envia a foto e, com o pedido aberto, o motorista vê a lista, com link que abre")
     void donoEnviaEVeALista() throws Exception {
         RequestPostProcessor cliente = cadastrarCliente("27182818809", "fotos1@email.com");
         String freteId = pedir(cliente);
@@ -130,6 +130,24 @@ class FotoCargaIntegrationTest {
         enviar(freteId, cliente, PNG)
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail").value("As fotos entram antes de o frete fechar."));
+    }
+
+    @Test
+    @DisplayName("Depois do aceite, só quem participa vê as fotos")
+    void depoisDoAceiteSoQuemParticipaVe() throws Exception {
+        RequestPostProcessor cliente = cadastrarCliente("57725525971", "fotos7@email.com");
+        String freteId = pedir(cliente);
+        enviar(freteId, cliente, PNG).andExpect(status().isCreated());
+        String motoristaId = cadastrarMotorista("57726317809", "fotos.dentro@email.com", "PIN1A11");
+        RequestPostProcessor motorista = Login.como(mvc, "fotos.dentro@email.com");
+        RequestPostProcessor deFora = cadastrarCliente("57727109746", "fotos.fora@email.com");
+        mvc.perform(post("/api/fretes/{id}/aceite", freteId).with(motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motoristaId\": \"%s\"}".formatted(motoristaId)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/fretes/{id}/fotos", freteId).with(deFora)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/fretes/{id}/fotos", freteId).with(cliente)).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/fretes/{id}/fotos", freteId).with(motorista)).andExpect(jsonPath("$.length()").value(1));
     }
 
     private ResultActions enviar(String freteId, RequestPostProcessor quem, byte[] conteudo) throws Exception {

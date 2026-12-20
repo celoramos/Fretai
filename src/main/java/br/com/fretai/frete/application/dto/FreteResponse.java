@@ -11,6 +11,7 @@ import br.com.fretai.frete.domain.TipoCarga;
 import br.com.fretai.precificacao.domain.TipoCargaAntt;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.usuario.domain.CategoriaVeiculo;
+import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.veiculo.domain.TipoCarroceria;
 import br.com.fretai.veiculo.domain.TipoVeiculo;
@@ -73,6 +74,13 @@ public record FreteResponse(
         EstadiaResponse estadia) {
 
     public record Pessoa(UUID id, String nome) {
+
+        /** Para quem não participa: "Juliana M.". O nome inteiro com o bairro acharia a pessoa. */
+        static Pessoa publica(UUID id, String nome) {
+            String[] partes = nome.trim().split("\\s+");
+            return new Pessoa(id, partes.length == 1 ? partes[0]
+                    : partes[0] + " " + partes[partes.length - 1].charAt(0) + ".");
+        }
     }
 
     /**
@@ -168,6 +176,14 @@ public record FreteResponse(
         return montar(frete, false);
     }
 
+    private static Pessoa pessoa(Cliente cliente, boolean completo) {
+        if (cliente == null) {
+            return null;
+        }
+        return completo ? new Pessoa(cliente.getId(), cliente.getNome())
+                : Pessoa.publica(cliente.getId(), cliente.getNome());
+    }
+
     private static FreteResponse montar(Frete frete, boolean completo) {
         Motorista m = frete.getMotorista();
         Empresa e = frete.getEmpresa();
@@ -176,7 +192,7 @@ public record FreteResponse(
                 frete.getId(),
                 frete.getStatus(),
                 frete.getStatus().getDescricao(),
-                frete.getCliente() == null ? null : new Pessoa(frete.getCliente().getId(), frete.getCliente().getNome()),
+                pessoa(frete.getCliente(), completo),
                 e == null ? null : new EmpresaResumo(e.getId(), e.getRazaoSocial(), e.getNomeFantasia(), e.getTipo()),
                 // Quem não participa não vê quem leva nem o que foi combinado: placa e nome do motorista diziam
                 // quem está na estrada com que carga.

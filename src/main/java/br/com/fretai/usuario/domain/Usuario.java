@@ -53,6 +53,10 @@ public abstract class Usuario {
     @Column(nullable = false)
     private boolean ativo = true;
 
+    /** Vai dentro do access token. Quando sobe, os tokens emitidos antes deixam de valer na hora. */
+    @Column(nullable = false)
+    private int versaoSessao;
+
     protected Usuario() {
     }
 
@@ -72,6 +76,12 @@ public abstract class Usuario {
 
     public void desativar() {
         this.ativo = false;
+        derrubarSessoes();
+    }
+
+    /** Invalida os access tokens já emitidos. Os refresh tokens são revogados à parte, por quem chama. */
+    public void derrubarSessoes() {
+        this.versaoSessao++;
     }
 
     public UUID getId() {return id;}
@@ -81,6 +91,7 @@ public abstract class Usuario {
     public String getEmail() {return email;}
     public String getTelefone() {return telefone;}
     public Instant getCriadoEm() {return criadoEm;}
+    public int getVersaoSessao() {return versaoSessao;}
 
     // Sem getter de senha: o hash só é lido por quem valida login (Fase 2).
 
@@ -100,6 +111,7 @@ public abstract class Usuario {
             throw new IllegalArgumentException("O hash da senha é obrigatório.");
         }
         this.senhaHash = senhaHash;
+        derrubarSessoes();
     }
 
     /**
@@ -108,6 +120,7 @@ public abstract class Usuario {
      */
     public void removerSenha() {
         this.senhaHash = null;
+        derrubarSessoes();
     }
 
     /** A conta está ligada a esta conta Google? O sub nunca sai da entidade. */

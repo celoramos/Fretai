@@ -4,6 +4,7 @@ import br.com.fretai.frete.application.PropostaService;
 import br.com.fretai.frete.application.dto.PropostaRequest;
 import br.com.fretai.frete.application.dto.PropostaResponse;
 import br.com.fretai.frete.application.dto.RespostaPropostaRequest;
+import br.com.fretai.shared.api.Ordenacao;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -52,7 +53,7 @@ public class PropostaController {
     public Page<PropostaResponse> minhas(
             @AuthenticationPrincipal UsuarioLogado quem,
             @PageableDefault(size = 20, sort = "criadaEm", direction = Sort.Direction.DESC) Pageable pageable) {
-        return propostaService.listarDoMotorista(quem, pageable);
+        return propostaService.listarDoMotorista(quem, Ordenacao.permitir(pageable, "criadaEm"));
     }
 
     @PostMapping("/api/propostas/{id}/aceite")

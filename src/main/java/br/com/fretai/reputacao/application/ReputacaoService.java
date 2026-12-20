@@ -16,6 +16,7 @@ import br.com.fretai.reputacao.domain.DocumentosVerificados;
 import br.com.fretai.reputacao.domain.RostoConferido;
 import br.com.fretai.reputacao.domain.MediaNotas;
 import br.com.fretai.reputacao.domain.PontualidadePagamentos;
+import br.com.fretai.shared.exception.AcessoNegadoException;
 import br.com.fretai.shared.exception.ConflitoException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
@@ -75,8 +76,14 @@ public class ReputacaoService {
         return AvaliacaoResponse.de(avaliacaoRepository.save(avaliacao));
     }
 
+    /** Só quem participa: para os outros, as notas aparecem no perfil, sem dizer de qual frete vieram. */
     @Transactional(readOnly = true)
-    public List<AvaliacaoResponse> doFrete(UUID freteId) {
+    public List<AvaliacaoResponse> doFrete(UUID freteId, UsuarioLogado quem) {
+        Frete frete = freteRepository.findById(freteId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Frete não encontrado."));
+        if (!quem.isAdmin() && !frete.ehContratante(quem) && !frete.ehMotoristaDoFrete(quem)) {
+            throw new AcessoNegadoException("Só quem participa do frete vê as avaliações dele.");
+        }
         return avaliacaoRepository.findByFreteId(freteId).stream().map(AvaliacaoResponse::de).toList();
     }
 

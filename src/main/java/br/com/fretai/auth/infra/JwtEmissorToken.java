@@ -18,6 +18,7 @@ class JwtEmissorToken implements EmissorToken {
     static final String EMISSOR = "fretai";
     static final String CLAIM_PAPEL = "papel";
     static final String CLAIM_EMPRESA = "empresa";
+    static final String CLAIM_VERSAO = "versao";
 
     private final JwtEncoder encoder;
     private final Duration validade;
@@ -28,14 +29,15 @@ class JwtEmissorToken implements EmissorToken {
     }
 
     @Override
-    public String emitir(UsuarioLogado usuario) {
+    public String emitir(UsuarioLogado usuario, int versaoSessao) {
         Instant agora = Instant.now();
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(EMISSOR)
                 .subject(usuario.id().toString())
                 .issuedAt(agora)
                 .expiresAt(agora.plus(validade))
-                .claim(CLAIM_PAPEL, usuario.papel().name());
+                .claim(CLAIM_PAPEL, usuario.papel().name())
+                .claim(CLAIM_VERSAO, versaoSessao);
         if (usuario.empresaId() != null) {
             claims.claim(CLAIM_EMPRESA, usuario.empresaId().toString());
         }

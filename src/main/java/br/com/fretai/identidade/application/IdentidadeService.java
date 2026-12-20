@@ -1,6 +1,7 @@
 package br.com.fretai.identidade.application;
 
 import br.com.fretai.arquivo.domain.ArmazenamentoArquivos;
+import br.com.fretai.arquivo.domain.SemMetadados;
 import br.com.fretai.arquivo.domain.TipoArquivo;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.StatusFrete;
@@ -100,7 +101,7 @@ public class IdentidadeService {
         }
 
         String chaveCnh = chave(motoristaId, "cnh", formatoCnh);
-        armazenamento.salvar(chaveCnh, cnh, formatoCnh.getContentType());
+        armazenamento.salvar(chaveCnh, SemMetadados.limpar(cnh), formatoCnh.getContentType());
         String rosto = cofre.cifrar(medida.embedding());
         VerificacaoIdentidade verificacao;
         if (FotosDoRosto.bate(medida, limiarCadastro, limiarVida)) {
@@ -108,7 +109,7 @@ public class IdentidadeService {
                     verificador.provedor(), chaveCnh, rosto);
         } else {
             String chaveSelfie = chave(motoristaId, "selfie", formatoSelfie);
-            armazenamento.salvar(chaveSelfie, quadros.getFirst(), formatoSelfie.getContentType());
+            armazenamento.salvar(chaveSelfie, SemMetadados.limpar(quadros.getFirst()), formatoSelfie.getContentType());
             verificacao = VerificacaoIdentidade.emRevisao(motoristaId, medida.similaridade(), medida.confiancaVida(),
                     verificador.provedor(), chaveCnh, chaveSelfie, rosto);
         }

@@ -37,7 +37,7 @@ public class FotoCargaController {
     }
 
     @GetMapping("/api/fretes/{freteId}/fotos")
-    public List<FotoCargaResponse> listar(@PathVariable UUID freteId) {
-        return fotoCargaService.listar(freteId);
+    public List<FotoCargaResponse> listar(@PathVariable UUID freteId, @AuthenticationPrincipal UsuarioLogado quem) {
+        return fotoCargaService.listar(freteId, quem);
     }
 }

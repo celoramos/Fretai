@@ -27,6 +27,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,7 +51,7 @@ class EntrarComGoogleTest {
     void setUp() {
         service = new AuthService(usuarioRepository, refreshTokenRepository, NoOpPasswordEncoder.getInstance(),
                 emissorToken, limitador, verificadorGoogle, Duration.ofDays(30));
-        when(emissorToken.emitir(any())).thenReturn("access");
+        when(emissorToken.emitir(any(), anyInt())).thenReturn("access");
         when(emissorToken.validade()).thenReturn(Duration.ofMinutes(15));
         when(verificadorGoogle.verificar("credencial")).thenReturn(JOAO);
     }

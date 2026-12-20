@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 public record LoginRequest(
         @NotBlank(message = "O e-mail é obrigatório.")
         @Email(message = "Formato de e-mail inválido.")
+        @Size(max = 255, message = "E-mail longo demais.")
         String email,
 
         @NotBlank(message = "A senha é obrigatória.")

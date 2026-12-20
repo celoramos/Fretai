@@ -1,5 +1,6 @@
 package br.com.fretai.auth.infra;
 
+import br.com.fretai.usuario.domain.UsuarioRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -9,6 +10,10 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 /**
  * API sem sessão: cada requisição traz o access token. O que é público está
@@ -20,11 +25,25 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableMethodSecurity
 class SecurityConfig {
 
+    /**
+     * A API devolve JSON e arquivos, nunca página: se uma resposta for aberta como página, nada roda nela.
+     * Imagem e PDF (os links de arquivo) continuam abrindo.
+     */
+    private static final String CSP_DA_API = "default-src 'none'; img-src 'self'; object-src 'self'; "
+            + "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
     @Bean
-    SecurityFilterChain filtroSeguranca(HttpSecurity http) throws Exception {
+    SecurityFilterChain filtroSeguranca(HttpSecurity http, UsuarioRepository usuarios) throws Exception {
         http
                 // Sem cookie de sessão não há CSRF a proteger: o token vai no cabeçalho.
                 .csrf(AbstractHttpConfigurer::disable)
+                // Somam-se aos padrões do Spring Security: nosniff, X-Frame-Options, no-store e HSTS (em HTTPS).
+                .headers(h -> h
+                        .referrerPolicy(r -> r.policy(ReferrerPolicy.NO_REFERRER))
+                        // Só em /api: a página do Swagger (dev) precisa dos scripts dela.
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                PathPatternRequestMatcher.pathPattern("/api/**"),
+                                new StaticHeadersWriter("Content-Security-Policy", CSP_DA_API))))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(rotas -> rotas
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/google", "/api/auth/refresh",
@@ -41,12 +60,13 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/webhooks/pagamentos").permitAll()
                         // Contestação do recebedor, que não tem conta: autenticada pelo código que ele recebeu.
                         .requestMatchers(HttpMethod.POST, "/api/canhotos/contestacao").permitAll()
+                        // Fora de dev e test o springdoc está desligado (application.yml) e aqui só há 404.
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(new UsuarioLogadoConverter()))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(new UsuarioLogadoConverter(usuarios)))
                         .authenticationEntryPoint(RespostaErroSeguranca.naoAutenticado()))
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(RespostaErroSeguranca.naoAutenticado())

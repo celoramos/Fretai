@@ -29,8 +29,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Login, renovação e logout. O access token é curto (minutos) e não pode ser
- * revogado; o refresh token é longo, fica no banco e pode.
+ * Login, renovação e logout. O access token é curto (minutos) e cai quando a versão da
+ * sessão do usuário sobe; o refresh token é longo, fica no banco e é revogado um a um.
  */
 @Service
 public class AuthService {
@@ -88,7 +88,7 @@ public class AuthService {
             throw new CredenciaisInvalidasException(CREDENCIAIS_INVALIDAS);
         }
         limitador.registrarSucesso(chave);
-        return emitir(usuario.comoUsuarioLogado());
+        return emitir(usuario);
     }
 
     /**
@@ -116,7 +116,7 @@ public class AuthService {
             refreshTokenRepository.revogarTodos(usuario.getId());
         }
         usuario.vincularGoogle(google.sub());
-        return emitir(usuario.comoUsuarioLogado());
+        return emitir(usuario);
     }
 
     /**
@@ -130,6 +130,8 @@ public class AuthService {
                 .orElseThrow(() -> new CredenciaisInvalidasException("Sessão inválida. Faça login de novo."));
         if (atual.isRevogado()) {
             refreshTokenRepository.revogarTodos(atual.getUsuarioId());
+            // O access token de quem copiou a sessão também cai, sem esperar a validade dele.
+            usuarioRepository.findById(atual.getUsuarioId()).ifPresent(Usuario::derrubarSessoes);
             throw new CredenciaisInvalidasException("Sessão inválida. Faça login de novo.");
         }
         if (!atual.valido(Instant.now())) {
@@ -139,7 +141,7 @@ public class AuthService {
                 .filter(Usuario::isAtivo)
                 .orElseThrow(() -> new CredenciaisInvalidasException("Sessão inválida. Faça login de novo."));
         atual.revogar();
-        return emitir(usuario.comoUsuarioLogado());
+        return emitir(usuario);
     }
 
     /** O token diz quem é; o nome e o e-mail vêm do cadastro, que pode ter mudado depois do login. */
@@ -155,13 +157,14 @@ public class AuthService {
         refreshTokenRepository.findByHash(hash(refreshToken)).ifPresent(RefreshToken::revogar);
     }
 
-    private TokensResponse emitir(UsuarioLogado usuario) {
+    private TokensResponse emitir(Usuario dono) {
+        UsuarioLogado usuario = dono.comoUsuarioLogado();
         byte[] bytes = new byte[32];
         ALEATORIO.nextBytes(bytes);
         String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         refreshTokenRepository.save(new RefreshToken(usuario.id(), hash(refresh), Instant.now().plus(validadeRefresh)));
 
-        return new TokensResponse(emissorToken.emitir(usuario), refresh, "Bearer",
+        return new TokensResponse(emissorToken.emitir(usuario, dono.getVersaoSessao()), refresh, "Bearer",
                 emissorToken.validade().toSeconds(), usuario.id(), usuario.papel(), usuario.empresaId());
     }
 
