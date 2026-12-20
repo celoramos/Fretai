@@ -1,6 +1,7 @@
 package br.com.fretai.frete.application;
 
 import br.com.fretai.arquivo.domain.ArmazenamentoArquivos;
+import br.com.fretai.arquivo.domain.SemMetadados;
 import br.com.fretai.arquivo.domain.TipoArquivo;
 import br.com.fretai.frete.application.dto.FotoCargaResponse;
 import br.com.fretai.frete.domain.FotoCarga;
@@ -28,14 +29,16 @@ public class FotoCargaService {
 
     private final FreteRepository freteRepository;
     private final FotoCargaRepository fotoCargaRepository;
+    private final FreteService freteService;
     private final ArmazenamentoArquivos armazenamento;
     private final Duration validadeLink;
 
     public FotoCargaService(FreteRepository freteRepository, FotoCargaRepository fotoCargaRepository,
-                            ArmazenamentoArquivos armazenamento,
+                            FreteService freteService, ArmazenamentoArquivos armazenamento,
                             @Value("${fretai.arquivos.validade-link}") Duration validadeLink) {
         this.freteRepository = freteRepository;
         this.fotoCargaRepository = fotoCargaRepository;
+        this.freteService = freteService;
         this.armazenamento = armazenamento;
         this.validadeLink = validadeLink;
     }
@@ -58,15 +61,14 @@ public class FotoCargaService {
                 .orElseThrow(() -> new RegraNegocioException("A foto da carga deve ser JPEG ou PNG."));
 
         String chave = "fotos-carga/%s/%s.%s".formatted(freteId, UUID.randomUUID(), formato.getExtensao());
-        armazenamento.salvar(chave, conteudo, formato.getContentType());
+        armazenamento.salvar(chave, SemMetadados.limpar(conteudo), formato.getContentType());
         return resposta(fotoCargaRepository.save(new FotoCarga(frete, chave)));
     }
 
+    /** A mesma regra de abrir o frete, com o mesmo 404: fora da vitrine, só quem participa vê as fotos. */
     @Transactional(readOnly = true)
-    public List<FotoCargaResponse> listar(UUID freteId) {
-        if (!freteRepository.existsById(freteId)) {
-            throw new RecursoNaoEncontradoException("Frete não encontrado.");
-        }
+    public List<FotoCargaResponse> listar(UUID freteId, UsuarioLogado quem) {
+        freteService.buscar(freteId, quem);
         return fotoCargaRepository.findByFreteIdOrderByCriadoEm(freteId).stream().map(this::resposta).toList();
     }
 
