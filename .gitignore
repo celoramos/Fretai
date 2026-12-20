@@ -9,7 +9,14 @@ target/
 
 # Ambiente / segredos
 .env
+.env.*
 *.env
+# Só liga o modo demo do front; não tem segredo.
+!frontend/.env.demo
+application-local.yml
+*.pem
+*.p12
+*.jks
 
 # Arquivos gerados pelo antigo GeradorArquivo (CEP em JSON)
 /*.json

@@ -1,8 +1,9 @@
 # Versões fixas: uma atualização do uniface ou do ONNX Runtime muda os números da comparação, e os
 # limiares da API foram calibrados com estas.
-fastapi==0.115.6
+fastapi==0.168.3
+starlette==1.11.2
 uvicorn==0.34.0
-python-multipart==0.0.20
+python-multipart==0.0.37
 numpy==2.2.1
 opencv-python-headless==4.10.0.84
 uniface[cpu]==4.2.1

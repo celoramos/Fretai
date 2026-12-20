@@ -1,0 +1,25 @@
+# Uma vez por mês, um PR por ecossistema. Correção de segurança não espera o mês: o GitHub abre na hora,
+# se "Dependabot security updates" estiver ligado em Settings > Advanced Security.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule: { interval: monthly }
+    groups: { maven: { patterns: ["*"], update-types: [minor, patch] } }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    groups: { npm: { patterns: ["*"], update-types: [minor, patch] } }
+  - package-ecosystem: pip
+    directory: /servicos/rosto
+    schedule: { interval: monthly }
+    ignore:
+      # Os limiares da API foram calibrados com estas versões: atualizar é decisão, não rotina.
+      - dependency-name: uniface
+      - dependency-name: numpy
+      - dependency-name: opencv-python-headless
+    groups: { pip: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }

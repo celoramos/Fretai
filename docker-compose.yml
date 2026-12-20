@@ -1,6 +1,7 @@
 # Ambiente local de desenvolvimento: docker compose up -d
 # As credenciais abaixo são só para a máquina do desenvolvedor; em qualquer outro
 # ambiente elas vêm de variáveis (veja application-example.yml).
+# As portas abrem só em 127.0.0.1: com senha conhecida, o banco não pode ficar visível para a rede do Wi-Fi.
 services:
   postgres:
     # PostgreSQL 17 com PostGIS: coordenadas como geography(Point) e busca por raio.
@@ -10,7 +11,7 @@ services:
       POSTGRES_USER: ${DB_USER:-fretai}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-fretai}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - fretai-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -29,8 +30,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fretai}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-fretai-minio}
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - fretai-minio:/data
 
@@ -54,7 +55,7 @@ services:
       rosto:
         condition: service_started
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       # Este compose é a sua máquina: profile dev (PSP falso, link de senha no log). Sem profile, a imagem
       # recusa subir com configuração de desenvolvimento (ValidadorConfiguracaoProducao).
