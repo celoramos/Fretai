@@ -1,8 +1,12 @@
 package br.com.fretai.usuario.application;
 
+import br.com.fretai.shared.validacao.SenhaSeguraValidator;
 import br.com.fretai.usuario.application.dto.CadastroClienteRequest;
 import br.com.fretai.usuario.application.dto.CadastroMotoristaRequest;
 import br.com.fretai.usuario.domain.CategoriaVeiculo;
+import jakarta.validation.Configuration;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorFactory;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -15,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.authentication.password.CompromisedPasswordDecision;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,8 +35,26 @@ class ValidacaoCadastroTest {
 
     @BeforeAll
     static void criarValidator() {
-        factory = Validation.buildDefaultValidatorFactory();
+        Configuration<?> configuracao = Validation.byDefaultProvider().configure();
+        factory = configuracao.constraintValidatorFactory(
+                new ComVazadas(configuracao.getDefaultConstraintValidatorFactory())).buildValidatorFactory();
         validator = factory.getValidator();
+    }
+
+    /** Monta o validador de senha como o Spring monta, com uma base de vazamentos de uma senha só. */
+    private record ComVazadas(ConstraintValidatorFactory padrao) implements ConstraintValidatorFactory {
+
+        @Override
+        public <T extends ConstraintValidator<?, ?>> T getInstance(Class<T> tipo) {
+            return tipo == SenhaSeguraValidator.class
+                    ? tipo.cast(new SenhaSeguraValidator(s -> new CompromisedPasswordDecision("senhaVazada77".equals(s))))
+                    : padrao.getInstance(tipo);
+        }
+
+        @Override
+        public void releaseInstance(ConstraintValidator<?, ?> validador) {
+            padrao.releaseInstance(validador);
+        }
     }
 
     @AfterAll
@@ -47,6 +70,13 @@ class ValidacaoCadastroTest {
         Set<ConstraintViolation<Object>> violacoes = validator.validate(request);
         return violacoes.stream().map(v -> v.getPropertyPath().toString())
                 .collect(java.util.stream.Collectors.toSet());
+    }
+
+    @ParameterizedTest(name = "Senha recusada: {0}")
+    @ValueSource(strings = {"12345678", "Senha123", "SENHA1234", "aaaaaaaaaa", "senhaVazada77"})
+    void rejeitaSenhaComumOuVazada(String senha) {
+        assertEquals(Set.of("senha"), camposInvalidos(new CadastroClienteRequest("52998224725", "Carlos Silva",
+                "carlos@email.com", senha, "(11) 99999-8888", null)));
     }
 
     @Test

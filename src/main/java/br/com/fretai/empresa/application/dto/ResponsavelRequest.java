@@ -1,5 +1,6 @@
 package br.com.fretai.empresa.application.dto;
 
+import br.com.fretai.shared.validacao.SenhaSegura;
 import br.com.fretai.usuario.application.dto.Formatos;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -20,9 +21,11 @@ public record ResponsavelRequest(
 
         @NotBlank(message = "O e-mail é obrigatório.")
         @Email(message = "Formato de e-mail inválido.")
+        @Size(max = 255, message = "E-mail longo demais.")
         String email,
 
         @Size(min = 8, max = 72, message = "A senha deve ter entre 8 e 72 caracteres.")
+        @SenhaSegura
         String senha,
 
         @NotBlank(message = "O telefone é obrigatório.")
@@ -30,7 +33,7 @@ public record ResponsavelRequest(
         String telefone,
 
         /** ID token do botão do Google. Com ele a conta nasce sem senha e o e-mail vem do Google. */
-        String credencialGoogle) {
+        @Size(max = 4096) String credencialGoogle) {
 
     @AssertTrue(message = "Crie uma senha ou entre com o Google.")
     public boolean isSenhaOuGoogle() {
