@@ -426,7 +426,36 @@ class PagamentoIntegrationTest {
         assertFalse(pagamentoService.adiantamentosPendentes().contains(pagamentoId));
     }
 
+    @Test
+    @DisplayName("Dinheiro devolvido pelo PSP depois do adiantamento: o saldo não sai mais")
+    void estornoFeitoNoPspSeguraOSaldo() throws Exception {
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"chavePix\": \"29135802545\", \"senhaAtual\": \"senhaForte1\"}")).andExpect(status().isOk());
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = UUID.fromString(JsonPath.read(mvc.perform(post("/api/fretes/{id}/pagamento", freteId)
+                .with(empresa)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"));
+        String cobrancaId = cobrancaDoPsp(freteId);
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaId));
+        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+        pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
+        assertTrue(pagamentoService.saldosProntos().contains(pagamentoId));
+
+        receber(webhook("evt-" + UUID.randomUUID(), GatewayPagamento.TipoNotificacao.PAGAMENTO_ESTORNADO, cobrancaId));
+
+        assertFalse(pagamentoService.saldosProntos().contains(pagamentoId));
+        assertFalse(pagamentoService.liberarSaldo(pagamentoId));
+        // O aviso de pago que chega atrasado não pede ao PSP outro estorno.
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaId));
+        assertFalse(psp.foiEstornada(cobrancaId));
+    }
+
     // ---------- auxiliares ----------
+
+    private void receber(String corpo) throws Exception {
+        mvc.perform(post("/api/webhooks/pagamentos").header("X-Webhook-Token", "fake-dev")
+                .contentType(MediaType.APPLICATION_JSON).content(corpo)).andExpect(status().isOk());
+    }
 
     private String freteAceitoCom40PorCento() throws Exception {
         String freteId = JsonPath.read(mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
@@ -450,8 +479,11 @@ class PagamentoIntegrationTest {
     }
 
     private static String webhook(String idEvento, String cobrancaId) {
+        return webhook(idEvento, GatewayPagamento.TipoNotificacao.PAGAMENTO_CONFIRMADO, cobrancaId);
+    }
+
+    private static String webhook(String idEvento, GatewayPagamento.TipoNotificacao tipo, String cobrancaId) {
         return """
-                {"idEvento": "%s", "tipo": "%s", "cobrancaId": "%s"}"""
-                .formatted(idEvento, GatewayPagamento.TipoNotificacao.PAGAMENTO_CONFIRMADO, cobrancaId);
+                {"idEvento": "%s", "tipo": "%s", "cobrancaId": "%s"}""".formatted(idEvento, tipo, cobrancaId);
     }
 }

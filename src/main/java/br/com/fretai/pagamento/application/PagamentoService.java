@@ -128,7 +128,7 @@ public class PagamentoService {
         // saveAndFlush: dois reenvios simultâneos esbarram na chave primária aqui, antes de qualquer efeito.
         webhookRepository.saveAndFlush(new WebhookRecebido(gateway.nome(), notificacao));
 
-        Optional<Pagamento> encontrado = pagamentoRepository.findByCobrancaId(notificacao.cobrancaId());
+        Optional<Pagamento> encontrado = pagamentoRepository.travarPelaCobranca(notificacao.cobrancaId());
         if (encontrado.isEmpty()) {
             log.warn("Webhook {} de cobrança desconhecida {}", notificacao.idEvento(), notificacao.cobrancaId());
             return;
@@ -145,23 +145,40 @@ public class PagamentoService {
                     eventos.publishEvent(new EventosPagamento.PagamentoRetido(pagamento.getFrete().getId(),
                             pagamento.getValorTotal()));
                 }
-            } else if (pagamento.getStatus() == StatusPagamento.ESTORNADO) {
-                // Pagou depois de cancelado: devolve.
+            } else if (pagamento.getStatus() == StatusPagamento.ESTORNADO && pagamento.getPagoEm() == null) {
+                // Pagou depois de cancelado: devolve. Com pagoEm, é aviso atrasado de um valor já devolvido.
                 gateway.estornar(pagamento.getCobrancaId());
             }
+        } else if (notificacao.tipo() == GatewayPagamento.TipoNotificacao.PAGAMENTO_ESTORNADO) {
+            registrarEstornoDoPsp(pagamento);
+        }
+    }
+
+    /** Se já está ESTORNADO, é o aviso do estorno que nós mesmos pedimos. */
+    private void registrarEstornoDoPsp(Pagamento pagamento) {
+        StatusPagamento antes = pagamento.getStatus();
+        if (antes == StatusPagamento.ESTORNADO) {
+            return;
+        }
+        pagamento.registrarEstornoDoPsp();
+        if (antes == StatusPagamento.ADIANTAMENTO_LIBERADO || antes == StatusPagamento.LIBERADO) {
+            log.error("O PSP devolveu ao pagador a cobrança do frete {}, que já tinha dinheiro com o motorista ({}): conferir à mão.",
+                    pagamento.getFrete().getId(), antes);
+        } else {
+            log.warn("O PSP devolveu ao pagador a cobrança do frete {} ({}).", pagamento.getFrete().getId(), antes);
         }
     }
 
     /** A carga saiu: o adiantamento vai para o motorista. */
     @Transactional
     public void liberarAdiantamentoDoFrete(UUID freteId) {
-        vigente(freteId).ifPresent(this::liberarAdiantamento);
+        vigenteTravado(freteId).ifPresent(this::liberarAdiantamento);
     }
 
     /** Cancelado antes da saída: cancela a cobrança (ou devolve, se já foi paga). */
     @Transactional
     public void estornarDoFrete(UUID freteId) {
-        vigente(freteId).ifPresent(this::estornar);
+        vigenteTravado(freteId).ifPresent(this::estornar);
     }
 
     /**
@@ -198,7 +215,7 @@ public class PagamentoService {
     /** O canhoto chegou: o saldo sai em {@code aPartirDe}, se ninguém contestar até lá. */
     @Transactional
     public void agendarSaldo(UUID freteId, Instant aPartirDe) {
-        vigente(freteId).ifPresent(p -> {
+        vigenteTravado(freteId).ifPresent(p -> {
             // Saída sem adiantamento liberado (PSP fora do ar na hora): libera agora, antes de agendar.
             if (p.getStatus() == StatusPagamento.RETIDO) {
                 liberarAdiantamento(p);
@@ -211,12 +228,12 @@ public class PagamentoService {
 
     @Transactional
     public void bloquearSaldo(UUID freteId) {
-        vigente(freteId).ifPresent(Pagamento::bloquearSaldo);
+        vigenteTravado(freteId).ifPresent(Pagamento::bloquearSaldo);
     }
 
     @Transactional
     public void desbloquearSaldo(UUID freteId) {
-        vigente(freteId).ifPresent(Pagamento::desbloquearSaldo);
+        vigenteTravado(freteId).ifPresent(Pagamento::desbloquearSaldo);
     }
 
     /**
@@ -226,7 +243,7 @@ public class PagamentoService {
      */
     @Transactional
     public boolean liberarSaldo(UUID pagamentoId) {
-        Pagamento pagamento = pagamentoRepository.findById(pagamentoId)
+        Pagamento pagamento = pagamentoRepository.travar(pagamentoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Pagamento não encontrado."));
         if (!pagamento.saldoPodeSair(Instant.now())
                 || ocorrenciaRepository.existsByFreteIdAndResolvidaEmIsNull(pagamento.getFrete().getId())) {
@@ -250,7 +267,7 @@ public class PagamentoService {
 
     @Transactional
     public void retentarAdiantamento(UUID pagamentoId) {
-        pagamentoRepository.findById(pagamentoId).ifPresent(this::liberarAdiantamento);
+        pagamentoRepository.travar(pagamentoId).ifPresent(this::liberarAdiantamento);
     }
 
     /** Fretes cancelados com o PSP fora do ar: o valor continua preso até o estorno passar. */
@@ -261,7 +278,7 @@ public class PagamentoService {
 
     @Transactional
     public void retentarEstorno(UUID pagamentoId) {
-        pagamentoRepository.findById(pagamentoId)
+        pagamentoRepository.travar(pagamentoId)
                 .filter(p -> p.getFrete().getStatus() == StatusFrete.CANCELADO)
                 .ifPresent(this::estornar);
     }
@@ -273,6 +290,11 @@ public class PagamentoService {
 
     private Optional<Pagamento> vigente(UUID freteId) {
         return pagamentoRepository.findFirstByFreteIdAndStatusNotOrderByCriadoEmDesc(freteId, StatusPagamento.ESTORNADO);
+    }
+
+    private Optional<Pagamento> vigenteTravado(UUID freteId) {
+        return pagamentoRepository.findFirstTravadoByFreteIdAndStatusNotOrderByCriadoEmDesc(freteId,
+                StatusPagamento.ESTORNADO);
     }
 
     private Frete carregarFrete(UUID freteId) {

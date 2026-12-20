@@ -80,6 +80,33 @@ class PagamentoTest {
     }
 
     @Test
+    @DisplayName("Estorno feito no PSP vale depois do adiantamento, e o saldo não pode mais sair")
+    void estornoDoPsp() {
+        pagamento.confirmarRecebimento(Instant.now());
+        pagamento.registrarAdiantamento("trf-1");
+        pagamento.agendarLiberacaoSaldo(Instant.now().minusSeconds(1));
+
+        pagamento.registrarEstornoDoPsp();
+
+        assertEquals(StatusPagamento.ESTORNADO, pagamento.getStatus());
+        assertFalse(pagamento.saldoPodeSair(Instant.now()));
+        assertThrows(IllegalStateException.class, () -> pagamento.registrarSaldo("trf-2"));
+    }
+
+    @Test
+    @DisplayName("Com tudo já pago ao motorista, o estorno do PSP não reescreve a história")
+    void estornoDoPspDepoisDeLiberado() {
+        pagamento.confirmarRecebimento(Instant.now());
+        pagamento.registrarAdiantamento("trf-1");
+        pagamento.agendarLiberacaoSaldo(Instant.now().minusSeconds(1));
+        pagamento.registrarSaldo("trf-2");
+
+        pagamento.registrarEstornoDoPsp();
+
+        assertEquals(StatusPagamento.LIBERADO, pagamento.getStatus());
+    }
+
+    @Test
     @DisplayName("Pago depois do vencimento não conta como em dia")
     void atrasado() {
         pagamento.confirmarRecebimento(Instant.now().plus(Duration.ofDays(3)));

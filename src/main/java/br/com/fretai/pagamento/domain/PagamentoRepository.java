@@ -1,10 +1,12 @@
 package br.com.fretai.pagamento.domain;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
@@ -12,7 +14,20 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
     /** O pagamento que vale para o frete: o último que não foi estornado. */
     Optional<Pagamento> findFirstByFreteIdAndStatusNotOrderByCriadoEmDesc(UUID freteId, StatusPagamento status);
 
-    Optional<Pagamento> findByCobrancaId(String cobrancaId);
+    /**
+     * O mesmo, travado até o fim da transação. Para quem vai mandar dinheiro: o {@code @Version} só acusa o
+     * choque ao gravar, depois que a segunda transferência já saiu do PSP.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Pagamento> findFirstTravadoByFreteIdAndStatusNotOrderByCriadoEmDesc(UUID freteId, StatusPagamento status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Pagamento p WHERE p.id = :id")
+    Optional<Pagamento> travar(UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Pagamento p WHERE p.cobrancaId = :cobrancaId")
+    Optional<Pagamento> travarPelaCobranca(String cobrancaId);
 
     /** Pagamentos com adiantamento ou saldo transferido ao motorista no período [de, ate). */
     @Query("""
