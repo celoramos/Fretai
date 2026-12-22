@@ -62,10 +62,14 @@ fretai:
       FRETE_PERTO: fretai_frete_perto
       PROPOSTA_RECEBIDA: fretai_proposta
       FRETE_ACEITO: fretai_aceite
+      MOTORISTA_ACEITOU: fretai_motorista_aceitou       # template novo: {{1}} motorista, {{2}} rota, {{3}} valor
+      MOTORISTA_DESISTIU: fretai_motorista_desistiu     # template novo: {{1}} motorista, {{2}} rota
+      FRETE_CANCELADO: fretai_frete_cancelado           # template novo: {{1}} rota
       FRETES_DE_RETORNO: fretai_retorno
       PAGAMENTO_RETIDO: fretai_pagamento_retido
       SALDO_LIBERADO: fretai_saldo_liberado
       ENTREGA_REGISTRADA: fretai_entrega
+      ENTREGA_CONTESTADA: fretai_entrega_contestada     # template novo: {{1}} rota
       SAIDA_NAO_CONFERIDA: fretai_saida_nao_conferida   # template novo: ainda precisa de aprovação no WhatsApp Manager
       DOCUMENTO_RECUSADO: fretai_documento_recusado     # template novo: {{1}} documento, {{2}} motivo
       DOCUMENTO_VENCENDO: fretai_documento_vencendo     # template novo: {{1}} documento, {{2}} data de validade

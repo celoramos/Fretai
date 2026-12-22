@@ -186,7 +186,7 @@ public class FreteService {
             encerrarPropostas(freteId);
             preparacao.reavaliarPreco(frete);
         });
-        eventos.publishEvent(new EventosFrete.FreteAceito(freteId));
+        eventos.publishEvent(new EventosFrete.FreteAceito(freteId, autor.papel()));
         return aceito;
     }
 
@@ -258,14 +258,20 @@ public class FreteService {
             exigir(quem.isAdmin() || frete.ehContratante(quem) || frete.ehMotoristaDoFrete(quem),
                     "Só quem contratou ou o motorista do frete pode cancelar.");
             frete.cancelar(motivo, Autor.de(quem));
-            encerrarPropostas(freteId);
-            eventos.publishEvent(new EventosFrete.FreteCancelado(freteId));
+            List<UUID> comPropostaAberta = encerrarPropostas(freteId);
+            eventos.publishEvent(new EventosFrete.FreteCancelado(freteId, quem.papel(), comPropostaAberta));
         });
     }
 
-    /** Fechado ou cancelado, o frete não deixa proposta esperando resposta que não vem. */
-    private void encerrarPropostas(UUID freteId) {
-        propostaRepository.findByFreteIdAndStatus(freteId, StatusProposta.ENVIADA).forEach(Proposta::encerrar);
+    /**
+     * Fechado ou cancelado, o frete não deixa proposta esperando resposta que não vem.
+     *
+     * @return os motoristas que tinham proposta em aberto
+     */
+    private List<UUID> encerrarPropostas(UUID freteId) {
+        List<Proposta> abertas = propostaRepository.findByFreteIdAndStatus(freteId, StatusProposta.ENVIADA);
+        abertas.forEach(Proposta::encerrar);
+        return abertas.stream().map(p -> p.getMotorista().getId()).distinct().toList();
     }
 
     private FreteResponse transicionar(UUID freteId, Consumer<Frete> transicao) {

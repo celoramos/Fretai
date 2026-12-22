@@ -242,7 +242,7 @@ class FreteServiceTest {
         verify(freteRepository).saveAndFlush(frete);
         // O aceite direto também fica registrado como proposta (aceita).
         verify(propostaRepository).save(argThat(p -> p.getStatus() == StatusProposta.ACEITA));
-        verify(eventos).publishEvent(new EventosFrete.FreteAceito(freteId));
+        verify(eventos).publishEvent(new EventosFrete.FreteAceito(freteId, Papel.MOTORISTA));
     }
 
     @Test

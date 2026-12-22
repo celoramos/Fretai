@@ -145,7 +145,7 @@ public class PropostaService {
         propostaRepository.findByFreteIdAndStatus(frete.getId(), StatusProposta.ENVIADA)
                 .forEach(Proposta::encerrar);
         freteRepository.saveAndFlush(frete);
-        eventos.publishEvent(new EventosFrete.FreteAceito(frete.getId()));
+        eventos.publishEvent(new EventosFrete.FreteAceito(frete.getId(), quem.papel()));
         return PropostaResponse.de(proposta);
     }
 
