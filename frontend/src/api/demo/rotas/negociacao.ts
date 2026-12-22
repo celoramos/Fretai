@@ -5,10 +5,15 @@ import { json, pagina, problema } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
 import { M1, U_ADMIN, U_CLIENTE, U_EMPRESA, fretes, iso, propostas, registrar } from '../semente'
 
+/** Fechado ou cancelado, o frete encerra as propostas que estavam em aberto. */
+export function encerrarPropostas(freteId: string) {
+  for (const p of propostas) if (p.freteId === freteId && p.status === 'ENVIADA') { p.status = 'RECUSADA'; p.respondidaEm = iso(0) }
+}
+
 /** Aceita a proposta: as outras do frete são recusadas, e o frete fecha com o motorista e o veículo dela. */
 function aceitar(pr: Proposta, f: Frete) {
   pr.status = 'ACEITA'
-  for (const outra of propostas) if (outra.freteId === f.id && outra.status === 'ENVIADA') { outra.status = 'RECUSADA'; outra.respondidaEm = iso(0) }
+  encerrarPropostas(f.id)
   registrar(f.id, f.status, 'ACEITO', f.cliente ? 'CLIENTE' : 'EMPRESA')
   Object.assign(f, {
     status: 'ACEITO', aceitoEm: iso(0), valorAcordado: pr.valor, adiantamentoPercentual: pr.adiantamentoPercentual,

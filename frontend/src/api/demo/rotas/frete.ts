@@ -5,6 +5,7 @@ import { avaliacoes, canhotos, consultasPix, fotosCarga, paraQuem, publico, tele
 import { errosDaPublicacao, montarFrete } from '../regras'
 import { invalido, json, pagina, problema, rostoNecessario } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
+import { encerrarPropostas } from './negociacao'
 import { distanciaReta, E1, M1, U_CLIENTE, ev, eventos, fretes, iso, pagamento, pagamentos, perfisMotorista, proposta, propostas, registrar, resumoVeiculo, veiculos } from '../semente'
 
 function naoLeva(f: Frete, veiculoId: unknown) {
@@ -213,6 +214,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       const recusa = naoLeva(f, b.veiculoId)
       if (recusa) return recusa
       registrar(f.id, f.status, 'ACEITO', 'MOTORISTA')
+      encerrarPropostas(f.id)
       const v = veiculos.find((x) => x.id === b.veiculoId) ?? veiculos[0]
       Object.assign(f, {
         status: 'ACEITO', aceitoEm: iso(0), valorAcordado: f.valor, veiculo: resumoVeiculo(v.id),
@@ -248,6 +250,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       if (!motivo) return json({ title: 'Dados inválidos', detail: 'Informe o motivo do cancelamento.', status: 400, erros: { motivo: 'Informe o motivo do cancelamento.' } }, 400)
       ;(eventos[f.id] ??= []).push({ ...ev(f.status, 'CANCELADO', token === 'demo-motorista' ? 'MOTORISTA' : token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA', 0), observacao: motivo })
       Object.assign(f, { status: 'CANCELADO', motivoCancelamento: motivo, concluidoEm: iso(0) })
+      encerrarPropostas(f.id)
       const pg = pagamentos.find((x) => x.freteId === f.id)
       if (pg && pg.status !== 'PENDENTE') { pg.status = 'ESTORNADO'; pg.estornadoEm = iso(0) }
       return json(f)

@@ -13,8 +13,10 @@ import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.GarantiaDoFrete;
 import br.com.fretai.frete.domain.IdentidadeDoMotorista;
+import br.com.fretai.frete.domain.Proposta;
 import br.com.fretai.frete.domain.PropostaRepository;
 import br.com.fretai.frete.domain.StatusFrete;
+import br.com.fretai.frete.domain.StatusProposta;
 import br.com.fretai.shared.exception.AcessoNegadoException;
 import br.com.fretai.shared.exception.IdentidadeNecessariaException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
@@ -181,6 +183,7 @@ public class FreteService {
         FreteResponse aceito = transicionar(freteId, frete -> {
             habilitacao.exigir(frete, motorista, true);
             propostaRepository.save(frete.aceitarPeloValorAnunciado(motorista, veiculo, autor));
+            encerrarPropostas(freteId);
             preparacao.reavaliarPreco(frete);
         });
         eventos.publishEvent(new EventosFrete.FreteAceito(freteId));
@@ -255,8 +258,14 @@ public class FreteService {
             exigir(quem.isAdmin() || frete.ehContratante(quem) || frete.ehMotoristaDoFrete(quem),
                     "Só quem contratou ou o motorista do frete pode cancelar.");
             frete.cancelar(motivo, Autor.de(quem));
+            encerrarPropostas(freteId);
             eventos.publishEvent(new EventosFrete.FreteCancelado(freteId));
         });
+    }
+
+    /** Fechado ou cancelado, o frete não deixa proposta esperando resposta que não vem. */
+    private void encerrarPropostas(UUID freteId) {
+        propostaRepository.findByFreteIdAndStatus(freteId, StatusProposta.ENVIADA).forEach(Proposta::encerrar);
     }
 
     private FreteResponse transicionar(UUID freteId, Consumer<Frete> transicao) {

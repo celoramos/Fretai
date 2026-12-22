@@ -143,7 +143,7 @@ public class PropostaService {
         frete.aceitarProposta(proposta, veiculo, Autor.de(quem));
         preparacao.reavaliarPreco(frete);
         propostaRepository.findByFreteIdAndStatus(frete.getId(), StatusProposta.ENVIADA)
-                .forEach(Proposta::encerrarPorOutraAceita);
+                .forEach(Proposta::encerrar);
         freteRepository.saveAndFlush(frete);
         eventos.publishEvent(new EventosFrete.FreteAceito(frete.getId()));
         return PropostaResponse.de(proposta);
