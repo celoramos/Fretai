@@ -39,8 +39,9 @@ import tools.jackson.databind.json.JsonMapper;
  * Fretaí não tocando no dinheiro nem contabilmente), usar subcontas com split
  * ou a conta escrow do PSP; isso exige contrato e não foi implementado.
  *
- * Integração escrita a partir da documentação pública, sem teste contra o
- * sandbox (exige conta e chave). Conferir os campos antes de usar.
+ * Integração escrita a partir da documentação pública. AsaasSandboxConferencia
+ * (em src/test) a confere contra o sandbox, que exige conta e chave: rode-a
+ * antes de usar.
  */
 @Component
 @Profile("asaas")

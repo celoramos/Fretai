@@ -373,6 +373,16 @@ Os testes que precisam de PostGIS de verdade (`PostgresSchemaTest`, `BuscaPorRai
 
 O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tudo isso em cada pull request e em cada push na `main`: o `mvn verify` (com Docker, então os testes do PostGIS rodam), o lint, os testes e o build do front, o `pytest` do serviço de rosto e o build da imagem dele, que baixa os pesos do uniface.
 
+### Conferir o Asaas no sandbox
+
+A conferência usa o sandbox de verdade: cobrança, Pix ao motorista, devolução de uma parte (a que chega e a que o banco recusa) e cancelamento. Ela não entra no `mvnw verify` nem no CI.
+
+1. Crie uma conta em [sandbox.asaas.com](https://sandbox.asaas.com) e gere uma chave de API em Integrações. É separada da conta de produção, e nenhum valor é real.
+2. Ponha a chave no arquivo `.env` da raiz, que o git ignora: `ASAAS_CHAVE=...`
+3. Rode `.\mvnw.cmd test "-Dtest=AsaasSandboxConferencia"`.
+
+A saída mostra a resposta do Asaas onde a documentação não é clara. Os webhooks ficam de fora, porque o Asaas precisa de um endereço público para chamar: confira o corpo de `PAYMENT_PARTIALLY_REFUNDED` e `PAYMENT_REFUND_DENIED` nos logs de webhook do painel quando houver um ambiente no ar.
+
 ## Convenções
 
 - Toda mudança no banco é um novo arquivo em `db/migration` (ou `db/vendor/postgresql`). Arquivos que já rodaram não são editados.
@@ -385,7 +395,7 @@ O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tudo isso em 
 ## Pendente
 
 - **Tabela da ANTT:** substituir os coeficientes de exemplo pelos vigentes (`PUT /api/piso-antt/{tipoCarga}/{eixos}`, como administrador).
-- **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
+- **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. Para o Asaas, a conferência está pronta e falta rodar ([como](#conferir-o-asaas-no-sandbox)). A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
 - **Custódia real do pagamento** (split/escrow do PSP), como descrito acima.
 - Limites de tentativas (login e por IP) em memória: com mais de uma instância, trocar por Redis.
 - **Aviso de documento recusado:** o motorista vê a recusa e o motivo no app, mas o WhatsApp ainda não tem um modelo de mensagem para ela.
