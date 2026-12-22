@@ -630,11 +630,16 @@ public class Frete {
             throw new RegraNegocioException("Este frete é no feriado (" + nomeFeriado
                     + ") e o motorista não aceita trabalhar em feriados.");
         }
+        // A proposta pode ser de antes de o motorista tirar o veículo do cadastro.
+        if (caminhao != null && !caminhao.isAtivo()) {
+            throw new RegraNegocioException("O veículo " + caminhao.getPlaca()
+                    + " não está mais no cadastro do motorista.");
+        }
         if (empresa != null) {
             if (caminhao == null) {
                 throw new RegraNegocioException("Informe com qual veículo o frete será feito.");
             }
-            if (!caminhao.isAtivo() || !aceitaVeiculo(caminhao)) {
+            if (!aceitaVeiculo(caminhao)) {
                 throw new RegraNegocioException("O veículo " + caminhao.getPlaca()
                         + " não atende ao tipo, carroceria ou rastreador exigidos pelo frete.");
             }
