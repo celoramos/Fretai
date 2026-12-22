@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,7 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     private final Set<String> estornadas = ConcurrentHashMap.newKeySet();
     private final List<Transferencia> transferencias = new CopyOnWriteArrayList<>();
     private volatile boolean foraDoAr;
+    private volatile Duration demora = Duration.ZERO;
 
     FakeGatewayPagamento(JsonMapper json, @Value("${fretai.pagamento.fake.webhook-token}") String tokenWebhook) {
         this.json = json;
@@ -58,6 +60,7 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     @Override
     public CobrancaPix criarCobrancaPix(NovaCobranca cobranca) {
         exigirNoAr();
+        esperar();
         String id = "fake_cob_" + UUID.randomUUID();
         cobrancas.put(id, cobranca.valor());
         String copiaECola = "00020126FAKE" + cobranca.referencia() + "5204000053039865406" + cobranca.valor();
@@ -103,6 +106,19 @@ public class FakeGatewayPagamento implements GatewayPagamento {
      */
     public void foraDoAr(boolean foraDoAr) {
         this.foraDoAr = foraDoAr;
+    }
+
+    /** Para os testes simularem o PSP lento ao gerar a cobrança: dá tempo de um segundo clique chegar no meio. */
+    public void demorar(Duration demora) {
+        this.demora = demora;
+    }
+
+    private void esperar() {
+        try {
+            Thread.sleep(demora);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void exigirNoAr() {

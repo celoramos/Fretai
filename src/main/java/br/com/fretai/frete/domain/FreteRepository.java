@@ -1,18 +1,26 @@
 package br.com.fretai.frete.domain;
 
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface FreteRepository extends JpaRepository<Frete, UUID> {
+
+    /** O frete travado até o fim da transação, para o que só pode acontecer uma vez nele (a cobrança). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT f FROM Frete f WHERE f.id = :id")
+    Optional<Frete> travar(UUID id);
 
     // Carrega as partes na mesma query: evita o problema N+1 ao listar.
     @EntityGraph(attributePaths = {"cliente", "empresa", "motorista", "veiculo"})

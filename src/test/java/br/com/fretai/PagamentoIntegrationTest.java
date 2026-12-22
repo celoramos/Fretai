@@ -19,11 +19,17 @@ import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.support.Login;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,6 +45,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -564,6 +571,26 @@ class PagamentoIntegrationTest {
 
         mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(motorista))
                 .andExpect(jsonPath("$.status").value("RETIDO"));
+    }
+
+    @Test
+    @DisplayName("Dois cliques ao mesmo tempo geram uma cobrança só")
+    void doisCliquesUmaCobranca() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        psp.demorar(Duration.ofMillis(400));
+        try (ExecutorService cliques = Executors.newFixedThreadPool(2)) {
+            Callable<Integer> clique = () -> mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa))
+                    .andReturn().getResponse().getStatus();
+            List<Integer> respostas = new ArrayList<>();
+            for (Future<Integer> resposta : cliques.invokeAll(List.of(clique, clique))) {
+                respostas.add(resposta.get());
+            }
+            assertThat(respostas).containsExactlyInAnyOrder(201, 409);
+        } finally {
+            psp.demorar(Duration.ZERO);
+        }
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM pagamento WHERE frete_id = ?", Integer.class,
+                UUID.fromString(freteId)));
     }
 
     // ---------- auxiliares ----------

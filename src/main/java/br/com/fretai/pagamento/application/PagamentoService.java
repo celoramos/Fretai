@@ -73,9 +73,11 @@ public class PagamentoService {
         this.prazoCobranca = prazoCobranca;
     }
 
+    /** Com o frete travado: o segundo clique espera o primeiro e encontra a cobrança, em vez de criar outra no PSP. */
     @Transactional
     public PagamentoResponse gerarCobranca(UUID freteId, UsuarioLogado quem) {
-        Frete frete = carregarFrete(freteId);
+        Frete frete = freteRepository.travar(freteId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Frete não encontrado."));
         if (!quem.isAdmin() && !frete.ehContratante(quem)) {
             throw new AcessoNegadoException("Só quem contratou o frete gera a cobrança.");
         }
