@@ -195,6 +195,7 @@ stateDiagram-v2
     ACEITO --> EM_TRANSITO: carga saiu (adiantamento liberado; no frete que pede, só com a selfie conferida ou liberada pelo contratante)
     EM_TRANSITO --> ENTREGUE: canhoto digital
     ENTREGUE --> PAGO: saldo liberado após a janela de contestação
+    PAGO --> ENTREGUE: o Pix do saldo falhou no banco do motorista
     PUBLICADO --> CANCELADO
     PROPOSTA_ENVIADA --> CANCELADO
     ACEITO --> CANCELADO: estorna o pagamento
@@ -341,6 +342,8 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 **Webhooks idempotentes.** O id do evento do PSP é chave primária de `webhook_recebido` e é gravado antes de qualquer efeito. Reenvio vira no-op, e dois reenvios simultâneos esbarram na chave. O token é comparado em tempo constante. O aviso de pago só garante o frete se o valor cobrir o combinado; se não cobrir, a cobrança segue pendente e o caso vai para o log.
 
 **Cada Pix ao motorista sai uma vez.** O Pix pode sair e o Fretaí não ficar sabendo: a resposta se perde, o banco recusa a gravação, a aplicação cai. Por isso a intenção é gravada em `repasse` antes de chamar o PSP, e o id dela vai como referência da transferência. Quem retoma um envio espera 2 minutos, pergunta ao PSP se aquela referência já saiu e só então manda. A chamada ao PSP fica fora de transação.
+
+**Pix aceito não é Pix entregue.** O PSP aceita a transferência e só depois avisa, pelo webhook, se ela chegou. Se falhou, a parcela volta a ficar pendente, o frete que estava PAGO volta para ENTREGUE e o job manda outro Pix, com outra referência. Depois de três falhas ele para e o caso vai para o log, para alguém conferir. No painel do Asaas, o webhook precisa estar inscrito também em `TRANSFER_DONE`, `TRANSFER_FAILED` e `TRANSFER_CANCELLED`.
 
 **Reações a eventos nunca derrubam quem as provocou.** Liberar adiantamento, agendar saldo e notificar rodam depois do commit, numa transação programática nova dentro de try/catch. Se o PSP cair na hora da saída, a saída vale e o job de liberação tenta o adiantamento de novo. Se cair na hora do cancelamento, o frete cancela e o mesmo job tenta o estorno até passar, inclusive quando o Pix é pago depois, com a cobrança ainda aberta no PSP. A exceção é a contestação da entrega: ela e o bloqueio do saldo valem juntos, na mesma transação, ou quem contestou recebe o erro.
 

@@ -34,6 +34,7 @@ import java.util.UUID;
  * </pre>
  *
  * O PSP também pode devolver o dinheiro por conta própria, em qualquer ponto: ver {@link #registrarEstornoDoPsp()}.
+ * E um Pix aceito por ele pode falhar depois, o que volta um passo: ver {@link #desfazerRepasse}.
  */
 @Entity
 public class Pagamento {
@@ -206,6 +207,26 @@ public class Pagamento {
         this.status = StatusPagamento.LIBERADO;
         this.saldoTransferencia = transferenciaId;
         this.saldoLiberadoEm = Instant.now();
+    }
+
+    /**
+     * O Pix desta parcela não chegou ao motorista: ela volta a esperar a vez. Se o pagamento já tinha ido adiante
+     * (o saldo saiu, o PSP devolveu a cobrança), o estado fica, e {@link #aguarda} responde que não.
+     */
+    public void desfazerRepasse(Parcela parcela) {
+        if (parcela == Parcela.ADIANTAMENTO) {
+            this.adiantamentoTransferencia = null;
+            this.adiantamentoLiberadoEm = null;
+            if (status == StatusPagamento.ADIANTAMENTO_LIBERADO) {
+                this.status = StatusPagamento.RETIDO;
+            }
+            return;
+        }
+        this.saldoTransferencia = null;
+        this.saldoLiberadoEm = null;
+        if (status == StatusPagamento.LIBERADO) {
+            this.status = estornadoEm == null ? StatusPagamento.ADIANTAMENTO_LIBERADO : StatusPagamento.ESTORNADO;
+        }
     }
 
     /** Só antes da saída da carga: depois disso o adiantamento já foi para o motorista. */

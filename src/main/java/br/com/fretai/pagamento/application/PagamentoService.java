@@ -133,6 +133,10 @@ public class PagamentoService {
         // saveAndFlush: dois reenvios simultâneos esbarram na chave primária aqui, antes de qualquer efeito.
         webhookRepository.saveAndFlush(new WebhookRecebido(gateway.nome(), notificacao));
 
+        if (notificacao.transferencia() != null) {
+            repasse.receberAviso(notificacao.transferencia());
+            return;
+        }
         Optional<Pagamento> encontrado = pagamentoRepository.travarPelaCobranca(notificacao.cobrancaId());
         if (encontrado.isEmpty()) {
             log.warn("Webhook {} de cobrança desconhecida {}", notificacao.idEvento(), notificacao.cobrancaId());

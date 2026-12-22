@@ -107,6 +107,55 @@ class PagamentoTest {
     }
 
     @Test
+    @DisplayName("Pix que não chegou volta a parcela dele, e só ela")
+    void desfazerRepasse() {
+        pagamento.confirmarRecebimento(Instant.now());
+        pagamento.registrarAdiantamento("trf-1");
+        pagamento.desfazerRepasse(Parcela.ADIANTAMENTO);
+        assertEquals(StatusPagamento.RETIDO, pagamento.getStatus());
+        assertNull(pagamento.getAdiantamentoLiberadoEm());
+
+        pagamento.registrarAdiantamento("trf-2");
+        pagamento.agendarLiberacaoSaldo(Instant.now().minusSeconds(1));
+        pagamento.registrarSaldo("trf-3");
+        pagamento.desfazerRepasse(Parcela.SALDO);
+        assertEquals(StatusPagamento.ADIANTAMENTO_LIBERADO, pagamento.getStatus());
+        assertNull(pagamento.getSaldoLiberadoEm());
+        assertNotNull(pagamento.getAdiantamentoLiberadoEm());
+        assertTrue(pagamento.saldoPodeSair(Instant.now()));
+    }
+
+    @Test
+    @DisplayName("Saldo que falha depois de o PSP devolver a cobrança não sai de novo: o dinheiro não está mais lá")
+    void desfazerSaldoDepoisDoEstorno() {
+        pagamento.confirmarRecebimento(Instant.now());
+        pagamento.registrarAdiantamento("trf-1");
+        pagamento.agendarLiberacaoSaldo(Instant.now().minusSeconds(1));
+        pagamento.registrarSaldo("trf-2");
+        pagamento.registrarEstornoDoPsp();
+
+        pagamento.desfazerRepasse(Parcela.SALDO);
+
+        assertEquals(StatusPagamento.ESTORNADO, pagamento.getStatus());
+        assertFalse(pagamento.saldoPodeSair(Instant.now()));
+    }
+
+    @Test
+    @DisplayName("Adiantamento que falha com o saldo já pago não mexe no saldo")
+    void desfazerAdiantamentoDepoisDoSaldo() {
+        pagamento.confirmarRecebimento(Instant.now());
+        pagamento.registrarAdiantamento("trf-1");
+        pagamento.agendarLiberacaoSaldo(Instant.now().minusSeconds(1));
+        pagamento.registrarSaldo("trf-2");
+
+        pagamento.desfazerRepasse(Parcela.ADIANTAMENTO);
+
+        assertEquals(StatusPagamento.LIBERADO, pagamento.getStatus());
+        assertFalse(pagamento.aguarda(Parcela.ADIANTAMENTO));
+        assertNull(pagamento.getAdiantamentoLiberadoEm(), "não chegou, então não conta como renda");
+    }
+
+    @Test
     @DisplayName("Pago depois do vencimento não conta como em dia")
     void atrasado() {
         pagamento.confirmarRecebimento(Instant.now().plus(Duration.ofDays(3)));

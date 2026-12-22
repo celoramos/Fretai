@@ -30,6 +30,10 @@ import tools.jackson.databind.json.JsonMapper;
  * Para simular o Pix caindo, mande ao webhook (cabeçalho X-Webhook-Token):
  * <pre>{"idEvento": "evt-1", "tipo": "PAGAMENTO_CONFIRMADO", "cobrancaId": "fake_cob_...", "valor": 180.00}</pre>
  * Sem {@code valor}, vale o da cobrança. Depois de reiniciar a aplicação, as cobranças antigas precisam dele.
+ *
+ * Para simular um Pix ao motorista que não chegou (a referência é o id do repasse):
+ * <pre>{"idEvento": "evt-2", "tipo": "TRANSFERENCIA_FALHOU", "transferenciaId": "fake_trf_...", "referencia": "...",
+ * "motivo": "Conta encerrada"}</pre>
  */
 @Component
 // Só quando pedido: em dev ou test, e nunca junto do Asaas. Antes valia em todo profile que não fosse
@@ -47,6 +51,8 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     private final List<Transferencia> transferencias = new CopyOnWriteArrayList<>();
     /** Referência da transferência → id. */
     private final Map<String, String> idsDeTransferencia = new ConcurrentHashMap<>();
+    /** Referências das transferências que o banco do motorista recusou. */
+    private final Set<String> recusadas = ConcurrentHashMap.newKeySet();
     private volatile boolean foraDoAr;
     private volatile Runnable depoisDeTransferir = () -> {};
     private volatile Runnable depoisDeBuscar = () -> {};
@@ -84,11 +90,17 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     }
 
     @Override
-    public Optional<String> buscarTransferencia(String referencia, Instant desde) {
+    public Optional<TransferenciaNoPsp> buscarTransferencia(String referencia, Instant desde) {
         exigirNoAr();
-        Optional<String> id = Optional.ofNullable(idsDeTransferencia.get(referencia));
+        Optional<TransferenciaNoPsp> achada = Optional.ofNullable(idsDeTransferencia.get(referencia))
+                .map(id -> new TransferenciaNoPsp(id, referencia, recusadas.contains(referencia), null));
         depoisDeBuscar.run();
-        return id;
+        return achada;
+    }
+
+    /** Para os testes: esta transferência foi aceita e não chegou ao motorista. */
+    public void recusar(String referencia) {
+        recusadas.add(referencia);
     }
 
     @Override
@@ -109,11 +121,22 @@ public class FakeGatewayPagamento implements GatewayPagamento {
         } catch (JacksonException e) {
             throw new IllegalArgumentException("Corpo do webhook não é um JSON válido.");
         }
-        if (evento.idEvento() == null || evento.cobrancaId() == null || evento.tipo() == null) {
-            throw new IllegalArgumentException("Webhook incompleto: idEvento, tipo e cobrancaId são obrigatórios.");
+        if (evento.idEvento() == null || evento.tipo() == null) {
+            throw new IllegalArgumentException("Webhook incompleto: idEvento e tipo são obrigatórios.");
+        }
+        if (evento.tipo() == TipoNotificacao.TRANSFERENCIA_CONCLUIDA || evento.tipo() == TipoNotificacao.TRANSFERENCIA_FALHOU) {
+            if (evento.transferenciaId() == null) {
+                throw new IllegalArgumentException("Webhook incompleto: transferenciaId é obrigatório.");
+            }
+            return Optional.of(NotificacaoPagamento.deTransferencia(evento.idEvento(), new TransferenciaNoPsp(
+                    evento.transferenciaId(), evento.referencia(),
+                    evento.tipo() == TipoNotificacao.TRANSFERENCIA_FALHOU, evento.motivo())));
+        }
+        if (evento.cobrancaId() == null) {
+            throw new IllegalArgumentException("Webhook incompleto: cobrancaId é obrigatório.");
         }
         BigDecimal valor = evento.valor() != null ? evento.valor() : cobrancas.get(evento.cobrancaId());
-        return Optional.of(new NotificacaoPagamento(evento.idEvento(), evento.tipo(), evento.cobrancaId(), valor));
+        return Optional.of(NotificacaoPagamento.deCobranca(evento.idEvento(), evento.tipo(), evento.cobrancaId(), valor));
     }
 
     /**
@@ -178,6 +201,7 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record EventoFake(String idEvento, TipoNotificacao tipo, String cobrancaId, BigDecimal valor) {
+    record EventoFake(String idEvento, TipoNotificacao tipo, String cobrancaId, BigDecimal valor,
+                      String transferenciaId, String referencia, String motivo) {
     }
 }

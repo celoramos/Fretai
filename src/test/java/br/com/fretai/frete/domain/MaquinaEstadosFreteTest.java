@@ -25,7 +25,7 @@ class MaquinaEstadosFreteTest {
             ACEITO, EnumSet.of(EM_TRANSITO, CANCELADO),
             EM_TRANSITO, EnumSet.of(ENTREGUE),
             ENTREGUE, EnumSet.of(PAGO),
-            PAGO, EnumSet.noneOf(StatusFrete.class),
+            PAGO, EnumSet.of(ENTREGUE),
             CANCELADO, EnumSet.noneOf(StatusFrete.class));
 
     @ParameterizedTest(name = "saídas de {0}")

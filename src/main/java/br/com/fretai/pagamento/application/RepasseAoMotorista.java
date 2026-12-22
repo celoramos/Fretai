@@ -4,6 +4,7 @@ import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.OcorrenciaRepository;
+import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.pagamento.domain.EventosPagamento;
 import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.pagamento.domain.Pagamento;
@@ -36,6 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>grava o resultado no repasse, no pagamento e no frete.</li>
  * </ol>
  * Se qualquer passo falha, a intenção fica aberta e a próxima rodada do job retoma do segundo.
+ *
+ * O PSP aceitar o pedido não é o Pix chegar: isso ele avisa depois, pelo webhook ({@link #receberAviso}).
  */
 @Component
 class RepasseAoMotorista {
@@ -47,6 +50,9 @@ class RepasseAoMotorista {
      * timeout do PSP (10 s para conectar e 10 s para responder).
      */
     private static final Duration ESPERA = Duration.ofMinutes(2);
+
+    /** Pix recusado três vezes não é azar: a chave não existe mais, a conta foi encerrada. */
+    private static final int MAXIMO_DE_TENTATIVAS = 3;
 
     private final PagamentoRepository pagamentoRepository;
     private final RepasseRepository repasseRepository;
@@ -84,22 +90,62 @@ class RepasseAoMotorista {
         if (envio.situacao() == Situacao.CONCLUIDO) {
             return true;
         }
-        Optional<String> jaSaiu = Optional.empty();
         if (envio.situacao() == Situacao.RETOMADA) {
-            jaSaiu = gateway.buscarTransferencia(envio.pix().referencia(), envio.criadoEm());
-            if (jaSaiu.isEmpty() && !transacao.execute(status -> confirmarReenvio(envio))) {
+            Optional<GatewayPagamento.TransferenciaNoPsp> jaSaiu =
+                    gateway.buscarTransferencia(envio.pix().referencia(), envio.criadoEm());
+            if (jaSaiu.isPresent()) {
+                return transacao.execute(status -> registrar(envio, jaSaiu.get()));
+            }
+            if (!transacao.execute(status -> confirmarReenvio(envio))) {
                 return false;
             }
         }
-        String transferenciaId = jaSaiu.isPresent() ? jaSaiu.get() : gateway.transferirPix(envio.pix());
-        return transacao.execute(status -> registrar(envio, transferenciaId));
+        String transferenciaId = gateway.transferirPix(envio.pix());
+        return transacao.execute(status -> registrar(envio, new GatewayPagamento.TransferenciaNoPsp(transferenciaId,
+                envio.pix().referencia(), false, null)));
+    }
+
+    /**
+     * O PSP contou o que aconteceu com um Pix. Roda na transação do webhook: se algo falhar aqui, ele avisa de novo.
+     */
+    void receberAviso(GatewayPagamento.TransferenciaNoPsp transferencia) {
+        UUID referencia = comoUuid(transferencia.referencia());
+        Optional<UUID> pagamentoId = repasseRepository.pagamentoDaTransferencia(transferencia.id(), referencia);
+        if (pagamentoId.isEmpty()) {
+            log.warn("Aviso de uma transferência que não é de nenhum repasse: {}", transferencia.id());
+            return;
+        }
+        Pagamento pagamento = travar(pagamentoId.get());
+        Repasse repasse = repasseRepository.daTransferencia(transferencia.id(), referencia).orElseThrow();
+        if (transferencia.falhou()) {
+            registrarFalha(pagamento, repasse, transferencia);
+            return;
+        }
+        if (repasse.getStatus() == StatusRepasse.FALHOU) {
+            log.error("O PSP disse que o Pix {} chegou, depois de dizer que falhou: conferir à mão.", transferencia.id());
+            return;
+        }
+        if (repasse.getStatus() == StatusRepasse.EM_ENVIO) {
+            registrarEnvio(pagamento, repasse, transferencia.id());
+        }
+        repasse.concluir();
+    }
+
+    /** A referência de uma transferência feita no painel do PSP é o que a pessoa tiver escrito, ou nada. */
+    private static UUID comoUuid(String referencia) {
+        try {
+            return referencia == null ? null : UUID.fromString(referencia);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private Envio preparar(UUID pagamentoId, Parcela parcela) {
         Pagamento pagamento = travar(pagamentoId);
         Instant agora = Instant.now();
-        Optional<Repasse> anterior = repasseRepository.findByPagamentoIdAndParcela(pagamentoId, parcela);
-        if (anterior.isPresent()) {
+        Optional<Repasse> anterior =
+                repasseRepository.findFirstByPagamentoIdAndParcelaOrderByTentativaDesc(pagamentoId, parcela);
+        if (anterior.isPresent() && anterior.get().getStatus() != StatusRepasse.FALHOU) {
             Repasse repasse = anterior.get();
             if (!repasse.abandonadoDesde(agora.minus(ESPERA))) {
                 return Envio.sem(Situacao.NADA_A_FAZER);
@@ -108,14 +154,15 @@ class RepasseAoMotorista {
             repasse.assumir(agora);
             return Envio.de(repasse, Situacao.RETOMADA);
         }
-        if (!podeSair(pagamento, parcela)) {
+        int tentativa = anterior.map(Repasse::getTentativa).orElse(0) + 1;
+        if (tentativa > MAXIMO_DE_TENTATIVAS || !podeSair(pagamento, parcela)) {
             return Envio.sem(Situacao.NADA_A_FAZER);
         }
         if (pagamento.valorDa(parcela).signum() == 0) {
             concluir(pagamento, parcela, null);
             return Envio.sem(Situacao.CONCLUIDO);
         }
-        return Envio.de(repasseRepository.save(new Repasse(pagamento, parcela, agora)), Situacao.NOVO);
+        return Envio.de(repasseRepository.save(new Repasse(pagamento, parcela, tentativa, agora)), Situacao.NOVO);
     }
 
     /**
@@ -132,12 +179,21 @@ class RepasseAoMotorista {
         return true;
     }
 
-    private boolean registrar(Envio envio, String transferenciaId) {
+    private boolean registrar(Envio envio, GatewayPagamento.TransferenciaNoPsp transferencia) {
         Pagamento pagamento = travar(envio.pagamentoId());
         Repasse repasse = repasseRepository.findById(envio.repasseId()).orElseThrow();
         if (repasse.getStatus() != StatusRepasse.EM_ENVIO) {
+            // O aviso do PSP chegou antes, ou outro processo achou a transferência: já está registrado.
             return false;
         }
+        if (transferencia.falhou()) {
+            registrarFalha(pagamento, repasse, transferencia);
+            return false;
+        }
+        return registrarEnvio(pagamento, repasse, transferencia.id());
+    }
+
+    private boolean registrarEnvio(Pagamento pagamento, Repasse repasse, String transferenciaId) {
         repasse.registrarEnvio(transferenciaId);
         if (!pagamento.aguarda(repasse.getParcela())) {
             // O PSP devolveu a cobrança ao pagador com este Pix no caminho. O repasse fica gravado: o dinheiro saiu.
@@ -147,6 +203,41 @@ class RepasseAoMotorista {
         }
         concluir(pagamento, repasse.getParcela(), transferenciaId);
         return true;
+    }
+
+    /** O Pix não chegou: se ele já contava como pago, volta atrás, e a próxima rodada do job manda outro. */
+    private void registrarFalha(Pagamento pagamento, Repasse repasse, GatewayPagamento.TransferenciaNoPsp transferencia) {
+        if (repasse.getStatus() == StatusRepasse.FALHOU) {
+            return;
+        }
+        UUID freteId = pagamento.getFrete().getId();
+        if (repasse.getStatus() == StatusRepasse.CONCLUIDO) {
+            log.error("O PSP disse que o Pix {} do frete {} falhou, depois de dizer que chegou: conferir à mão.",
+                    transferencia.id(), freteId);
+            return;
+        }
+        boolean contavaComoPago = repasse.getStatus() == StatusRepasse.ENVIADO;
+        repasse.registrarFalha(transferencia.id(), transferencia.motivoFalha());
+        if (contavaComoPago) {
+            desfazer(pagamento, repasse.getParcela());
+        }
+        if (!pagamento.aguarda(repasse.getParcela()) || repasse.getTentativa() >= MAXIMO_DE_TENTATIVAS) {
+            log.error("O Pix {} ({}, tentativa {}) do frete {} falhou, e não vai outro sozinho (pagamento {}): conferir à mão. Motivo: {}",
+                    transferencia.id(), repasse.getParcela(), repasse.getTentativa(), freteId, pagamento.getStatus(),
+                    repasse.getMotivoFalha());
+        } else {
+            log.warn("O Pix {} ({}, tentativa {}) do frete {} falhou; o job manda outro. Motivo: {}", transferencia.id(),
+                    repasse.getParcela(), repasse.getTentativa(), freteId, repasse.getMotivoFalha());
+        }
+    }
+
+    private void desfazer(Pagamento pagamento, Parcela parcela) {
+        pagamento.desfazerRepasse(parcela);
+        Frete frete = pagamento.getFrete();
+        if (parcela == Parcela.SALDO && frete.getStatus() == StatusFrete.PAGO) {
+            frete.desfazerPagamento(Autor.SISTEMA);
+            freteRepository.saveAndFlush(frete);
+        }
     }
 
     private boolean podeSair(Pagamento pagamento, Parcela parcela) {

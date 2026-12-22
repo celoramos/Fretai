@@ -50,6 +50,8 @@ class AsaasGatewayPagamento implements GatewayPagamento {
     private static final Set<String> ABERTA = Set.of("PENDING", "OVERDUE");
     private static final Set<String> JA_DEVOLVIDA = Set.of("REFUNDED", "REFUND_REQUESTED", "REFUND_IN_PROGRESS");
 
+    /** Status da transferência no Asaas: o dinheiro não saiu de lá. */
+    private static final Set<String> NAO_CHEGOU = Set.of("FAILED", "CANCELLED");
     private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
     /** O máximo que o Asaas aceita. */
     static final int POR_PAGINA = 100;
@@ -123,7 +125,7 @@ class AsaasGatewayPagamento implements GatewayPagamento {
      * Resposta estranha ou páginas demais viram erro, porque um "não achei" errado manda o Pix de novo.
      */
     @Override
-    public Optional<String> buscarTransferencia(String referencia, Instant desde) {
+    public Optional<TransferenciaNoPsp> buscarTransferencia(String referencia, Instant desde) {
         String dia = LocalDate.ofInstant(desde.minus(FOLGA_DO_RELOGIO), BRASILIA).toString();
         for (int pagina = 0; pagina < MAXIMO_DE_PAGINAS; pagina++) {
             int inicio = pagina * POR_PAGINA;
@@ -133,9 +135,9 @@ class AsaasGatewayPagamento implements GatewayPagamento {
             if (lista == null || lista.data() == null || lista.hasMore() == null) {
                 throw semResposta("A lista de transferências do Asaas veio incompleta.");
             }
-            for (Transferencias.Item item : lista.data()) {
+            for (TransferenciaAsaas item : lista.data()) {
                 if (referencia.equals(item.externalReference())) {
-                    return Optional.of(item.id());
+                    return Optional.of(item.paraODominio(item.status() != null && NAO_CHEGOU.contains(item.status())));
                 }
             }
             if (!lista.hasMore()) {
@@ -177,17 +179,27 @@ class AsaasGatewayPagamento implements GatewayPagamento {
         } catch (JacksonException e) {
             throw new IllegalArgumentException("Corpo do webhook não é um JSON válido.");
         }
-        TipoNotificacao tipo = switch (evento.event() == null ? "" : evento.event()) {
-            case "PAYMENT_RECEIVED", "PAYMENT_CONFIRMED" -> TipoNotificacao.PAGAMENTO_CONFIRMADO;
-            case "PAYMENT_REFUNDED" -> TipoNotificacao.PAGAMENTO_ESTORNADO;
-            default -> null;
+        Optional<NotificacaoPagamento> notificacao = switch (evento.event() == null ? "" : evento.event()) {
+            case "PAYMENT_RECEIVED", "PAYMENT_CONFIRMED" -> deCobranca(evento, TipoNotificacao.PAGAMENTO_CONFIRMADO);
+            case "PAYMENT_REFUNDED" -> deCobranca(evento, TipoNotificacao.PAGAMENTO_ESTORNADO);
+            case "TRANSFER_DONE" -> deTransferencia(evento, false);
+            case "TRANSFER_FAILED", "TRANSFER_CANCELLED" -> deTransferencia(evento, true);
+            default -> Optional.empty();
         };
-        if (tipo == null || evento.payment() == null) {
+        if (notificacao.isEmpty()) {
             log.debug("Evento do Asaas ignorado: {}", evento.event());
-            return Optional.empty();
         }
-        return Optional.of(new NotificacaoPagamento(evento.id(), tipo, evento.payment().id(),
-                evento.payment().value()));
+        return notificacao;
+    }
+
+    private static Optional<NotificacaoPagamento> deCobranca(EventoAsaas evento, TipoNotificacao tipo) {
+        return Optional.ofNullable(evento.payment())
+                .map(p -> NotificacaoPagamento.deCobranca(evento.id(), tipo, p.id(), p.value()));
+    }
+
+    private static Optional<NotificacaoPagamento> deTransferencia(EventoAsaas evento, boolean falhou) {
+        return Optional.ofNullable(evento.transfer())
+                .map(t -> NotificacaoPagamento.deTransferencia(evento.id(), t.paraODominio(falhou)));
     }
 
     private static String tipoChave(String chave) {
@@ -225,9 +237,15 @@ class AsaasGatewayPagamento implements GatewayPagamento {
 
     /** Uma página de GET /transfers. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Transferencias(Boolean hasMore, List<Item> data) {
-        @JsonIgnoreProperties(ignoreUnknown = true)
-        record Item(String id, String externalReference) {
+    record Transferencias(Boolean hasMore, List<TransferenciaAsaas> data) {
+    }
+
+    /** A mesma na lista e no webhook. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record TransferenciaAsaas(String id, String externalReference, String status, String failReason) {
+
+        TransferenciaNoPsp paraODominio(boolean falhou) {
+            return new TransferenciaNoPsp(id, externalReference, falhou, falhou ? failReason : null);
         }
     }
 
@@ -237,7 +255,7 @@ class AsaasGatewayPagamento implements GatewayPagamento {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record EventoAsaas(String id, String event, Cobranca payment) {
+    record EventoAsaas(String id, String event, Cobranca payment, TransferenciaAsaas transfer) {
         @JsonIgnoreProperties(ignoreUnknown = true)
         record Cobranca(String id, BigDecimal value) {
         }

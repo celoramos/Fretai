@@ -11,14 +11,15 @@ import static br.com.fretai.frete.domain.StatusFrete.*;
  * Todas as transições de status permitidas, num lugar só:
  *
  * <pre>
- *   PUBLICADO ⇄ PROPOSTA_ENVIADA ──▶ ACEITO ──▶ EM_TRANSITO ──▶ ENTREGUE ──▶ PAGO
+ *   PUBLICADO ⇄ PROPOSTA_ENVIADA ──▶ ACEITO ──▶ EM_TRANSITO ──▶ ENTREGUE ⇄ PAGO
  *       │               │               │
  *       └───────────────┴───────────────┴──▶ CANCELADO
  * </pre>
  *
  * PROPOSTA_ENVIADA volta para PUBLICADO quando todas as propostas foram recusadas
  * ou retiradas. Depois que a carga saiu (EM_TRANSITO), não se cancela mais: o
- * problema vira contestação, não cancelamento.
+ * problema vira contestação, não cancelamento. PAGO volta para ENTREGUE quando o
+ * Pix do saldo falha depois de aceito pelo PSP.
  */
 public final class MaquinaEstadosFrete {
 
@@ -30,7 +31,7 @@ public final class MaquinaEstadosFrete {
         PERMITIDAS.put(ACEITO, EnumSet.of(EM_TRANSITO, CANCELADO));
         PERMITIDAS.put(EM_TRANSITO, EnumSet.of(ENTREGUE));
         PERMITIDAS.put(ENTREGUE, EnumSet.of(PAGO));
-        PERMITIDAS.put(PAGO, EnumSet.noneOf(StatusFrete.class));
+        PERMITIDAS.put(PAGO, EnumSet.of(ENTREGUE));
         PERMITIDAS.put(CANCELADO, EnumSet.noneOf(StatusFrete.class));
     }
 

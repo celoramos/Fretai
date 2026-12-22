@@ -589,8 +589,9 @@ public class Frete {
 
     /** @param observacao ex.: "Canhoto digital recebido" */
     public void concluir(Autor autor, String observacao) {
-        MaquinaEstadosFrete.exigir(status, StatusFrete.ENTREGUE,
-                "Para concluir a entrega, a carga deve estar em trânsito.");
+        // Não basta perguntar à máquina: PAGO também volta para ENTREGUE, mas por outro caminho.
+        exigirStatus(StatusFrete.EM_TRANSITO,
+                "Para concluir a entrega, a carga deve estar em trânsito. (status atual: " + status + ")");
         this.concluidoEm = Instant.now();
         transicionar(StatusFrete.ENTREGUE, autor, observacao);
     }
@@ -600,6 +601,13 @@ public class Frete {
         MaquinaEstadosFrete.exigir(status, StatusFrete.PAGO, "Só frete entregue pode ser marcado como pago.");
         this.pagoEm = Instant.now();
         transicionar(StatusFrete.PAGO, autor, "Saldo liberado ao motorista.");
+    }
+
+    /** O PSP aceitou o Pix do saldo, e ele não chegou ao motorista: o frete volta a esperar o pagamento. */
+    public void desfazerPagamento(Autor autor) {
+        exigirStatus(StatusFrete.PAGO, "Só frete pago pode ter o pagamento desfeito. (status atual: " + status + ")");
+        this.pagoEm = null;
+        transicionar(StatusFrete.ENTREGUE, autor, "O Pix do saldo não foi concluído; será enviado de novo.");
     }
 
     /** Só antes de a carga sair. Depois disso, problema é contestação. */
