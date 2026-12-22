@@ -1,6 +1,7 @@
 package br.com.fretai.pagamento.domain;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
@@ -20,8 +21,21 @@ public interface GatewayPagamento {
 
     CobrancaPix criarCobrancaPix(NovaCobranca cobranca);
 
-    /** @return id da transferência no PSP */
+    /**
+     * Uma exceção não garante que o Pix não saiu: a resposta pode ter se perdido. Antes de repetir, pergunte com
+     * {@link #buscarTransferencia}.
+     *
+     * @return id da transferência no PSP
+     */
     String transferirPix(Transferencia transferencia);
+
+    /**
+     * Procura a transferência pedida com esta referência.
+     *
+     * @param desde quando o pedido foi feito, para o PSP não ter de olhar o histórico inteiro
+     * @return id da transferência no PSP; vazio só quando é certo que ela não existe (na dúvida, lança exceção)
+     */
+    Optional<String> buscarTransferencia(String referencia, Instant desde);
 
     /** Cancela a cobrança ainda não paga, ou devolve o valor ao pagador se já foi paga. */
     void estornar(String cobrancaId);
@@ -46,6 +60,7 @@ public interface GatewayPagamento {
     record CobrancaPix(String id, String copiaECola, String qrCodeBase64) {
     }
 
+    /** @param referencia id do repasse no Fretaí, único por Pix */
     record Transferencia(String referencia, BigDecimal valor, String chavePix, String descricao) {
     }
 

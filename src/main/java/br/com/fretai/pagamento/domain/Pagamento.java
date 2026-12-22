@@ -154,6 +154,15 @@ public class Pagamento {
         this.pagoEm = quando;
     }
 
+    public BigDecimal valorDa(Parcela parcela) {
+        return parcela == Parcela.ADIANTAMENTO ? valorAdiantamento : valorSaldo;
+    }
+
+    /** Esta parcela é a próxima a sair? Para o saldo, não diz se já é a hora: ver {@link #saldoPodeSair}. */
+    public boolean aguarda(Parcela parcela) {
+        return status == (parcela == Parcela.ADIANTAMENTO ? StatusPagamento.RETIDO : StatusPagamento.ADIANTAMENTO_LIBERADO);
+    }
+
     /** @param transferenciaId nulo quando o adiantamento combinado é zero (nada a transferir) */
     public void registrarAdiantamento(String transferenciaId) {
         exigir(StatusPagamento.RETIDO, "Adiantamento só sai de pagamento retido.");

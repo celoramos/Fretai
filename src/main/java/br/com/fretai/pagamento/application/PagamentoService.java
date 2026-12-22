@@ -1,16 +1,17 @@
 package br.com.fretai.pagamento.application;
 
-import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
-import br.com.fretai.frete.domain.OcorrenciaRepository;
 import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.pagamento.application.dto.PagamentoResponse;
 import br.com.fretai.pagamento.domain.EventosPagamento;
 import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.pagamento.domain.Pagamento;
 import br.com.fretai.pagamento.domain.PagamentoRepository;
+import br.com.fretai.pagamento.domain.Parcela;
+import br.com.fretai.pagamento.domain.RepasseRepository;
 import br.com.fretai.pagamento.domain.StatusPagamento;
+import br.com.fretai.pagamento.domain.StatusRepasse;
 import br.com.fretai.pagamento.domain.WebhookRecebido;
 import br.com.fretai.pagamento.domain.WebhookRecebidoRepository;
 import br.com.fretai.shared.exception.AcessoNegadoException;
@@ -57,20 +58,22 @@ public class PagamentoService {
     private final GatewayPagamento gateway;
     private final ApplicationEventPublisher eventos;
     private final Duration prazoCobranca;
-    private final OcorrenciaRepository ocorrenciaRepository;
+    private final RepasseRepository repasseRepository;
+    private final RepasseAoMotorista repasse;
 
     public PagamentoService(PagamentoRepository pagamentoRepository, WebhookRecebidoRepository webhookRepository,
                             FreteRepository freteRepository, GatewayPagamento gateway,
                             ApplicationEventPublisher eventos,
                             @Value("${fretai.pagamento.prazo-cobranca}") Duration prazoCobranca,
-                            OcorrenciaRepository ocorrenciaRepository) {
-        this.ocorrenciaRepository = ocorrenciaRepository;
+                            RepasseRepository repasseRepository, RepasseAoMotorista repasse) {
         this.pagamentoRepository = pagamentoRepository;
         this.webhookRepository = webhookRepository;
         this.freteRepository = freteRepository;
         this.gateway = gateway;
         this.eventos = eventos;
         this.prazoCobranca = prazoCobranca;
+        this.repasseRepository = repasseRepository;
+        this.repasse = repasse;
     }
 
     /** Com o frete travado: o segundo clique espera o primeiro e encontra a cobrança, em vez de criar outra no PSP. */
@@ -169,18 +172,18 @@ public class PagamentoService {
             return;
         }
         pagamento.registrarEstornoDoPsp();
-        if (antes == StatusPagamento.ADIANTAMENTO_LIBERADO || antes == StatusPagamento.LIBERADO) {
-            log.error("O PSP devolveu ao pagador a cobrança do frete {}, que já tinha dinheiro com o motorista ({}): conferir à mão.",
+        if (antes == StatusPagamento.ADIANTAMENTO_LIBERADO || antes == StatusPagamento.LIBERADO
+                || repasseRepository.existsByPagamentoIdAndStatus(pagamento.getId(), StatusRepasse.EM_ENVIO)) {
+            log.error("O PSP devolveu ao pagador a cobrança do frete {}, que já tinha dinheiro com o motorista ou a caminho ({}): conferir à mão.",
                     pagamento.getFrete().getId(), antes);
         } else {
             log.warn("O PSP devolveu ao pagador a cobrança do frete {} ({}).", pagamento.getFrete().getId(), antes);
         }
     }
 
-    /** A carga saiu: o adiantamento vai para o motorista. */
-    @Transactional
+    /** A carga saiu: o adiantamento vai para o motorista. Sem transação aqui: ver {@link RepasseAoMotorista}. */
     public void liberarAdiantamentoDoFrete(UUID freteId) {
-        vigenteTravado(freteId).ifPresent(this::liberarAdiantamento);
+        vigente(freteId).ifPresent(p -> repasse.repassar(p.getId(), Parcela.ADIANTAMENTO));
     }
 
     /** Cancelado antes da saída: cancela a cobrança (ou devolve, se já foi paga). */
@@ -201,25 +204,6 @@ public class PagamentoService {
         pagamento.estornar();
     }
 
-    void liberarAdiantamento(Pagamento pagamento) {
-        if (pagamento.getStatus() == StatusPagamento.PENDENTE) {
-            log.warn("Frete {} saiu sem o pagamento confirmado.", pagamento.getFrete().getId());
-            return;
-        }
-        if (pagamento.getStatus() != StatusPagamento.RETIDO) {
-            return;
-        }
-        String transferencia = null;
-        if (pagamento.getValorAdiantamento().signum() > 0) {
-            transferencia = gateway.transferirPix(new GatewayPagamento.Transferencia(pagamento.getId().toString(),
-                    pagamento.getValorAdiantamento(), pagamento.chavePixParaTransferir(),
-                    "Adiantamento do frete " + pagamento.getFrete().getId()));
-        }
-        pagamento.registrarAdiantamento(transferencia);
-        eventos.publishEvent(new EventosPagamento.AdiantamentoLiberado(pagamento.getFrete().getId(),
-                pagamento.getValorAdiantamento()));
-    }
-
     /**
      * O canhoto chegou: o saldo sai em {@code aPartirDe}, se ninguém contestar até lá. A data é gravada mesmo
      * com o Pix ainda não pago ou com o adiantamento atrasado: quando isso se resolve, o job segue daqui.
@@ -233,7 +217,13 @@ public class PagamentoService {
 
     @Transactional
     public void bloquearSaldo(UUID freteId) {
-        vigenteTravado(freteId).ifPresent(Pagamento::bloquearSaldo);
+        vigenteTravado(freteId).ifPresent(pagamento -> {
+            if (repasseRepository.existsByPagamentoIdAndParcelaAndStatus(pagamento.getId(), Parcela.SALDO,
+                    StatusRepasse.EM_ENVIO)) {
+                throw new RegraNegocioException("O saldo já está sendo transferido; a contestação chegou tarde.");
+            }
+            pagamento.bloquearSaldo();
+        });
     }
 
     @Transactional
@@ -244,25 +234,10 @@ public class PagamentoService {
     /**
      * Libera um saldo pronto: transfere, marca LIBERADO e fecha o frete como PAGO.
      *
-     * @return false se ainda não era hora (bloqueado ou janela aberta)
+     * @return false se ainda não era hora (bloqueado, janela aberta ou outro processo já enviando)
      */
-    @Transactional
     public boolean liberarSaldo(UUID pagamentoId) {
-        Pagamento pagamento = pagamentoRepository.travar(pagamentoId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Pagamento não encontrado."));
-        if (!pagamento.saldoPodeSair(Instant.now())
-                || ocorrenciaRepository.existsByFreteIdAndResolvidaEmIsNull(pagamento.getFrete().getId())) {
-            return false;
-        }
-        String transferencia = gateway.transferirPix(new GatewayPagamento.Transferencia(pagamento.getId().toString(),
-                pagamento.getValorSaldo(), pagamento.chavePixParaTransferir(),
-                "Saldo do frete " + pagamento.getFrete().getId()));
-        pagamento.registrarSaldo(transferencia);
-        Frete frete = pagamento.getFrete();
-        frete.registrarPagamento(Autor.SISTEMA);
-        freteRepository.saveAndFlush(frete);
-        eventos.publishEvent(new EventosPagamento.SaldoLiberado(frete.getId(), pagamento.getValorSaldo()));
-        return true;
+        return repasse.repassar(pagamentoId, Parcela.SALDO);
     }
 
     @Transactional(readOnly = true)
@@ -270,9 +245,8 @@ public class PagamentoService {
         return pagamentoRepository.adiantamentosAtrasados().stream().map(Pagamento::getId).toList();
     }
 
-    @Transactional
     public void retentarAdiantamento(UUID pagamentoId) {
-        pagamentoRepository.travar(pagamentoId).ifPresent(this::liberarAdiantamento);
+        repasse.repassar(pagamentoId, Parcela.ADIANTAMENTO);
     }
 
     /** Fretes cancelados com o PSP fora do ar: o valor continua preso até o estorno passar. */

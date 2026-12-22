@@ -8,7 +8,9 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedDeque;
 
 /**
  * Servidor HTTP local para testar os clients das APIs externas sem internet.
@@ -25,6 +27,7 @@ public final class ServidorHttpFalso implements AutoCloseable {
     private final List<String> chamadas = new ArrayList<>();
     private volatile int status = 200;
     private volatile String corpo = "{}";
+    private final Deque<String> sequencia = new ConcurrentLinkedDeque<>();
 
     public ServidorHttpFalso() {
         try {
@@ -41,7 +44,8 @@ public final class ServidorHttpFalso implements AutoCloseable {
                 cabecalhos.add(troca.getRequestHeaders());
                 corpos.add(recebido);
             }
-            byte[] bytes = corpo.getBytes(StandardCharsets.UTF_8);
+            String daVez = sequencia.poll();
+            byte[] bytes = (daVez != null ? daVez : corpo).getBytes(StandardCharsets.UTF_8);
             troca.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
             troca.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
             if (bytes.length > 0) {
@@ -59,6 +63,12 @@ public final class ServidorHttpFalso implements AutoCloseable {
     public ServidorHttpFalso responder(int status, String corpo) {
         this.status = status;
         this.corpo = corpo;
+        return this;
+    }
+
+    /** Uma resposta 200 por requisição, na ordem (páginas de uma lista). Acabando, volta a do {@link #responder}. */
+    public ServidorHttpFalso responderEmSequencia(String... corpos) {
+        sequencia.addAll(List.of(corpos));
         return this;
     }
 

@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,11 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     private final Map<String, BigDecimal> cobrancas = new ConcurrentHashMap<>();
     private final Set<String> estornadas = ConcurrentHashMap.newKeySet();
     private final List<Transferencia> transferencias = new CopyOnWriteArrayList<>();
+    /** Referência da transferência → id. */
+    private final Map<String, String> idsDeTransferencia = new ConcurrentHashMap<>();
     private volatile boolean foraDoAr;
+    private volatile Runnable depoisDeTransferir = () -> {};
+    private volatile Runnable depoisDeBuscar = () -> {};
     private volatile Duration demora = Duration.ZERO;
 
     FakeGatewayPagamento(JsonMapper json, @Value("${fretai.pagamento.fake.webhook-token}") String tokenWebhook) {
@@ -72,7 +77,18 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     public String transferirPix(Transferencia transferencia) {
         exigirNoAr();
         transferencias.add(transferencia);
-        return "fake_trf_" + UUID.randomUUID();
+        String id = "fake_trf_" + UUID.randomUUID();
+        idsDeTransferencia.put(transferencia.referencia(), id);
+        depoisDeTransferir.run();
+        return id;
+    }
+
+    @Override
+    public Optional<String> buscarTransferencia(String referencia, Instant desde) {
+        exigirNoAr();
+        Optional<String> id = Optional.ofNullable(idsDeTransferencia.get(referencia));
+        depoisDeBuscar.run();
+        return id;
     }
 
     @Override
@@ -108,6 +124,26 @@ public class FakeGatewayPagamento implements GatewayPagamento {
         this.foraDoAr = foraDoAr;
     }
 
+    /**
+     * Para os testes: roda com o Pix já enviado e antes de a resposta voltar. Se lançar, é a resposta que se
+     * perdeu no caminho.
+     */
+    public void depoisDeTransferir(Runnable acao) {
+        this.depoisDeTransferir = acao;
+    }
+
+    /** Para os testes: roda com a busca já respondida, antes de quem perguntou agir. */
+    public void depoisDeBuscar(Runnable acao) {
+        this.depoisDeBuscar = acao;
+    }
+
+    /** O Pix sai, mas quem pediu só vê a rede cair. */
+    public void perderAResposta() {
+        depoisDeTransferir(() -> {
+            throw indisponivel();
+        });
+    }
+
     /** Para os testes simularem o PSP lento ao gerar a cobrança: dá tempo de um segundo clique chegar no meio. */
     public void demorar(Duration demora) {
         this.demora = demora;
@@ -123,9 +159,13 @@ public class FakeGatewayPagamento implements GatewayPagamento {
 
     private void exigirNoAr() {
         if (foraDoAr) {
-            throw new ServicoExternoIndisponivelException("PSP indisponível",
-                    "Não foi possível falar com o provedor de pagamento. Tente de novo.", null);
+            throw indisponivel();
         }
+    }
+
+    private static ServicoExternoIndisponivelException indisponivel() {
+        return new ServicoExternoIndisponivelException("PSP indisponível",
+                "Não foi possível falar com o provedor de pagamento. Tente de novo.", null);
     }
 
     /** Para os testes conferirem o que "saiu" do PSP. */

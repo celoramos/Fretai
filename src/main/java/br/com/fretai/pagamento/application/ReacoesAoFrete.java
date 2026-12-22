@@ -34,9 +34,10 @@ class ReacoesAoFrete {
         this.novaTransacao.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
+    /** Sem transação em volta: o repasse abre as suas, e a chamada ao PSP fica fora delas. */
     @TransactionalEventListener
     public void transporteIniciado(EventosFrete.TransporteIniciado evento) {
-        executar("liberar o adiantamento", evento.freteId().toString(),
+        tentar("liberar o adiantamento", evento.freteId().toString(),
                 () -> pagamentoService.liberarAdiantamentoDoFrete(evento.freteId()));
     }
 
@@ -70,8 +71,12 @@ class ReacoesAoFrete {
     }
 
     private void executar(String acao, String freteId, Runnable passo) {
+        tentar(acao, freteId, () -> novaTransacao.executeWithoutResult(status -> passo.run()));
+    }
+
+    private static void tentar(String acao, String freteId, Runnable passo) {
         try {
-            novaTransacao.executeWithoutResult(status -> passo.run());
+            passo.run();
         } catch (RuntimeException e) {
             log.error("Não foi possível {} do frete {}.", acao, freteId, e);
         }

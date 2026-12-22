@@ -19,6 +19,7 @@ import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.support.Login;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -27,9 +28,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -435,6 +438,7 @@ class PagamentoIntegrationTest {
         mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(motorista))
                 .andExpect(jsonPath("$.status").value("RETIDO"));
         assertTrue(pagamentoService.adiantamentosPendentes().contains(pagamentoId));
+        passarOTempo(pagamentoId);
 
         pagamentoService.retentarAdiantamento(pagamentoId);
 
@@ -593,7 +597,230 @@ class PagamentoIntegrationTest {
                 UUID.fromString(freteId)));
     }
 
+    @Test
+    @DisplayName("Resposta do PSP perdida na saída: o adiantamento não vai duas vezes")
+    void respostaPerdidaNoAdiantamento() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = cobrar(freteId);
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaDoPsp(freteId)));
+        psp.perderAResposta();
+        try {
+            mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+        } finally {
+            psp.depoisDeTransferir(() -> {});
+        }
+        passarOTempo(pagamentoId);
+
+        pagamentoService.retentarAdiantamento(pagamentoId);
+
+        assertEquals(List.of(new BigDecimal("4000.00")), pixEnviados(freteId));
+        mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(motorista))
+                .andExpect(jsonPath("$.status").value("ADIANTAMENTO_LIBERADO"));
+    }
+
+    @Test
+    @DisplayName("Resposta do PSP perdida no saldo: o saldo não vai duas vezes, e o frete fecha como PAGO")
+    void respostaPerdidaNoSaldo() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = entregueComSaldoPronto(freteId);
+        psp.perderAResposta();
+        try {
+            assertThrows(RuntimeException.class, () -> pagamentoService.liberarSaldo(pagamentoId));
+        } finally {
+            psp.depoisDeTransferir(() -> {});
+        }
+
+        assertTrue(pagamentoService.saldosProntos().contains(pagamentoId), "o job volta a olhar para ele");
+        assertFalse(pagamentoService.liberarSaldo(pagamentoId), "o envio ainda pode estar no meio do caminho");
+        passarOTempo(pagamentoId);
+        assertTrue(pagamentoService.liberarSaldo(pagamentoId));
+
+        assertEquals(List.of(new BigDecimal("4000.00"), new BigDecimal("6000.00")), pixEnviados(freteId));
+        mvc.perform(get("/api/fretes/{id}", freteId).with(motorista)).andExpect(jsonPath("$.status").value("PAGO"));
+    }
+
+    @Test
+    @DisplayName("O banco recusa a gravação depois de o Pix sair: o saldo não vai duas vezes")
+    void gravacaoQueFalhaDepoisDoPix() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = entregueComSaldoPronto(freteId);
+        // Com o Pix já enviado, o frete muda para um estado que não aceita o pagamento: a gravação falha.
+        psp.depoisDeTransferir(() -> jdbc.update("UPDATE frete SET status = 'EM_TRANSITO' WHERE id = ?",
+                UUID.fromString(freteId)));
+        try {
+            assertThrows(RuntimeException.class, () -> pagamentoService.liberarSaldo(pagamentoId));
+        } finally {
+            psp.depoisDeTransferir(() -> {});
+            jdbc.update("UPDATE frete SET status = 'ENTREGUE' WHERE id = ?", UUID.fromString(freteId));
+        }
+        passarOTempo(pagamentoId);
+
+        assertTrue(pagamentoService.liberarSaldo(pagamentoId));
+
+        assertEquals(List.of(new BigDecimal("4000.00"), new BigDecimal("6000.00")), pixEnviados(freteId));
+        mvc.perform(get("/api/fretes/{id}", freteId).with(motorista)).andExpect(jsonPath("$.status").value("PAGO"));
+    }
+
+    @Test
+    @DisplayName("Contestar com o Pix do saldo a caminho é recusado: não há mais o que segurar")
+    void contestacaoComOSaldoACaminho() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = entregueComSaldoPronto(freteId);
+        psp.perderAResposta();
+        try {
+            assertThrows(RuntimeException.class, () -> pagamentoService.liberarSaldo(pagamentoId));
+        } finally {
+            psp.depoisDeTransferir(() -> {});
+        }
+
+        contestar(freteId).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("O saldo já está sendo transferido; a contestação chegou tarde."));
+    }
+
+    @Test
+    @DisplayName("Adiantamento de 100%: não há saldo a transferir, e o frete fecha como PAGO")
+    void saldoZeroNaoVaiAoPsp() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = cobrar(freteId);
+        jdbc.update("UPDATE pagamento SET valor_adiantamento = valor_total, valor_saldo = 0 WHERE id = ?", pagamentoId);
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaDoPsp(freteId)));
+        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+        entregarComCanhoto(freteId);
+        pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
+
+        assertTrue(pagamentoService.liberarSaldo(pagamentoId));
+
+        assertEquals(List.of(new BigDecimal("10000.00")), pixEnviados(freteId));
+        mvc.perform(get("/api/fretes/{id}", freteId).with(motorista)).andExpect(jsonPath("$.status").value("PAGO"));
+    }
+
+    @Test
+    @DisplayName("Dois processos no mesmo saldo: enquanto um espera o PSP, o outro não manda nada")
+    void doisProcessosNoMesmoSaldo() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = entregueComSaldoPronto(freteId);
+        AtomicReference<Boolean> segundo = new AtomicReference<>();
+        psp.depoisDeTransferir(() -> {
+            psp.depoisDeTransferir(() -> {});
+            segundo.set(pagamentoService.liberarSaldo(pagamentoId));
+        });
+
+        assertTrue(pagamentoService.liberarSaldo(pagamentoId));
+
+        assertEquals(false, segundo.get());
+        assertEquals(List.of(new BigDecimal("4000.00"), new BigDecimal("6000.00")), pixEnviados(freteId));
+    }
+
+    @Test
+    @DisplayName("Consulta demorada ao PSP: se outro processo assumiu o envio nesse meio-tempo, este não manda")
+    void envioAssumidoDuranteAConsulta() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = entregueComSaldoPronto(freteId);
+        psp.foraDoAr(true);
+        try {
+            assertThrows(RuntimeException.class, () -> pagamentoService.liberarSaldo(pagamentoId));
+        } finally {
+            psp.foraDoAr(false);
+        }
+        passarOTempo(pagamentoId);
+        AtomicReference<Boolean> segundo = new AtomicReference<>();
+        psp.depoisDeBuscar(() -> {
+            psp.depoisDeBuscar(() -> {});
+            passarOTempo(pagamentoId);
+            segundo.set(pagamentoService.liberarSaldo(pagamentoId));
+        });
+
+        assertFalse(pagamentoService.liberarSaldo(pagamentoId));
+
+        assertEquals(true, segundo.get());
+        assertEquals(List.of(new BigDecimal("4000.00"), new BigDecimal("6000.00")), pixEnviados(freteId));
+    }
+
+    @Test
+    @DisplayName("Ocorrência aberta com o envio em dúvida: o Pix que não saiu não sai mais; o que saiu é registrado")
+    void ocorrenciaComOEnvioEmDuvida() throws Exception {
+        String naoSaiu = freteAceitoCom40PorCento();
+        UUID semPix = entregueComSaldoPronto(naoSaiu);
+        psp.foraDoAr(true);
+        try {
+            assertThrows(RuntimeException.class, () -> pagamentoService.liberarSaldo(semPix));
+        } finally {
+            psp.foraDoAr(false);
+        }
+        abrirOcorrencia(naoSaiu);
+        passarOTempo(semPix);
+        assertFalse(pagamentoService.liberarSaldo(semPix));
+        assertEquals(List.of(new BigDecimal("4000.00")), pixEnviados(naoSaiu));
+
+        String saiu = freteAceitoCom40PorCento();
+        UUID comPix = entregueComSaldoPronto(saiu);
+        psp.perderAResposta();
+        try {
+            assertThrows(RuntimeException.class, () -> pagamentoService.liberarSaldo(comPix));
+        } finally {
+            psp.depoisDeTransferir(() -> {});
+        }
+        abrirOcorrencia(saiu);
+        passarOTempo(comPix);
+        assertTrue(pagamentoService.liberarSaldo(comPix));
+        assertEquals(List.of(new BigDecimal("4000.00"), new BigDecimal("6000.00")), pixEnviados(saiu));
+    }
+
+    @Test
+    @DisplayName("O PSP devolve a cobrança com o adiantamento a caminho: o Pix que saiu fica registrado")
+    void estornoComOAdiantamentoACaminho() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = cobrar(freteId);
+        String cobrancaId = cobrancaDoPsp(freteId);
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaId));
+        // Noutra thread, como chega de verdade: nesta, o webhook entraria na transação da saída, que já terminou.
+        psp.depoisDeTransferir(() -> CompletableFuture.runAsync(() -> {
+            try {
+                receber(webhook("evt-" + UUID.randomUUID(), GatewayPagamento.TipoNotificacao.PAGAMENTO_ESTORNADO, cobrancaId));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }).join());
+        try {
+            mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+        } finally {
+            psp.depoisDeTransferir(() -> {});
+        }
+
+        assertEquals("ESTORNADO", jdbc.queryForObject("SELECT status FROM pagamento WHERE id = ?", String.class, pagamentoId));
+        assertThat(jdbc.queryForObject("SELECT transferencia_id FROM repasse WHERE pagamento_id = ?", String.class, pagamentoId))
+                .startsWith("fake_trf_");
+    }
+
     // ---------- auxiliares ----------
+
+    /** Mais que os 2 minutos em que um envio sem resposta ainda pode estar no meio do caminho. */
+    private void passarOTempo(UUID pagamentoId) {
+        jdbc.update("UPDATE repasse SET tentado_em = ? WHERE pagamento_id = ?",
+                Timestamp.from(Instant.now().minus(Duration.ofMinutes(3))), pagamentoId);
+    }
+
+    /** Os valores que saíram do PSP para este frete, na ordem. */
+    private List<BigDecimal> pixEnviados(String freteId) {
+        return psp.transferencias().stream().filter(t -> t.descricao().contains(freteId))
+                .map(GatewayPagamento.Transferencia::valor).toList();
+    }
+
+    /** Pago, na estrada, entregue com canhoto e com a janela de contestação já vencida. */
+    private UUID entregueComSaldoPronto(String freteId) throws Exception {
+        UUID pagamentoId = cobrar(freteId);
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaDoPsp(freteId)));
+        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+        entregarComCanhoto(freteId);
+        pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
+        return pagamentoId;
+    }
+
+    private void abrirOcorrencia(String freteId) throws Exception {
+        mvc.perform(post("/api/fretes/{id}/ocorrencias", freteId).with(empresa).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tipo\":\"DIVERGENCIA_NA_ENTREGA\",\"descricao\":\"Faltaram duas caixas.\"}"))
+                .andExpect(status().isCreated());
+    }
 
     private ResultActions contestar(String freteId) throws Exception {
         return mvc.perform(post("/api/fretes/{id}/canhoto/contestacao", freteId).with(empresa)
@@ -620,6 +847,7 @@ class PagamentoIntegrationTest {
     /** O mesmo que o LiberacaoSaldoJob faz, só para este pagamento. */
     private void rodarJob(UUID pagamentoId) {
         assertTrue(pagamentoService.adiantamentosPendentes().contains(pagamentoId));
+        passarOTempo(pagamentoId);
         pagamentoService.retentarAdiantamento(pagamentoId);
         assertTrue(pagamentoService.saldosProntos().contains(pagamentoId));
         assertTrue(pagamentoService.liberarSaldo(pagamentoId));
