@@ -279,6 +279,8 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 |---|---|---|
 | POST / GET | `/api/fretes/{id}/pagamento` | gera a cobrança Pix / consulta o pagamento |
 | POST | `/api/webhooks/pagamentos` | público; webhook do PSP (token no cabeçalho) |
+| GET | `/api/admin/repasses/parados` | fila do admin: Pix que falharam três vezes, do mais antigo |
+| POST | `/api/admin/repasses/{id}/reenvio` | admin manda sair de novo, para a chave Pix atual do motorista |
 | POST / GET | `/api/fretes/{id}/canhoto` | registra o canhoto (multipart) / consulta |
 | POST | `/api/fretes/{id}/canhoto/contestacao` | contratante contesta a entrega |
 | POST | `/api/canhotos/contestacao` | público; recebedor contesta com o código |
@@ -343,7 +345,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 **Cada Pix ao motorista sai uma vez.** O Pix pode sair e o Fretaí não ficar sabendo: a resposta se perde, o banco recusa a gravação, a aplicação cai. Por isso a intenção é gravada em `repasse` antes de chamar o PSP, e o id dela vai como referência da transferência. Quem retoma um envio espera 2 minutos, pergunta ao PSP se aquela referência já saiu e só então manda. A chamada ao PSP fica fora de transação.
 
-**Pix aceito não é Pix entregue.** O PSP aceita a transferência e só depois avisa, pelo webhook, se ela chegou. Se falhou, a parcela volta a ficar pendente, o frete que estava PAGO volta para ENTREGUE e o job manda outro Pix, com outra referência. Depois de três falhas ele para e o caso vai para o log, para alguém conferir. No painel do Asaas, o webhook precisa estar inscrito também em `TRANSFER_DONE`, `TRANSFER_FAILED` e `TRANSFER_CANCELLED`.
+**Pix aceito não é Pix entregue.** O PSP aceita a transferência e só depois avisa, pelo webhook, se ela chegou. Se falhou, a parcela volta a ficar pendente, o frete que estava PAGO volta para ENTREGUE e o job manda outro Pix, com outra referência. Depois de três falhas ele para: o Pix entra na fila do administrador, que reenvia, e o motorista é avisado para conferir a chave. No painel do Asaas, o webhook precisa estar inscrito também em `TRANSFER_DONE`, `TRANSFER_FAILED` e `TRANSFER_CANCELLED`.
 
 **Contestação procedente divide o saldo.** O administrador diz quanto vai para o motorista, e o resto volta para quem pagou por estorno parcial da cobrança. A devolução usa a mesma tabela `repasse`, com as mesmas tentativas e a mesma fila de Pix parados. O estorno do Asaas não tem campo de referência, então ela vai no fim da descrição, que volta nas consultas. O webhook precisa estar inscrito também em `PAYMENT_PARTIALLY_REFUNDED` e `PAYMENT_REFUND_DENIED`.
 
@@ -367,7 +369,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 .\mvnw.cmd verify
 ```
 
-São cerca de 380 testes no Java, mais os do serviço de rosto (`python -m pytest servicos/rosto/testes`, com um motor falso) e os do front (`npm test`). Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
+São cerca de 550 testes no Java, mais os do serviço de rosto (`python -m pytest servicos/rosto/testes`, com um motor falso) e os do front (`npm test`). Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
 
 Os testes que precisam de PostGIS de verdade (`PostgresSchemaTest`, `BuscaPorRaioPostgisTest`) usam Testcontainers com a imagem `postgis/postgis` e são pulados quando não há Docker.
 
@@ -398,11 +400,10 @@ A saída mostra a resposta do Asaas onde a documentação não é clara. Os webh
 - **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. Para o Asaas, a conferência está pronta e falta rodar ([como](#conferir-o-asaas-no-sandbox)). A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
 - **Custódia real do pagamento** (split/escrow do PSP), como descrito acima.
 - Limites de tentativas (login e por IP) em memória: com mais de uma instância, trocar por Redis.
-- **Aviso de documento recusado:** o motorista vê a recusa e o motivo no app, mas o WhatsApp ainda não tem um modelo de mensagem para ela.
+- **Modelos de mensagem do WhatsApp:** os marcados como "template novo" em [`application-example.yml`](application-example.yml) ainda precisam ser criados e aprovados no WhatsApp Manager. Até lá, esses avisos não chegam.
 - **Conferência facial, antes de produção:**
   - checagem jurídica dos pesos: o EdgeFace foi treinado no WebFace260M e o RetinaFace no WIDER FACE, conjuntos com termos de pesquisa;
   - calibrar os limiares de `fretai.rosto` com fotos reais de CNH e selfies;
-  - aprovar no WhatsApp Manager o template `SAIDA_NAO_CONFERIDA` (o aviso ao contratante de que a selfie da saída não bateu);
   - o serviço de rosto passa no CI (testes com motor falso e build da imagem, que carrega os pesos), mas ainda não conferiu uma selfie de verdade;
   - próximo passo de segurança: conferir o cadastro contra a base oficial da CNH (Serpro Datavalid), no lugar da foto que o motorista envia. Ele compara pelo CPF, então a porta `VerificadorFacial` vai precisar receber o CPF no cadastro.
 - Interface web: o front em [`frontend/`](frontend/README.md) cobre os quatro papéis (motorista, empresa, cliente pessoa física e administrador) e roda sem a API no modo demo, onde as telas foram testadas.
