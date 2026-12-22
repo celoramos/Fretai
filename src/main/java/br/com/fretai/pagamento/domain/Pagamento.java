@@ -229,6 +229,26 @@ public class Pagamento {
         }
     }
 
+    /**
+     * Um administrador mandou reenviar um Pix que não chegou: a partir daqui o dinheiro vai para a chave que o
+     * motorista tem hoje, porque a de quando a cobrança foi gerada pode ser justamente o problema.
+     *
+     * @return se a chave é outra
+     */
+    public boolean usarChaveAtualDoMotorista() {
+        String atual = motorista.getChavePix();
+        if (atual == null) {
+            throw new RegraNegocioException("O motorista está sem chave Pix. Peça para ele cadastrar uma no Perfil.");
+        }
+        boolean trocou = motoristaTrocouAChave();
+        this.chavePixDestino = atual;
+        return trocou;
+    }
+
+    public boolean motoristaTrocouAChave() {
+        return !Objects.equals(chavePixParaTransferir(), motorista.getChavePix());
+    }
+
     /** Só antes da saída da carga: depois disso o adiantamento já foi para o motorista. */
     public void estornar() {
         if (status != StatusPagamento.PENDENTE && status != StatusPagamento.RETIDO) {
@@ -267,8 +287,9 @@ public class Pagamento {
 
     /**
      * Para onde vão o adiantamento e o saldo: a chave que o motorista tinha quando a cobrança foi gerada.
-     * Trocar a chave depois (uma sessão roubada, por exemplo) não desvia o dinheiro deste frete. Cobranças
-     * de antes desta coluna não a têm e seguem com a chave atual.
+     * Trocar a chave depois (uma sessão roubada, por exemplo) não desvia o dinheiro deste frete, a não ser que um
+     * administrador mande ({@link #usarChaveAtualDoMotorista}). Cobranças de antes desta coluna não a têm e seguem
+     * com a chave atual.
      */
     public String chavePixParaTransferir() {
         return chavePixDestino != null ? chavePixDestino : motorista.getChavePix();

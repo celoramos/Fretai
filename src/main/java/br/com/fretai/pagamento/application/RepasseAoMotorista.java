@@ -16,8 +16,11 @@ import br.com.fretai.pagamento.domain.StatusPagamento;
 import br.com.fretai.pagamento.domain.StatusRepasse;
 import br.com.fretai.pagamento.domain.TransferenciaRecusadaException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
+import br.com.fretai.shared.exception.RegraNegocioException;
+import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -51,9 +54,6 @@ class RepasseAoMotorista {
      * timeout do PSP (10 s para conectar e 10 s para responder).
      */
     private static final Duration ESPERA = Duration.ofMinutes(2);
-
-    /** Pix recusado três vezes não é azar: a chave não existe mais, a conta foi encerrada. */
-    private static final int MAXIMO_DE_TENTATIVAS = 3;
 
     private final PagamentoRepository pagamentoRepository;
     private final RepasseRepository repasseRepository;
@@ -103,6 +103,45 @@ class RepasseAoMotorista {
         }
         GatewayPagamento.TransferenciaNoPsp transferencia = transferir(envio.pix());
         return transacao.execute(status -> registrar(envio, transferencia));
+    }
+
+    /**
+     * Um administrador mandou sair o Pix que tinha parado, agora para a chave atual do motorista. Abre uma rodada nova
+     * de tentativas. Se o PSP não responder, o envio fica aberto e o job retoma, sem ninguém precisar clicar de novo.
+     *
+     * @return como ficou o Pix que saiu daqui
+     */
+    Repasse reenviar(UUID repasseId, Autor quem) {
+        Envio envio = transacao.execute(status -> prepararReenvio(repasseId, quem));
+        try {
+            GatewayPagamento.TransferenciaNoPsp transferencia = transferir(envio.pix());
+            transacao.execute(status -> registrar(envio, transferencia));
+        } catch (ServicoExternoIndisponivelException e) {
+            log.warn("O PSP não respondeu ao reenvio do Pix {}; o job retoma.", envio.repasseId(), e);
+        }
+        return repasseRepository.findById(envio.repasseId()).orElseThrow();
+    }
+
+    private Envio prepararReenvio(UUID repasseId, Autor quem) {
+        UUID pagamentoId = repasseRepository.pagamentoDo(repasseId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Repasse não encontrado."));
+        Pagamento pagamento = travar(pagamentoId);
+        Repasse parado = repasseRepository.findById(repasseId).orElseThrow();
+        Parcela parcela = parado.getParcela();
+        boolean ehOUltimo = repasseRepository.findFirstByPagamentoIdAndParcelaOrderByTentativaDesc(pagamentoId, parcela)
+                .filter(ultimo -> ultimo.getId().equals(repasseId)).isPresent();
+        if (!ehOUltimo || !parado.esgotouARodada() || !pagamento.aguarda(parcela)) {
+            throw new IllegalStateException("Este Pix não está mais parado. Atualize a fila.");
+        }
+        if (!podeSair(pagamento, parcela)) {
+            throw new RegraNegocioException(
+                    "O saldo está guardado por uma contestação ou ocorrência. Resolva antes de reenviar.");
+        }
+        boolean chaveNova = pagamento.usarChaveAtualDoMotorista();
+        pagamento.getFrete().anotar(quem, "Pix do " + parcela.name().toLowerCase(Locale.ROOT)
+                + " reenviado pelo suporte" + (chaveNova ? ", para a chave Pix nova do motorista." : "."));
+        return Envio.de(repasseRepository.save(
+                new Repasse(pagamento, parcela, parado.getTentativa() + 1, Instant.now())), Situacao.NOVO);
     }
 
     /** Recusado na hora é uma falha como a que o PSP avisa depois: conta como tentativa e guarda o motivo. */
@@ -163,14 +202,14 @@ class RepasseAoMotorista {
             repasse.assumir(agora);
             return Envio.de(repasse, Situacao.RETOMADA);
         }
-        int tentativa = anterior.map(Repasse::getTentativa).orElse(0) + 1;
-        if (tentativa > MAXIMO_DE_TENTATIVAS || !podeSair(pagamento, parcela)) {
+        if (anterior.filter(Repasse::esgotouARodada).isPresent() || !podeSair(pagamento, parcela)) {
             return Envio.sem(Situacao.NADA_A_FAZER);
         }
         if (pagamento.valorDa(parcela).signum() == 0) {
             concluir(pagamento, parcela, null);
             return Envio.sem(Situacao.CONCLUIDO);
         }
+        int tentativa = anterior.map(Repasse::getTentativa).orElse(0) + 1;
         return Envio.de(repasseRepository.save(new Repasse(pagamento, parcela, tentativa, agora)), Situacao.NOVO);
     }
 
@@ -230,10 +269,14 @@ class RepasseAoMotorista {
         if (contavaComoPago) {
             desfazer(pagamento, repasse.getParcela());
         }
-        if (!pagamento.aguarda(repasse.getParcela()) || repasse.getTentativa() >= MAXIMO_DE_TENTATIVAS) {
-            log.error("O Pix {} ({}, tentativa {}) do frete {} falhou, e não vai outro sozinho (pagamento {}): conferir à mão. Motivo: {}",
+        if (!pagamento.aguarda(repasse.getParcela())) {
+            log.error("O Pix {} ({}, tentativa {}) do frete {} falhou, e não vai outro (pagamento {}): conferir à mão. Motivo: {}",
                     transferencia.id(), repasse.getParcela(), repasse.getTentativa(), freteId, pagamento.getStatus(),
                     repasse.getMotivoFalha());
+        } else if (repasse.esgotouARodada()) {
+            log.error("O Pix {} ({}, tentativa {}) do frete {} falhou e ficou parado: reenviar pelo painel. Motivo: {}",
+                    transferencia.id(), repasse.getParcela(), repasse.getTentativa(), freteId, repasse.getMotivoFalha());
+            eventos.publishEvent(new EventosPagamento.RepasseParado(freteId, repasse.getValor()));
         } else {
             log.warn("O Pix {} ({}, tentativa {}) do frete {} falhou; o job manda outro. Motivo: {}", transferencia.id(),
                     repasse.getParcela(), repasse.getTentativa(), freteId, repasse.getMotivoFalha());

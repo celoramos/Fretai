@@ -219,6 +219,17 @@ export const fretes: Frete[] = [
     motorista: { id: M1, nome: 'João Batista Ferreira', tipoVeiculo: 'CAMINHAO', placa: 'ABC1D23' }, veiculo: resumoVeiculo('v1'),
     criadoEm: iso(-20), aceitoEm: iso(-19), concluidoEm: iso(-18), dataColeta: data(-17), motivoCancelamento: 'A carga não ficou pronta na data',
     preco: { ...exemplo, pisoMinimo: 5310, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: 11.6 } }),
+  // Em viagem, com o Pix do adiantamento parado: só aparecem para o administrador, na fila de Pix parados.
+  frete({ id: 'f23', coleta: curitiba, entrega: sorocaba, empresa: empresas[E2], publicadoPorAgenciador: true, valor: 3900, valorTotal: 3900, valorAcordado: 3900,
+    adiantamentoPercentual: 40, distanciaKm: 390, status: 'EM_TRANSITO', descricaoCarga: 'Peças de reposição em caixas', exigeRastreador: false,
+    motorista: { id: M2, nome: 'Marcos Vinícius Rocha', tipoVeiculo: 'CAMINHAO', placa: 'QWE4R56' }, veiculo: resumoVeiculo('v3'),
+    criadoEm: iso(-3), aceitoEm: iso(-2), dataColeta: data(-1), prazoEntrega: data(1),
+    preco: { ...exemplo, pisoMinimo: 3310, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: 9.8 } }),
+  frete({ id: 'f24', coleta: jundiai, entrega: joinville, empresa: empresas[E2], publicadoPorAgenciador: true, valor: 4600, valorTotal: 4600, valorAcordado: 4600,
+    adiantamentoPercentual: 30, distanciaKm: 540, status: 'EM_TRANSITO', descricaoCarga: 'Revestimentos cerâmicos', exigeRastreador: false,
+    motorista: { id: M3, nome: 'Ana Paula Siqueira', tipoVeiculo: 'CAMINHAO', placa: 'RTY7U89' }, veiculo: resumoVeiculo('v4'),
+    criadoEm: iso(-2.5), aceitoEm: iso(-1.5), dataColeta: data(-1), prazoEntrega: data(1),
+    preco: { ...exemplo, pisoMinimo: 4180, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: 9.6 } }),
 ]
 
 /** Distância da base do motorista demo (Campinas) até a coleta de cada frete aberto. */
@@ -264,6 +275,8 @@ export const pagamentos: Pagamento[] = [
   { ...pagamento('f21', 4100, 30, 'LIBERADO'), pagoEm: iso(-43.9), adiantamentoLiberadoEm: iso(-42), saldoLiberadoEm: iso(-40) },
   // Cancelado antes da saída: o Pix voltou para a empresa e nada foi para o motorista.
   { ...pagamento('f22', 6800, 30, 'ESTORNADO'), pagoEm: iso(-18.8), estornadoEm: iso(-18) },
+  { ...pagamento('f23', 3900, 40, 'RETIDO'), pagoEm: iso(-1.8) },
+  { ...pagamento('f24', 4600, 30, 'RETIDO'), pagoEm: iso(-1.4) },
 ]
 
 export function pagamento(freteId: string, total: number, adiant: number, status: Pagamento['status']): Pagamento {

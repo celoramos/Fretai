@@ -21,6 +21,9 @@ import java.util.UUID;
 @Entity
 public class Repasse {
 
+    /** Pix que falha três vezes não é azar: a chave não existe mais, a conta foi encerrada. */
+    public static final int TENTATIVAS_POR_RODADA = 3;
+
     private static final int MAXIMO_DO_MOTIVO = 500;
 
     @Id
@@ -114,6 +117,11 @@ public class Repasse {
         this.motivoFalha = motivo == null || motivo.length() <= MAXIMO_DO_MOTIVO ? motivo
                 : motivo.substring(0, MAXIMO_DO_MOTIVO);
         this.status = StatusRepasse.FALHOU;
+    }
+
+    /** Falhou pela última vez da rodada: o próximo só vai se um administrador mandar. */
+    public boolean esgotouARodada() {
+        return status == StatusRepasse.FALHOU && tentativa % TENTATIVAS_POR_RODADA == 0;
     }
 
     /** O banco guarda microssegundos: sem cortar aqui, a data lida de volta seria diferente da gravada. */

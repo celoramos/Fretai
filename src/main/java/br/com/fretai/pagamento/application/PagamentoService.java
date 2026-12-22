@@ -1,14 +1,18 @@
 package br.com.fretai.pagamento.application;
 
+import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
 import br.com.fretai.frete.domain.StatusFrete;
 import br.com.fretai.pagamento.application.dto.PagamentoResponse;
+import br.com.fretai.pagamento.application.dto.ReenvioResponse;
+import br.com.fretai.pagamento.application.dto.RepasseParadoResponse;
 import br.com.fretai.pagamento.domain.EventosPagamento;
 import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.pagamento.domain.Pagamento;
 import br.com.fretai.pagamento.domain.PagamentoRepository;
 import br.com.fretai.pagamento.domain.Parcela;
+import br.com.fretai.pagamento.domain.Repasse;
 import br.com.fretai.pagamento.domain.RepasseRepository;
 import br.com.fretai.pagamento.domain.StatusPagamento;
 import br.com.fretai.pagamento.domain.StatusRepasse;
@@ -242,6 +246,17 @@ public class PagamentoService {
      */
     public boolean liberarSaldo(UUID pagamentoId) {
         return repasse.repassar(pagamentoId, Parcela.SALDO);
+    }
+
+    /** A fila do administrador: os Pix que não chegaram ao motorista e não saem mais sozinhos. */
+    @Transactional(readOnly = true)
+    public List<RepasseParadoResponse> repassesParados() {
+        return repasseRepository.parados(Repasse.TENTATIVAS_POR_RODADA).stream().map(RepasseParadoResponse::de).toList();
+    }
+
+    /** Sem transação aqui: ver {@link RepasseAoMotorista}. */
+    public ReenvioResponse reenviarRepasse(UUID repasseId, UsuarioLogado quem) {
+        return ReenvioResponse.de(repasse.reenviar(repasseId, Autor.de(quem)));
     }
 
     @Transactional(readOnly = true)

@@ -40,6 +40,7 @@ const DadosCliente = lazy(() => import('./pages/cliente/DadosCliente').then((m) 
 const DocumentosAdmin = lazy(() => import('./pages/admin/DocumentosAdmin').then((m) => ({ default: m.DocumentosAdmin })))
 const IdentidadesAdmin = lazy(() => import('./pages/admin/IdentidadesAdmin').then((m) => ({ default: m.IdentidadesAdmin })))
 const ContestacoesAdmin = lazy(() => import('./pages/admin/ContestacoesAdmin').then((m) => ({ default: m.ContestacoesAdmin })))
+const PixParadosAdmin = lazy(() => import('./pages/admin/PixParadosAdmin').then((m) => ({ default: m.PixParadosAdmin })))
 const PisoAntt = lazy(() => import('./pages/admin/PisoAntt').then((m) => ({ default: m.PisoAntt })))
 const OcorrenciasAdmin = lazy(() => import('./pages/admin/OcorrenciasAdmin').then((m) => ({ default: m.OcorrenciasAdmin })))
 const Liquidez = lazy(() => import('./pages/admin/Liquidez').then((m) => ({ default: m.Liquidez })))
@@ -91,6 +92,7 @@ export function App() {
         <Route index element={<Suspense fallback={null}><DocumentosAdmin /></Suspense>} />
         <Route path="rostos" element={<Suspense fallback={null}><IdentidadesAdmin /></Suspense>} />
         <Route path="contestacoes" element={<Suspense fallback={null}><ContestacoesAdmin /></Suspense>} />
+        <Route path="pix-parados" element={<Suspense fallback={null}><PixParadosAdmin /></Suspense>} />
         <Route path="piso-antt" element={<Suspense fallback={null}><PisoAntt /></Suspense>} />
         <Route path="liquidez" element={<Suspense fallback={null}><Liquidez /></Suspense>} />
         <Route path="ocorrencias" element={<Suspense fallback={null}><OcorrenciasAdmin /></Suspense>} />

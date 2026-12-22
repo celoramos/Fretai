@@ -1,5 +1,6 @@
 package br.com.fretai.pagamento.domain;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -24,6 +25,24 @@ public interface RepasseRepository extends JpaRepository<Repasse, UUID> {
             SELECT r.pagamento.id FROM Repasse r
             WHERE r.transferenciaId = :transferenciaId OR (r.id = :referencia AND r.transferenciaId IS NULL)""")
     Optional<UUID> pagamentoDaTransferencia(String transferenciaId, UUID referencia);
+
+    /** Sem carregar o repasse, pelo mesmo motivo. */
+    @Query("SELECT r.pagamento.id FROM Repasse r WHERE r.id = :id")
+    Optional<UUID> pagamentoDo(UUID id);
+
+    /** Os Pix que só saem se um administrador mandar ({@link Repasse#esgotouARodada}), do mais antigo ao mais novo. */
+    @Query("""
+            SELECT r FROM Repasse r JOIN FETCH r.pagamento p JOIN FETCH p.frete JOIN FETCH p.motorista
+            WHERE r.status = br.com.fretai.pagamento.domain.StatusRepasse.FALHOU
+              AND MOD(r.tentativa, :porRodada) = 0
+              AND NOT EXISTS (SELECT 1 FROM Repasse o
+                              WHERE o.pagamento = p AND o.parcela = r.parcela AND o.tentativa > r.tentativa)
+              AND ((r.parcela = br.com.fretai.pagamento.domain.Parcela.ADIANTAMENTO
+                    AND p.status = br.com.fretai.pagamento.domain.StatusPagamento.RETIDO)
+                OR (r.parcela = br.com.fretai.pagamento.domain.Parcela.SALDO
+                    AND p.status = br.com.fretai.pagamento.domain.StatusPagamento.ADIANTAMENTO_LIBERADO))
+            ORDER BY r.tentadoEm""")
+    List<Repasse> parados(int porRodada);
 
     boolean existsByPagamentoIdAndParcelaAndStatus(UUID pagamentoId, Parcela parcela, StatusRepasse status);
 

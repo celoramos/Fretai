@@ -596,6 +596,30 @@ export interface Coeficiente {
   atualizadoEm: string
 }
 
+/** Um Pix ao motorista que falhou três vezes seguidas e só sai se o admin mandar. A chave Pix não vem. */
+export interface RepasseParado {
+  id: string
+  freteId: string
+  coleta: string
+  entrega: string
+  motorista: string
+  telefoneMotorista: string | null
+  parcela: 'ADIANTAMENTO' | 'SALDO'
+  valor: number
+  tentativas: number
+  /** O que o provedor de pagamento disse na última falha. */
+  motivo: string | null
+  ultimaTentativaEm: string
+  /** A chave de hoje é outra, diferente da que falhou. */
+  chaveTrocada: boolean
+}
+
+/** Como ficou o Pix reenviado. EM_ENVIO: o provedor não respondeu, e a API tenta de novo sozinha. */
+export interface Reenvio {
+  status: 'EM_ENVIO' | 'ENVIADO' | 'CONCLUIDO' | 'FALHOU'
+  motivo: string | null
+}
+
 /** Cadastro facial do motorista (NENHUMA = ainda não enviou). */
 export type StatusIdentidade = 'NENHUMA' | 'APROVADA' | 'EM_REVISAO' | 'RECUSADA'
 

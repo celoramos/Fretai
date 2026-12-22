@@ -17,4 +17,8 @@ public final class EventosPagamento {
 
     public record SaldoLiberado(UUID freteId, BigDecimal valor) {
     }
+
+    /** O Pix ao motorista falhou de novo e de novo: não vai outro até um administrador mandar. */
+    public record RepasseParado(UUID freteId, BigDecimal valor) {
+    }
 }

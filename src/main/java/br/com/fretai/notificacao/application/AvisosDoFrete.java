@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -52,11 +53,13 @@ class AvisosDoFrete {
     private final VeiculoRepository veiculoRepository;
     private final MotoristasProximos motoristasProximos;
     private final BuscaFreteService buscaFreteService;
+    private final String telefoneDoSuporte;
     private final TransactionTemplate leitura;
 
     AvisosDoFrete(Notificador notificador, FreteRepository freteRepository, PropostaRepository propostaRepository,
                   MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
                   MotoristasProximos motoristasProximos, BuscaFreteService buscaFreteService,
+                  @Value("${fretai.suporte.telefone:}") String telefoneDoSuporte,
                   PlatformTransactionManager transacoes) {
         this.notificador = notificador;
         this.freteRepository = freteRepository;
@@ -65,6 +68,7 @@ class AvisosDoFrete {
         this.veiculoRepository = veiculoRepository;
         this.motoristasProximos = motoristasProximos;
         this.buscaFreteService = buscaFreteService;
+        this.telefoneDoSuporte = telefoneDoSuporte;
         // Transação própria e programática: assim nem um rollback interno escapa do try/catch de semDerrubar.
         this.leitura = new TransactionTemplate(transacoes);
         this.leitura.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -177,6 +181,19 @@ class AvisosDoFrete {
                 enviar(frete.getMotorista().getTelefone(), TipoNotificacao.SALDO_LIBERADO, "Saldo de "
                         + valor(evento.valor()) + " do frete " + rota(frete) + " liberado na sua chave Pix.",
                         valor(evento.valor()), rota(frete))));
+    }
+
+    /** Na maioria das vezes é a chave do motorista que não serve mais: só ele corrige, e só o suporte reenvia. */
+    @TransactionalEventListener
+    public void repasseParado(EventosPagamento.RepasseParado evento) {
+        semDerrubar("Pix parado", () -> frete(evento.freteId()).ifPresent(frete -> {
+            enviar(frete.getMotorista().getTelefone(), TipoNotificacao.PIX_NAO_CHEGOU, "O Pix de "
+                    + valor(evento.valor()) + " do frete " + rota(frete) + " não chegou até você. Confira a sua chave "
+                    + "Pix no Perfil do app; o suporte reenvia.", valor(evento.valor()), rota(frete));
+            enviar(telefoneDoSuporte, TipoNotificacao.PIX_PARADO, "Pix parado: " + valor(evento.valor())
+                    + " do frete " + rota(frete) + ". Veja a fila de Pix parados no painel.", valor(evento.valor()),
+                    rota(frete));
+        }));
     }
 
     /** A selfie da saída não bateu: o contratante, que está no pátio, confere a CNH e libera se for a pessoa certa. */

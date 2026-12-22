@@ -68,6 +68,8 @@ fretai:
       FRETES_DE_RETORNO: fretai_retorno
       PAGAMENTO_RETIDO: fretai_pagamento_retido
       SALDO_LIBERADO: fretai_saldo_liberado
+      PIX_NAO_CHEGOU: fretai_pix_nao_chegou             # template novo: {{1}} valor, {{2}} rota
+      PIX_PARADO: fretai_pix_parado                     # template novo: {{1}} valor, {{2}} rota
       ENTREGA_REGISTRADA: fretai_entrega
       ENTREGA_CONTESTADA: fretai_entrega_contestada     # template novo: {{1}} rota
       SAIDA_NAO_CONFERIDA: fretai_saida_nao_conferida   # template novo: ainda precisa de aprovação no WhatsApp Manager

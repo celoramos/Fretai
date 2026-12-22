@@ -14,6 +14,10 @@ public enum TipoNotificacao {
     FRETES_DE_RETORNO,
     PAGAMENTO_RETIDO,
     SALDO_LIBERADO,
+    /** Para o motorista: conferir a chave Pix. */
+    PIX_NAO_CHEGOU,
+    /** Para o suporte: há um Pix parado na fila do painel. */
+    PIX_PARADO,
     ENTREGA_REGISTRADA,
     /** Para o motorista: o saldo fica parado até a decisão. */
     ENTREGA_CONTESTADA,
