@@ -5,6 +5,7 @@ import { useRecurso } from '../../api/useRecurso'
 import { Aviso, ErroCarga, Esqueleto, Vazio } from '../../components/ui'
 import { abrirLinkTemporario } from '../../documento'
 import { dataHora } from '../../formato'
+import { resumoDoRosto } from '../../rosto'
 import { useTitulo } from '../../useTitulo'
 import { ConfirmacaoNaFila, RecusaNaFila } from './AcoesDaFila'
 
@@ -13,8 +14,8 @@ type Saida = 'aprovado' | 'recusado'
 const porcento = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
 
 /*
- * Rostos em revisão: o cadastro facial em que a selfie não bateu com a CNH na hora. O admin abre as duas
- * fotos lado a lado (cada abertura fica registrada) e decide. Aprovado, o motorista passa a negociar; recusado,
+ * Todo cadastro facial passa por aqui. A máquina diz se a selfie bate com a foto da CNH; o admin abre as duas
+ * fotos (cada abertura fica registrada), confere se a CNH é do dono da conta e decide. Aprovado, o motorista passa a negociar; recusado,
  * ele lê o motivo e pode tentar de novo. Nos dois casos a selfie sai do armazenamento, e não há volta por aqui.
  */
 export function IdentidadesAdmin() {
@@ -28,7 +29,7 @@ export function IdentidadesAdmin() {
     <div className="fila">
       <header className="fila__cabeca">
         <h1 className="titulo-pagina">Rostos para conferir</h1>
-        <p className="detalhe">Do mais antigo para o mais novo. A selfie não bateu com a foto da CNH na hora: compare as duas. Aprovado, o motorista passa a negociar fretes. Recusado, ele lê o motivo e tenta de novo.</p>
+        <p className="detalhe">Do mais antigo para o mais novo. Abra as duas fotos e confira se são da mesma pessoa e se o nome e o CPF da CNH são os da conta. Aprovado, o motorista passa a negociar fretes. Recusado, ele lê o motivo e tenta de novo.</p>
       </header>
       <div className="perfil__estado" aria-live="polite">
         {(['aprovado', 'recusado'] as const).map((s) => quantos(s) > 0 && (
@@ -38,7 +39,7 @@ export function IdentidadesAdmin() {
       {estado.fase === 'carregando' && estado.mostrarEsqueleto && <><Esqueleto linhas={3} /><Esqueleto linhas={3} /></>}
       {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
       {estado.fase === 'pronto' && fila.length === 0 && (
-        <Vazio titulo="Nenhum rosto esperando.">Quando a selfie de um motorista não bater com a CNH, o cadastro entra aqui.</Vazio>
+        <Vazio titulo="Nenhum rosto esperando.">Quando um motorista mandar a CNH e a selfie, o cadastro entra aqui.</Vazio>
       )}
       {fila.length > 0 && (
         <ul className="fila__lista">
@@ -49,14 +50,16 @@ export function IdentidadesAdmin() {
   )
 }
 
-/** De quem é, quando chegou e o que a conferência automática achou. */
+/** De quem é a conta, para comparar com a CNH, quando chegou e o que a conferência automática achou. */
 function DadosDoRosto({ item }: { item: IdentidadePendente }) {
   return (
     <div className="fila__dados">
       <p className="fila__titulo">Rosto <span className="fila__de">de {item.nomeMotorista}</span></p>
-      <p className="detalhe">Enviado {dataHora(item.enviadaEm)}</p>
+      <p>CPF da conta: {item.cpfMascarado}</p>
+      <p>{resumoDoRosto(item)}</p>
       <p className="detalhe">
-        {item.similaridade == null ? 'Não achamos rosto na foto da CNH.' : `Parecido com a CNH: ${porcento.format(Math.max(0, item.similaridade))}`}
+        Enviado {dataHora(item.enviadaEm)}
+        {item.similaridade != null && ` · Parecido com a CNH: ${porcento.format(Math.max(0, item.similaridade))}`}
         {' · '}Prova de vida: {porcento.format(item.confiancaVida)}
       </p>
     </div>
@@ -143,7 +146,7 @@ function ItemRosto({ item, aoSair }: { item: IdentidadePendente; aoSair: (saida:
             ocupado={ocupado != null} confirmando={ocupado === 'aprovado'} confirmar={aprovar} voltar={voltar}
             pergunta={<>
               {naoViu ? `Você ainda não abriu ${naoViu}. ` : ''}
-              Depois de aprovado, o motorista passa a negociar fretes e a selfie é apagada. Não há como desfazer por aqui.
+              Aprove só se a CNH for de {item.nomeMotorista}, CPF {item.cpfMascarado}. O motorista passa a negociar fretes e a selfie é apagada. Não há como desfazer por aqui.
             </>} />
         )}
         {modo === 'recusar' && (

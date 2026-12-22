@@ -210,7 +210,7 @@ export interface PerfilMotorista {
   quantidadeAvaliacoes: number
   fretesConcluidos: number
   documentosVerificados: string[]
-  /** Selfie do cadastro conferida com a CNH (na hora ou pela revisão do admin). */
+  /** Selfie do cadastro conferida com a CNH por um administrador. */
   rostoConferido: boolean
   rostoConferidoEm: string | null
   /** Checklist da ANTT completo: pode fechar frete de empresa. */
@@ -646,11 +646,14 @@ export interface SituacaoSaida {
   tentativasRestantes: number
 }
 
-/** Cadastro facial na fila do admin. similaridade nula: não achamos rosto na foto da CNH. */
+/** Cadastro facial na fila do admin. Nome e CPF são os da conta. similaridade nula: não achamos rosto na foto da CNH. */
 export interface IdentidadePendente {
   id: string
   motoristaId: string
   nomeMotorista: string
+  cpfMascarado: string
+  /** A selfie bateu com a CNH e passou na prova de vida. Não diz de quem é a CNH. */
+  rostoBateu: boolean
   similaridade: number | null
   confiancaVida: number
   enviadaEm: string

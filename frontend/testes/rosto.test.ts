@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { ehIdentidadeNecessaria, textoSituacao } from '../src/rosto.ts'
+import { ehIdentidadeNecessaria, resumoDoRosto, textoSituacao } from '../src/rosto.ts'
 
 describe('situação do cadastro facial', () => {
   it('cada status vira o texto que o motorista lê', () => {
@@ -8,6 +8,14 @@ describe('situação do cadastro facial', () => {
     assert.equal(textoSituacao('EM_REVISAO'), 'Em revisão')
     assert.equal(textoSituacao('RECUSADA'), 'Recusado')
     assert.equal(textoSituacao('NENHUMA'), 'Rosto não conferido')
+  })
+})
+
+describe('o que a conferência automática achou, para o administrador', () => {
+  it('bateu, não bateu e sem rosto na CNH são três respostas diferentes', () => {
+    assert.equal(resumoDoRosto({ rostoBateu: true, similaridade: 0.82 }), 'A selfie bateu com a foto da CNH.')
+    assert.equal(resumoDoRosto({ rostoBateu: false, similaridade: 0.31 }), 'A conferência automática não passou: compare as fotos com atenção.')
+    assert.equal(resumoDoRosto({ rostoBateu: false, similaridade: null }), 'Não achamos rosto na foto da CNH.')
   })
 })
 

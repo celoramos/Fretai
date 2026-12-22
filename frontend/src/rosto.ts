@@ -2,7 +2,7 @@
  * Conferência do rosto do motorista. Sem import do cliente da API (ele lê o ambiente do Vite): o erro é
  * reconhecido pelo formato, e assim isto roda também nos testes do Node.
  */
-import type { StatusIdentidade } from './api/tipos'
+import type { IdentidadePendente, StatusIdentidade } from './api/tipos'
 
 const TEXTOS: Record<StatusIdentidade, string> = {
   APROVADA: 'Rosto conferido',
@@ -13,6 +13,12 @@ const TEXTOS: Record<StatusIdentidade, string> = {
 
 export function textoSituacao(status: StatusIdentidade): string {
   return TEXTOS[status]
+}
+
+/** O que a máquina achou. Ela não diz de quem é a CNH: isso o administrador lê no documento. */
+export function resumoDoRosto({ rostoBateu, similaridade }: Pick<IdentidadePendente, 'rostoBateu' | 'similaridade'>): string {
+  if (rostoBateu) return 'A selfie bateu com a foto da CNH.'
+  return similaridade == null ? 'Não achamos rosto na foto da CNH.' : 'A conferência automática não passou: compare as fotos com atenção.'
 }
 
 /** A API recusou a negociação porque o motorista ainda não conferiu o rosto (422, codigo IDENTIDADE_NECESSARIA). */

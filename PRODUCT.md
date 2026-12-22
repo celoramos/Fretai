@@ -29,7 +29,7 @@ O concorrente principal é a Fretebras, uma vitrine de cargas sem garantia de pa
 - **Ciclo do frete:** publicado → proposta enviada → aceito (Pix gerado) → em trânsito (adiantamento liberado) → entregue (canhoto) → pago (saldo liberado depois da janela de contestação). Dá para cancelar até a saída.
 - **Propostas** vão nos dois sentidos, e o preço é negociável entre as partes.
 - **Preço:** o piso mínimo da ANTT (Lei 13.703/2018) aparece em todo frete. A API avisa quando a oferta está abaixo dele, e quando está muito acima da média de rotas parecidas (o golpe do "fretão").
-- **Identidade:** no cadastro, uma selfie com prova de vida é comparada com a foto da CNH, e o motorista não negocia sem passar. Quando o contratante pede, a selfie se repete na saída.
+- **Identidade:** no cadastro, uma selfie com prova de vida é comparada com a foto da CNH, e um administrador confere se a CNH é a da conta. O motorista não negocia sem passar. Quando o contratante pede, a selfie se repete na saída.
 - **Documentos (CNH, CRLV)** ficam no sistema. A empresa só os vê depois de aceitar aquele motorista, por link que expira, e cada acesso fica registrado.
 - **Reputação** dos dois lados depois da entrega. Para a empresa, entra o percentual de saldos pagos em dia.
 - **Avisos** saem por WhatsApp. O e-mail da conta serve para recuperar a senha.

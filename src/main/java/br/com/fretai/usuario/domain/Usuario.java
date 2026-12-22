@@ -90,6 +90,12 @@ public abstract class Usuario {
     public UUID getId() {return id;}
     public boolean isAtivo() {return ativo;}
     public String getCpf() {return cpf;}
+
+    /** O padrão da LGPD na prática: os três primeiros e os dois últimos dígitos escondidos. */
+    public String getCpfMascarado() {
+        return "***." + cpf.substring(3, 6) + "." + cpf.substring(6, 9) + "-**";
+    }
+
     public String getNome() {return nome;}
     public String getEmail() {return email;}
     public String getTelefone() {return telefone;}

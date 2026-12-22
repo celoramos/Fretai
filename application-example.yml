@@ -73,5 +73,7 @@ fretai:
       ENTREGA_REGISTRADA: fretai_entrega
       ENTREGA_CONTESTADA: fretai_entrega_contestada     # template novo: {{1}} rota
       SAIDA_NAO_CONFERIDA: fretai_saida_nao_conferida   # template novo: ainda precisa de aprovação no WhatsApp Manager
+      ROSTO_CONFERIDO: fretai_rosto_conferido           # template novo: sem parâmetros
+      ROSTO_RECUSADO: fretai_rosto_recusado             # template novo: {{1}} motivo
       DOCUMENTO_RECUSADO: fretai_documento_recusado     # template novo: {{1}} documento, {{2}} motivo
       DOCUMENTO_VENCENDO: fretai_documento_vencendo     # template novo: {{1}} documento, {{2}} data de validade

@@ -121,10 +121,10 @@ function PassoDaFolha({ passo, preparando, enviando, resultado, comecar, escolhe
   if (passo === 'aviso') {
     return (
       <>
-        <p className="folha__texto">Vamos comparar uma selfie sua com a foto da sua CNH. É assim que as empresas sabem que quem dirige é você.</p>
+        <p className="folha__texto">Você manda a foto da CNH e uma selfie, e um administrador confere se as duas são suas. É assim que as empresas sabem que quem dirige é você.</p>
         <p className="folha__aviso">
-          A selfie não fica guardada. Fica só o resultado e o desenho do seu rosto, cifrado, para conferir de novo na saída
-          dos fretes que pedirem. Se você desativar a conta, ele é apagado. <Link to="/privacidade">Política de privacidade</Link>
+          A selfie é apagada depois dessa conferência. Fica o resultado e o desenho do seu rosto, cifrado, para conferir
+          de novo na saída dos fretes que pedirem. Se você desativar a conta, ele é apagado. <Link to="/privacidade">Política de privacidade</Link>
         </p>
         <button type="button" className="botao botao--primario botao--largo" onClick={comecar}>Começar</button>
       </>
@@ -156,9 +156,8 @@ function PassoDaFolha({ passo, preparando, enviando, resultado, comecar, escolhe
     <>
       <p className={COR_DA_SITUACAO[resultado.status]}>{textoSituacao(resultado.status)}</p>
       <p className="folha__texto">
-        {resultado.status === 'APROVADA'
-          ? 'Pronto. Já pode mandar proposta e fechar frete.'
-          : 'Não deu para confirmar na hora. Um administrador vai comparar a CNH com a selfie, e a resposta aparece aqui no Perfil.'}
+        Recebemos a CNH e a selfie. Um administrador vai conferir as duas, e avisamos no WhatsApp quando sair a resposta.
+        Até lá, dá para ver os fretes, mas não para mandar proposta.
       </p>
       <button type="button" className="botao botao--primario botao--largo" onClick={fechar}>Fechar</button>
     </>
@@ -172,9 +171,9 @@ function Situacao({ situacao, abrir }: { situacao: SituacaoIdentidade; abrir: ()
       <p className={COR_DA_SITUACAO[situacao.status]}>{textoSituacao(situacao.status)}</p>
       <p className="frete-c__texto--menor">
         {situacao.status === 'APROVADA' && 'As empresas veem “Rosto conferido” no seu perfil.'}
-        {situacao.status === 'EM_REVISAO' && 'Um administrador está comparando a CNH com a selfie. A resposta aparece aqui.'}
+        {situacao.status === 'EM_REVISAO' && 'Um administrador está conferindo a CNH e a selfie. Avisamos no WhatsApp quando sair a resposta.'}
         {situacao.status === 'RECUSADA' && `Motivo: ${situacao.motivoRecusa ?? 'não informado'}. Você pode tentar de novo.`}
-        {situacao.status === 'NENHUMA' && 'Para mandar proposta, o Fretaí confere se o seu rosto é o mesmo da CNH. Leva menos de um minuto.'}
+        {situacao.status === 'NENHUMA' && 'Para mandar proposta, você precisa ter o rosto e a CNH conferidos por um administrador. O envio leva menos de um minuto.'}
       </p>
       {podeEnviar && (
         <button type="button" className="botao botao--primario" onClick={abrir}>

@@ -197,7 +197,7 @@ fretai:
     timeout: 10s
     # Cifra o rosto do cadastro (base64 de 32 bytes). Sem ela, uma chave aleatória por subida.
     chave: ${FRETAI_ROSTO_CHAVE:}
-    # Cosseno mínimo entre a selfie e a foto da CNH. Abaixo dele, o cadastro vai para a revisão do admin.
+    # Cosseno mínimo entre a selfie e a foto da CNH. Abaixo dele, a fila do admin diz que o rosto não bateu.
     # Valores de partida (o uniface sugere: abaixo de 0,4, pessoas diferentes); calibrar com fotos reais de CNH.
     limiar-cadastro: 0.40
     # Selfie contra selfie é mais fácil que selfie contra CNH impressa: o limiar da saída é mais alto.

@@ -5,13 +5,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.com.fretai.identidade.application.IdentidadeService;
+import br.com.fretai.identidade.domain.VerificacaoIdentidadeRepository;
+import br.com.fretai.shared.seguranca.Papel;
+import br.com.fretai.shared.seguranca.UsuarioLogado;
 import com.jayway.jsonpath.JsonPath;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.web.context.WebApplicationContext;
 
 /**
  * Cenário dos testes da saída: um cliente pede um frete e um motorista com o rosto conferido aceita direto.
@@ -51,7 +57,8 @@ public final class CenarioSaida {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
 
         Motorista m = motorista(mvc, n);
-        mvc.perform(cadastroFacial(m.id()).with(m.login())).andExpect(jsonPath("$.status").value("APROVADA"));
+        mvc.perform(cadastroFacial(m.id()).with(m.login())).andExpect(status().isCreated());
+        aprovarRosto(mvc, m.id());
         mvc.perform(post("/api/fretes/{id}/aceite", freteId).with(m.login()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"motoristaId\": \"%s\"}".formatted(m.id())))
                 .andExpect(jsonPath("$.status").value("ACEITO"));
@@ -76,6 +83,15 @@ public final class CenarioSaida {
                                 .formatted(cpf(2 * n + 1), nome, email, placa(n))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
         return new Motorista(id, nome, Login.como(mvc, email));
+    }
+
+    /** A decisão do administrador, direto no serviço: nem todo teste daqui tem um administrador para entrar. */
+    public static void aprovarRosto(MockMvc mvc, String motoristaId) {
+        WebApplicationContext contexto = mvc.getDispatcherServlet().getWebApplicationContext();
+        UUID verificacao = contexto.getBean(VerificacaoIdentidadeRepository.class)
+                .findFirstByMotoristaIdOrderByCriadoEmDesc(UUID.fromString(motoristaId)).orElseThrow().getId();
+        contexto.getBean(IdentidadeService.class)
+                .aprovar(verificacao, new UsuarioLogado(UUID.randomUUID(), Papel.ADMIN, null));
     }
 
     /** O cadastro facial: a foto da CNH e três quadros da selfie. */
