@@ -191,6 +191,7 @@ public class FreteService {
     public FreteResponse iniciarTransporte(UUID freteId, UsuarioLogado quem) {
         return transicionar(freteId, frete -> {
             exigir(quem.isAdmin() || frete.ehMotoristaDoFrete(quem), "Só o motorista do frete inicia o transporte.");
+            exigirPixGarantido(frete);
             String observacao = null;
             // Fora de ACEITO quem responde é a máquina de estados, logo abaixo.
             if (frete.isExigirRostoNaSaida() && !quem.isAdmin() && frete.getStatus() == StatusFrete.ACEITO) {
@@ -220,9 +221,18 @@ public class FreteService {
             if (frete.getStatus() == StatusFrete.ACEITO && !identidade.saidaNaoConferida(freteId)) {
                 throw new RegraNegocioException("Só dá para liberar a saída depois de uma conferência do rosto que falhou.");
             }
+            exigirPixGarantido(frete);
             frete.iniciarTransporte(Autor.de(quem), "Saída liberada pelo contratante, sem conferência facial.");
             eventos.publishEvent(new EventosFrete.TransporteIniciado(freteId));
         });
+    }
+
+    /** Vale para todos, inclusive o administrador. Fora de ACEITO quem responde é a máquina de estados. */
+    private void exigirPixGarantido(Frete frete) {
+        if (frete.getStatus() == StatusFrete.ACEITO && !garantia.pixGarantido(frete.getId())) {
+            throw new RegraNegocioException("O Pix deste frete ainda não foi confirmado. "
+                    + "A carga só sai com o pagamento garantido.");
+        }
     }
 
     @Transactional
