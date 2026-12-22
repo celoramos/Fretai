@@ -36,6 +36,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -500,7 +501,53 @@ class PagamentoIntegrationTest {
                 .andExpect(jsonPath("$.status").value("LIBERADO"));
     }
 
+    @Test
+    @DisplayName("Contestação que não consegue segurar o saldo é recusada, em vez de valer só no papel")
+    void contestacaoDepoisDoSaldoLiberadoERecusada() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = cobrar(freteId);
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaDoPsp(freteId)));
+        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+        entregarComCanhoto(freteId);
+        pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
+        assertTrue(pagamentoService.liberarSaldo(pagamentoId));
+
+        contestar(freteId).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("O saldo já foi liberado; a contestação chegou tarde."));
+
+        mvc.perform(get("/api/fretes/{id}/canhoto", freteId).with(empresa))
+                .andExpect(jsonPath("$.contestado").value(false));
+    }
+
+    @Test
+    @DisplayName("Se o bloqueio do saldo falha, a contestação falha junto: entrega contestada nunca é paga")
+    void contestacaoNaoValeSemOBloqueio() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = cobrar(freteId);
+        receber(webhook("evt-" + UUID.randomUUID(), cobrancaDoPsp(freteId)));
+        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+        entregarComCanhoto(freteId);
+        String chave = jdbc.queryForObject("SELECT chave_pix_destino FROM pagamento WHERE id = ?", String.class, pagamentoId);
+        // Um pagamento que não dá para ler: o bloqueio falha como falharia com o banco fora do ar.
+        jdbc.update("UPDATE pagamento SET chave_pix_destino = 'v1:ilegivel' WHERE id = ?", pagamentoId);
+        try {
+            contestar(freteId).andExpect(status().is5xxServerError());
+        } finally {
+            jdbc.update("UPDATE pagamento SET chave_pix_destino = ? WHERE id = ?", chave, pagamentoId);
+        }
+
+        // Quem contestou viu o erro e tenta de novo: agora as duas coisas valem.
+        contestar(freteId).andExpect(status().isOk());
+        pagamentoService.agendarSaldo(UUID.fromString(freteId), Instant.now().minusSeconds(1));
+        assertFalse(pagamentoService.liberarSaldo(pagamentoId));
+    }
+
     // ---------- auxiliares ----------
+
+    private ResultActions contestar(String freteId) throws Exception {
+        return mvc.perform(post("/api/fretes/{id}/canhoto/contestacao", freteId).with(empresa)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \"Faltaram 2 paletes\"}"));
+    }
 
     private UUID cobrar(String freteId) throws Exception {
         mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
