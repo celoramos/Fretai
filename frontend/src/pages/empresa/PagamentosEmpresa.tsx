@@ -20,10 +20,17 @@ const SITUACAO: Record<StatusPagamento | 'SEM_PIX', { rotulo: string; tom: Tom }
 
 type Linha = { frete: Frete; pagamento: Pagamento | null }
 
+/** Depois de uma contestação que procede, o saldo tem dois destinos. */
+function divisaoDoSaldo(p: Pagamento) {
+  const devolucao = `R$\u00a0${reaisCentavos(p.valorDevolucao)} ${p.devolvidoEm ? `devolvidos em ${dataCurta(p.devolvidoEm)}` : 'voltando para você'}`
+  return p.valorSaldo > 0 ? `Contestação: R$\u00a0${reaisCentavos(p.valorSaldo)} do saldo para o motorista; ${devolucao}` : `Contestação: ${devolucao}`
+}
+
 /** Para onde foi o dinheiro depois do Pix: o repasse ao motorista em duas partes, ou a devolução. */
 function repasse({ pagamento: p }: Linha) {
   if (!p || p.status === 'PENDENTE') return '—'
   if (p.status === 'ESTORNADO') return p.estornadoEm ? `Devolvido em ${dataCurta(p.estornadoEm)}` : 'Devolvido'
+  if (p.valorDevolucao > 0) return divisaoDoSaldo(p)
   if (p.status === 'LIBERADO') return p.saldoLiberadoEm ? `Tudo repassado; saldo em ${dataCurta(p.saldoLiberadoEm)}` : 'Tudo repassado'
   const adiantamento = p.adiantamentoLiberadoEm ? `Adiantamento em ${dataCurta(p.adiantamentoLiberadoEm)}` : 'Adiantamento na saída para a viagem'
   const saldo = p.saldoBloqueado ? 'saldo retido pela contestação'
@@ -72,8 +79,12 @@ function somar(linhas: Linha[]) {
     if (!p || p.status === 'PENDENTE') aPagar += p?.valorTotal ?? frete.valorAcordado ?? frete.valorTotal ?? 0
     else if (p.status === 'ESTORNADO') devolvido += p.valorTotal
     else {
-      pago += p.valorTotal
-      if (p.status === 'RETIDO') garantia += p.valorTotal
+      // O que uma contestação mandou devolver fica em garantia até voltar de fato.
+      const voltou = p.devolvidoEm ? p.valorDevolucao : 0
+      pago += p.valorTotal - voltou
+      devolvido += voltou
+      garantia += p.valorDevolucao - voltou
+      if (p.status === 'RETIDO') garantia += p.valorAdiantamento + p.valorSaldo
       if (p.status === 'ADIANTAMENTO_LIBERADO') garantia += p.valorSaldo
     }
   }
@@ -133,7 +144,8 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
 /** A situação, o valor e se ainda falta o Pix, de uma linha da tabela. */
 function resumoDaLinha({ frete: f, pagamento: p }: Linha) {
   return {
-    situacao: SITUACAO[p?.status ?? 'SEM_PIX'],
+    // Contestação que devolveu tudo, num frete sem adiantamento: nada foi para o motorista.
+    situacao: SITUACAO[p && p.valorDevolucao === p.valorTotal ? 'ESTORNADO' : p?.status ?? 'SEM_PIX'],
     valor: p?.valorTotal ?? f.valorAcordado ?? f.valorTotal,
     aPagar: !p || p.status === 'PENDENTE',
   }

@@ -1,6 +1,7 @@
 package br.com.fretai.pagamento.application.dto;
 
 import br.com.fretai.frete.domain.EnderecoFrete;
+import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.pagamento.domain.Pagamento;
 import br.com.fretai.pagamento.domain.Parcela;
 import br.com.fretai.pagamento.domain.Repasse;
@@ -15,16 +16,27 @@ import java.util.UUID;
  * @param motivo       o que o PSP disse na última falha; pode ser nulo
  * @param chaveTrocada a chave de hoje é outra, diferente da que falhou
  */
-public record RepasseParadoResponse(UUID id, UUID freteId, String coleta, String entrega, String motorista,
-                                    String telefoneMotorista, Parcela parcela, BigDecimal valor, int tentativas,
+public record RepasseParadoResponse(UUID id, UUID freteId, String coleta, String entrega, String destinatario,
+                                    String telefone, Parcela parcela, BigDecimal valor, int tentativas,
                                     String motivo, Instant ultimaTentativaEm, boolean chaveTrocada) {
 
     public static RepasseParadoResponse de(Repasse r) {
         Pagamento p = r.getPagamento();
-        return new RepasseParadoResponse(r.getId(), p.getFrete().getId(), cidade(p.getFrete().getPontoColeta()),
-                cidade(p.getFrete().getPontoEntrega()), p.getMotorista().getNome(), p.getMotorista().getTelefone(),
+        Frete f = p.getFrete();
+        boolean devolucao = r.getParcela() == Parcela.DEVOLUCAO;
+        return new RepasseParadoResponse(r.getId(), f.getId(), cidade(f.getPontoColeta()), cidade(f.getPontoEntrega()),
+                devolucao ? contratante(f) : p.getMotorista().getNome(),
+                devolucao ? telefoneDoContratante(f) : p.getMotorista().getTelefone(),
                 r.getParcela(), r.getValor(), r.getTentativa(), r.getMotivoFalha(), r.getTentadoEm(),
-                p.motoristaTrocouAChave());
+                !devolucao && p.motoristaTrocouAChave());
+    }
+
+    private static String contratante(Frete f) {
+        return f.getEmpresa() != null ? f.getEmpresa().getRazaoSocial() : f.getCliente().getNome();
+    }
+
+    private static String telefoneDoContratante(Frete f) {
+        return f.getEmpresa() != null ? f.getEmpresa().getTelefone() : f.getCliente().getTelefone();
     }
 
     private static String cidade(EnderecoFrete ponto) {

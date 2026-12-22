@@ -89,11 +89,15 @@ public class Repasse {
         return status == StatusRepasse.EM_ENVIO && tentadoEm.equals(quando);
     }
 
+    /** @param transferenciaId nulo só na devolução: o PSP não dá um id a ela */
     public void registrarEnvio(String transferenciaId) {
         if (status != StatusRepasse.EM_ENVIO) {
             throw new IllegalStateException("Repasse já enviado. (status atual: " + status + ")");
         }
-        this.transferenciaId = Objects.requireNonNull(transferenciaId, "O PSP não devolveu o id da transferência.");
+        if (transferenciaId == null && parcela != Parcela.DEVOLUCAO) {
+            throw new IllegalStateException("O PSP não devolveu o id da transferência.");
+        }
+        this.transferenciaId = transferenciaId;
         this.status = StatusRepasse.ENVIADO;
     }
 

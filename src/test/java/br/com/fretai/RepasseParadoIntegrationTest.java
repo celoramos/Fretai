@@ -129,8 +129,8 @@ class RepasseParadoIntegrationTest {
                 .andExpect(jsonPath(fila + ".valor").value(4000.00))
                 .andExpect(jsonPath(fila + ".tentativas").value(3))
                 .andExpect(jsonPath(fila + ".motivo").value("Chave Pix não encontrada"))
-                .andExpect(jsonPath(fila + ".motorista").value("Davi Sem Pix"))
-                .andExpect(jsonPath(fila + ".telefoneMotorista").value(TEL_MOTORISTA))
+                .andExpect(jsonPath(fila + ".destinatario").value("Davi Sem Pix"))
+                .andExpect(jsonPath(fila + ".telefone").value(TEL_MOTORISTA))
                 .andExpect(jsonPath(fila + ".chaveTrocada").value(false));
         verify(notificador).enviar(argThat(m -> m.tipo() == TipoNotificacao.PIX_NAO_CHEGOU
                 && m.telefone().equals(TEL_MOTORISTA)));
@@ -267,7 +267,7 @@ class RepasseParadoIntegrationTest {
         pagamentoService.retentarAdiantamento(pagamentoId);
         pagamentoService.retentarAdiantamento(pagamentoId);
         psp.recusarNaHora(null);
-        return new Parado(freteId, pagamentoId, ultimoRepasse(pagamentoId));
+        return new Parado(freteId, pagamentoId, repasseParado(pagamentoId));
     }
 
     private Parado saldoParado() throws Exception {
@@ -286,11 +286,13 @@ class RepasseParadoIntegrationTest {
             pagamentoService.liberarSaldo(pagamentoId);
         }
         psp.recusarNaHora(null);
-        return new Parado(freteId, pagamentoId, ultimoRepasse(pagamentoId));
+        return new Parado(freteId, pagamentoId, repasseParado(pagamentoId));
     }
 
-    private UUID ultimoRepasse(UUID pagamentoId) {
-        return jdbc.queryForObject("SELECT id FROM repasse WHERE pagamento_id = ? ORDER BY criado_em DESC LIMIT 1",
+    /** Pela tentativa, e não pela data: o relógio anda de milissegundo em milissegundo, e duas podem empatar. */
+    private UUID repasseParado(UUID pagamentoId) {
+        return jdbc.queryForObject(
+                "SELECT id FROM repasse WHERE pagamento_id = ? AND status = 'FALHOU' ORDER BY tentativa DESC LIMIT 1",
                 UUID.class, pagamentoId);
     }
 

@@ -674,6 +674,7 @@ ol.legal__itens { list-style: decimal; }
 .contestacao__decisao { display: grid; gap: var(--esp-3); padding-top: var(--esp-3); border-top: var(--borda) solid var(--cor-linha); }
 .contestacao__opcoes { display: grid; gap: var(--esp-1); min-width: 0; margin: 0; padding: 0; border: 0; }
 .contestacao__opcoes > legend { padding: 0; margin-bottom: var(--esp-1); }
+.contestacao__valor { max-width: 14ch; }
 .contestacao__fim { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3); }
 
 /* Piso ANTT: os dois campos em cima, e o quadro de uma carga por vez, com o piso de conferência ao lado. */

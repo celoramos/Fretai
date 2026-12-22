@@ -11,6 +11,7 @@ import br.com.fretai.identidade.domain.EventosIdentidade;
 import br.com.fretai.notificacao.domain.Notificador;
 import br.com.fretai.notificacao.domain.TipoNotificacao;
 import br.com.fretai.pagamento.domain.EventosPagamento;
+import br.com.fretai.pagamento.domain.Parcela;
 import br.com.fretai.shared.seguranca.Papel;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.usuario.domain.MotoristaRepository;
@@ -177,6 +178,9 @@ class AvisosDoFrete {
 
     @TransactionalEventListener
     public void saldoLiberado(EventosPagamento.SaldoLiberado evento) {
+        if (evento.valor().signum() == 0) {
+            return;
+        }
         semDerrubar("saldo liberado", () -> frete(evento.freteId()).ifPresent(frete ->
                 enviar(frete.getMotorista().getTelefone(), TipoNotificacao.SALDO_LIBERADO, "Saldo de "
                         + valor(evento.valor()) + " do frete " + rota(frete) + " liberado na sua chave Pix.",
@@ -187,9 +191,12 @@ class AvisosDoFrete {
     @TransactionalEventListener
     public void repasseParado(EventosPagamento.RepasseParado evento) {
         semDerrubar("Pix parado", () -> frete(evento.freteId()).ifPresent(frete -> {
-            enviar(frete.getMotorista().getTelefone(), TipoNotificacao.PIX_NAO_CHEGOU, "O Pix de "
-                    + valor(evento.valor()) + " do frete " + rota(frete) + " não chegou até você. Confira a sua chave "
-                    + "Pix no Perfil do app; o suporte reenvia.", valor(evento.valor()), rota(frete));
+            // A devolução volta para a conta de onde o Pix saiu: quem contratou não tem o que conferir.
+            if (evento.parcela() != Parcela.DEVOLUCAO) {
+                enviar(frete.getMotorista().getTelefone(), TipoNotificacao.PIX_NAO_CHEGOU, "O Pix de "
+                        + valor(evento.valor()) + " do frete " + rota(frete) + " não chegou até você. Confira a sua "
+                        + "chave Pix no Perfil do app; o suporte reenvia.", valor(evento.valor()), rota(frete));
+            }
             enviar(telefoneDoSuporte, TipoNotificacao.PIX_PARADO, "Pix parado: " + valor(evento.valor())
                     + " do frete " + rota(frete) + ". Veja a fila de Pix parados no painel.", valor(evento.valor()),
                     rota(frete));
@@ -225,6 +232,19 @@ class AvisosDoFrete {
         semDerrubar("contestação", () -> frete(evento.freteId()).ifPresent(frete ->
                 enviar(frete.getMotorista().getTelefone(), TipoNotificacao.ENTREGA_CONTESTADA, "A entrega do frete "
                         + rota(frete) + " foi contestada. O saldo fica guardado até o suporte decidir.", rota(frete))));
+    }
+
+    @TransactionalEventListener
+    public void saldoDecidido(EventosPagamento.SaldoDecidido evento) {
+        semDerrubar("decisão da contestação", () -> frete(evento.freteId()).ifPresent(frete -> {
+            String motorista = valor(evento.paraOMotorista());
+            String contratante = valor(evento.paraOContratante());
+            for (String telefone : List.of(frete.getMotorista().getTelefone(), telefoneDoContratante(frete))) {
+                enviar(telefone, TipoNotificacao.CONTESTACAO_DECIDIDA, "A contestação do frete " + rota(frete)
+                        + " foi decidida. Do saldo, " + motorista + " para o motorista e " + contratante
+                        + " de volta para quem contratou.", rota(frete), motorista, contratante);
+            }
+        }));
     }
 
     private void enviar(String telefone, TipoNotificacao tipo, String texto, String... parametros) {

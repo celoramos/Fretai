@@ -80,7 +80,8 @@ public class CanhotoController {
 
     @PostMapping("/api/fretes/{freteId}/canhoto/resolucao")
     @PreAuthorize("hasRole('ADMIN')")
-    public CanhotoResponse resolver(@PathVariable UUID freteId, @Valid @RequestBody ResolucaoRequest request) {
-        return canhotoService.resolver(freteId, request.resolucao(), request.observacao());
+    public CanhotoResponse resolver(@PathVariable UUID freteId, @Valid @RequestBody ResolucaoRequest request,
+                                    @AuthenticationPrincipal UsuarioLogado quem) {
+        return canhotoService.resolver(freteId, request, quem);
     }
 }

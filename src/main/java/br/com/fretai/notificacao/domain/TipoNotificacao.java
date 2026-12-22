@@ -21,6 +21,8 @@ public enum TipoNotificacao {
     ENTREGA_REGISTRADA,
     /** Para o motorista: o saldo fica parado até a decisão. */
     ENTREGA_CONTESTADA,
+    /** Para o motorista e para o contratante, com quanto do saldo ficou com cada um. */
+    CONTESTACAO_DECIDIDA,
     SAIDA_NAO_CONFERIDA,
     /** Para o motorista: já pode negociar. */
     ROSTO_CONFERIDO,

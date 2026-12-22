@@ -283,7 +283,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | POST | `/api/fretes/{id}/canhoto/contestacao` | contratante contesta a entrega |
 | POST | `/api/canhotos/contestacao` | público; recebedor contesta com o código |
 | GET | `/api/canhotos/contestacoes` | fila do admin: contestações sem decisão, da mais antiga |
-| POST | `/api/fretes/{id}/canhoto/resolucao` | admin resolve a contestação |
+| POST | `/api/fretes/{id}/canhoto/resolucao` | admin resolve a contestação; se ela procede, diz quanto do saldo vai para o motorista (`valorMotorista`) e o resto volta para quem contratou |
 | POST / GET | `/api/fretes/{id}/documentos` | motorista envia (multipart) / lista o que cada um pode ver |
 | POST | `/api/documentos/{id}/link` | link temporário; registra o acesso |
 | GET | `/api/documentos/{id}/acessos` | quem abriu o documento (dono e admin) |
@@ -345,7 +345,9 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 **Pix aceito não é Pix entregue.** O PSP aceita a transferência e só depois avisa, pelo webhook, se ela chegou. Se falhou, a parcela volta a ficar pendente, o frete que estava PAGO volta para ENTREGUE e o job manda outro Pix, com outra referência. Depois de três falhas ele para e o caso vai para o log, para alguém conferir. No painel do Asaas, o webhook precisa estar inscrito também em `TRANSFER_DONE`, `TRANSFER_FAILED` e `TRANSFER_CANCELLED`.
 
-**Reações a eventos nunca derrubam quem as provocou.** Liberar adiantamento, agendar saldo e notificar rodam depois do commit, numa transação programática nova dentro de try/catch. Se o PSP cair na hora da saída, a saída vale e o job de liberação tenta o adiantamento de novo. Se cair na hora do cancelamento, o frete cancela e o mesmo job tenta o estorno até passar, inclusive quando o Pix é pago depois, com a cobrança ainda aberta no PSP. A exceção é a contestação da entrega: ela e o bloqueio do saldo valem juntos, na mesma transação, ou quem contestou recebe o erro.
+**Contestação procedente divide o saldo.** O administrador diz quanto vai para o motorista, e o resto volta para quem pagou por estorno parcial da cobrança. A devolução usa a mesma tabela `repasse`, com as mesmas tentativas e a mesma fila de Pix parados. O estorno do Asaas não tem campo de referência, então ela vai no fim da descrição, que volta nas consultas. O webhook precisa estar inscrito também em `PAYMENT_PARTIALLY_REFUNDED` e `PAYMENT_REFUND_DENIED`.
+
+**Reações a eventos nunca derrubam quem as provocou.** Liberar adiantamento, agendar saldo e notificar rodam depois do commit, numa transação programática nova dentro de try/catch. Se o PSP cair na hora da saída, a saída vale e o job de liberação tenta o adiantamento de novo. Se cair na hora do cancelamento, o frete cancela e o mesmo job tenta o estorno até passar, inclusive quando o Pix é pago depois, com a cobrança ainda aberta no PSP. A exceção é a contestação da entrega: ela e o bloqueio do saldo valem juntos, na mesma transação, ou quem contestou recebe o erro. A decisão do administrador e a divisão do saldo também.
 
 **JWT curto, refresh longo e rotativo.** O access token dura 15 min e não é guardado. O refresh token é opaco, guardado só como SHA-256 e trocado a cada uso; se um token já usado reaparecer, todas as sessões do usuário caem (sinal de roubo). Cada access token leva a versão da sessão, conferida a cada pedido: trocar a senha, desativar a conta ou reusar um refresh token muda a versão, e quem estava logado sai na hora, sem esperar os 15 min. Refresh tokens e links de senha vencidos saem do banco por um job (a cada 6 h, `FRETAI_INTERVALO_LIMPEZA_TOKENS`); o revogado que ainda não venceu fica, porque é ele que denuncia o reuso. O login roda BCrypt mesmo para e-mail inexistente, para o tempo de resposta não revelar quem tem conta.
 
@@ -385,7 +387,6 @@ O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tudo isso em 
 - **Tabela da ANTT:** substituir os coeficientes de exemplo pelos vigentes (`PUT /api/piso-antt/{tipoCarga}/{eixos}`, como administrador).
 - **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
 - **Custódia real do pagamento** (split/escrow do PSP), como descrito acima.
-- **Contestação procedente:** o saldo fica bloqueado; o acerto (estorno parcial, etc.) ainda é manual.
 - Limites de tentativas (login e por IP) em memória: com mais de uma instância, trocar por Redis.
 - **Aviso de documento recusado:** o motorista vê a recusa e o motivo no app, mas o WhatsApp ainda não tem um modelo de mensagem para ela.
 - **Conferência facial, antes de produção:**

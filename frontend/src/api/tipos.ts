@@ -165,7 +165,10 @@ export interface Pagamento {
   status: StatusPagamento
   valorTotal: number
   valorAdiantamento: number
+  /** O que ainda vai (ou foi) para o motorista: diminui se uma contestação procedente dividir o saldo. */
   valorSaldo: number
+  /** A parte do saldo que volta para quem pagou. Total = adiantamento + saldo + devolução. */
+  valorDevolucao: number
   gateway: string
   cobrancaId: string | null
   pixCopiaECola: string | null
@@ -176,6 +179,7 @@ export interface Pagamento {
   saldoLiberavelApos: string | null
   saldoBloqueado: boolean
   saldoLiberadoEm: string | null
+  devolvidoEm: string | null
   estornadoEm: string | null
 }
 
@@ -596,21 +600,22 @@ export interface Coeficiente {
   atualizadoEm: string
 }
 
-/** Um Pix ao motorista que falhou três vezes seguidas e só sai se o admin mandar. A chave Pix não vem. */
+/** Um Pix que falhou três vezes seguidas e só sai se o admin mandar. A chave Pix não vem. */
 export interface RepasseParado {
   id: string
   freteId: string
   coleta: string
   entrega: string
-  motorista: string
-  telefoneMotorista: string | null
-  parcela: 'ADIANTAMENTO' | 'SALDO'
+  /** O motorista; na devolução, quem contratou o frete. */
+  destinatario: string
+  telefone: string | null
+  parcela: 'ADIANTAMENTO' | 'SALDO' | 'DEVOLUCAO'
   valor: number
   tentativas: number
   /** O que o provedor de pagamento disse na última falha. */
   motivo: string | null
   ultimaTentativaEm: string
-  /** A chave de hoje é outra, diferente da que falhou. */
+  /** A chave do motorista hoje é outra, diferente da que falhou. */
   chaveTrocada: boolean
 }
 

@@ -50,6 +50,7 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     private final Map<String, BigDecimal> cobrancas = new ConcurrentHashMap<>();
     private final Set<String> estornadas = ConcurrentHashMap.newKeySet();
     private final List<Transferencia> transferencias = new CopyOnWriteArrayList<>();
+    private final List<Devolucao> devolucoes = new CopyOnWriteArrayList<>();
     /** Referência da transferência → id. */
     private final Map<String, String> idsDeTransferencia = new ConcurrentHashMap<>();
     /** Referências das transferências que o banco do motorista recusou. */
@@ -120,6 +121,23 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     }
 
     @Override
+    public void devolver(Devolucao devolucao) {
+        exigirNoAr();
+        if (recusaNaHora != null) {
+            throw new TransferenciaRecusadaException(recusaNaHora);
+        }
+        devolucoes.add(devolucao);
+        depoisDeTransferir.run();
+    }
+
+    @Override
+    public Optional<TransferenciaNoPsp> buscarDevolucao(String cobrancaId, String referencia) {
+        exigirNoAr();
+        return devolucoes(cobrancaId).stream().filter(d -> d.referencia().equals(referencia)).findFirst()
+                .map(d -> new TransferenciaNoPsp(null, referencia, recusadas.contains(referencia), null));
+    }
+
+    @Override
     public Optional<NotificacaoPagamento> lerWebhook(String corpo, Map<String, String> cabecalhos) {
         String token = cabecalhos.getOrDefault(CABECALHO_TOKEN, "");
         if (!MessageDigest.isEqual(tokenWebhook, token.getBytes(StandardCharsets.UTF_8))) {
@@ -145,6 +163,11 @@ public class FakeGatewayPagamento implements GatewayPagamento {
         if (evento.cobrancaId() == null) {
             throw new IllegalArgumentException("Webhook incompleto: cobrancaId é obrigatório.");
         }
+        if (evento.tipo() == TipoNotificacao.DEVOLUCAO_CONCLUIDA || evento.tipo() == TipoNotificacao.DEVOLUCAO_FALHOU) {
+            boolean falhou = evento.tipo() == TipoNotificacao.DEVOLUCAO_FALHOU;
+            return Optional.of(new NotificacaoPagamento(evento.idEvento(), evento.tipo(), evento.cobrancaId(), null,
+                    List.of(new TransferenciaNoPsp(null, evento.referencia(), falhou, falhou ? evento.motivo() : null))));
+        }
         BigDecimal valor = evento.valor() != null ? evento.valor() : cobrancas.get(evento.cobrancaId());
         return Optional.of(NotificacaoPagamento.deCobranca(evento.idEvento(), evento.tipo(), evento.cobrancaId(), valor));
     }
@@ -158,7 +181,7 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     }
 
     /**
-     * Para os testes: roda com o Pix já enviado e antes de a resposta voltar. Se lançar, é a resposta que se
+     * Para os testes: roda com o Pix (ou a devolução) já enviado e antes de a resposta voltar. Se lançar, é a resposta que se
      * perdeu no caminho.
      */
     public void depoisDeTransferir(Runnable acao) {
@@ -204,6 +227,11 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     /** Para os testes conferirem o que "saiu" do PSP. */
     public List<Transferencia> transferencias() {
         return List.copyOf(transferencias);
+    }
+
+    /** O que voltou para o pagador desta cobrança, na ordem. */
+    public List<Devolucao> devolucoes(String cobrancaId) {
+        return devolucoes.stream().filter(d -> d.cobrancaId().equals(cobrancaId)).toList();
     }
 
     public boolean foiEstornada(String cobrancaId) {

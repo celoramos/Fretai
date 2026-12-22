@@ -19,7 +19,8 @@ export function recebimentos(pagamento: Pagamento): Recebimento[] {
   if (saiu && pagamento.valorAdiantamento > 0) {
     parcelas.push({ parcela: 'Adiantamento', valor: pagamento.valorAdiantamento, quando: pagamento.adiantamentoLiberadoEm })
   }
-  if (pagamento.status === 'LIBERADO') {
+  // Zero quando uma contestação procedente devolveu o saldo inteiro a quem contratou.
+  if (pagamento.status === 'LIBERADO' && pagamento.valorSaldo > 0) {
     parcelas.push({ parcela: 'Saldo', valor: pagamento.valorSaldo, quando: pagamento.saldoLiberadoEm })
   }
   return parcelas

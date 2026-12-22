@@ -213,8 +213,8 @@ class AsaasGatewayPagamentoTest {
 
         assertEquals("evt_1", aviso.idEvento());
         assertEquals(tipo, aviso.tipo());
-        assertEquals(new GatewayPagamento.TransferenciaNoPsp("tra_1", "ref-1", falhou, falhou ? "Conta encerrada" : null),
-                aviso.transferencia());
+        assertEquals(List.of(new GatewayPagamento.TransferenciaNoPsp("tra_1", "ref-1", falhou,
+                falhou ? "Conta encerrada" : null)), aviso.transferencias());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -222,6 +222,109 @@ class AsaasGatewayPagamentoTest {
     @DisplayName("Transferência ainda no caminho não muda nada")
     void avisoDeTransferenciaNoCaminho(String evento) {
         assertTrue(lerTransferencia(evento).isEmpty());
+    }
+
+    @Test
+    @DisplayName("Devolver uma parte: estorno com o valor e a referência na descrição, o único campo que o Asaas guarda")
+    void devolveUmaParte() {
+        asaas().devolver(new GatewayPagamento.Devolucao("ref-1", "pay_1", new BigDecimal("1500.00")));
+
+        assertEquals(List.of("POST /sandbox/payments/pay_1/refund"), servidor.chamadas());
+        assertTrue(servidor.ultimoCorpo().contains("\"value\":1500.00"), servidor.ultimoCorpo());
+        assertTrue(servidor.ultimoCorpo().contains("ref-1\""), servidor.ultimoCorpo());
+    }
+
+    @Test
+    @DisplayName("Devolução recusada na hora (400) é recusa, com o motivo; fora do ar, não é")
+    void devolucaoRecusada() {
+        GatewayPagamento.Devolucao devolucao =
+                new GatewayPagamento.Devolucao("ref-1", "pay_1", new BigDecimal("1500.00"));
+        servidor.responder(400, "{\"errors\": [{\"description\": \"Saldo insuficiente\"}]}");
+        assertEquals("Saldo insuficiente", assertThrows(TransferenciaRecusadaException.class,
+                () -> asaas().devolver(devolucao)).getMessage());
+
+        servidor.responder(503, "{}");
+        assertThrows(ServicoExternoIndisponivelException.class, () -> asaas().devolver(devolucao));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"PENDING,false", "AWAITING_CRITICAL_ACTION_AUTHORIZATION,false", "DONE,false", "CANCELLED,true"})
+    @DisplayName("Procura a devolução entre os estornos da cobrança: só a cancelada não chegou")
+    void procuraDevolucao(String status, boolean falhou) {
+        servidor.responder(200, transferencias(false, """
+                {"status": "DONE", "description": "Estorno feito no painel"}, {"status": "DONE"}, {"status": "%s", "description": "%s"}"""
+                .formatted(status, AsaasGatewayPagamento.DESCRICAO_DA_DEVOLUCAO + "ref-1")));
+
+        assertEquals(Optional.of(new GatewayPagamento.TransferenciaNoPsp(null, "ref-1", falhou, null)),
+                asaas().buscarDevolucao("pay_1", "ref-1"));
+        assertEquals(Optional.empty(), asaas().buscarDevolucao("pay_1", "ref-2"));
+        assertEquals("GET /sandbox/payments/pay_1/refunds", servidor.chamadas().getFirst());
+    }
+
+    @Test
+    @DisplayName("Lista de estornos incompleta não vira \"não existe\": seria devolver de novo")
+    void listaDeEstornosIncompleta() {
+        for (String corpo : List.of("{}", "{\"hasMore\": false}", transferencias(true, ""))) {
+            servidor.responder(200, corpo);
+            assertThrows(ServicoExternoIndisponivelException.class, () -> asaas().buscarDevolucao("pay_1", "ref-1"), corpo);
+        }
+    }
+
+    @Test
+    @DisplayName("Aviso de estorno parcial: conta o que houve com as nossas devoluções e ignora a que ainda está a caminho")
+    void avisoDeEstornoParcial() {
+        GatewayPagamento.NotificacaoPagamento aviso = lerEstorno("PAYMENT_PARTIALLY_REFUNDED",
+                estorno("CANCELLED", "ref-1"), estorno("DONE", "ref-2"), estorno("PENDING", "ref-3")).orElseThrow();
+
+        assertEquals(GatewayPagamento.TipoNotificacao.DEVOLUCAO_CONCLUIDA, aviso.tipo());
+        assertEquals("pay_1", aviso.cobrancaId());
+        assertEquals(List.of(new GatewayPagamento.TransferenciaNoPsp(null, "ref-1", true, null),
+                new GatewayPagamento.TransferenciaNoPsp(null, "ref-2", false, null)), aviso.transferencias());
+    }
+
+    @Test
+    @DisplayName("Estorno parcial feito no painel do Asaas não é devolução do Fretaí, nem estorno da cobrança inteira")
+    void avisoDeEstornoParcialDeFora() {
+        assertEquals(Optional.empty(), lerEstorno("PAYMENT_PARTIALLY_REFUNDED", """
+                {"status": "DONE", "description": "Acerto por telefone"}"""));
+        assertEquals(Optional.empty(), asaas().lerWebhook("""
+                {"id": "evt_1", "event": "PAYMENT_PARTIALLY_REFUNDED", "payment": {"id": "pay_1", "refunds": null}}""",
+                Map.of("asaas-access-token", "token-do-webhook")));
+    }
+
+    @Test
+    @DisplayName("Aviso de estorno negado leva o motivo")
+    void avisoDeEstornoNegado() {
+        GatewayPagamento.NotificacaoPagamento aviso =
+                lerEstorno("PAYMENT_REFUND_DENIED", estorno("CANCELLED", "ref-1")).orElseThrow();
+
+        assertEquals(GatewayPagamento.TipoNotificacao.DEVOLUCAO_FALHOU, aviso.tipo());
+        assertEquals(List.of(new GatewayPagamento.TransferenciaNoPsp(null, "ref-1", true, "Conta encerrada")),
+                aviso.transferencias());
+    }
+
+    @Test
+    @DisplayName("Cobrança estornada por inteiro continua sendo estorno, e leva junto as nossas devoluções")
+    void avisoDeEstornoTotal() {
+        GatewayPagamento.NotificacaoPagamento aviso =
+                lerEstorno("PAYMENT_REFUNDED", estorno("DONE", "ref-1")).orElseThrow();
+
+        assertEquals(GatewayPagamento.TipoNotificacao.PAGAMENTO_ESTORNADO, aviso.tipo());
+        assertEquals(1, aviso.transferencias().size());
+        assertEquals(List.of(), lerEstorno("PAYMENT_REFUNDED").orElseThrow().transferencias());
+    }
+
+    private Optional<GatewayPagamento.NotificacaoPagamento> lerEstorno(String evento, String... estornos) {
+        return asaas().lerWebhook("""
+                {"id": "evt_1", "event": "%s", "payment": {"id": "pay_1", "value": 100.0, "refunds": [%s]}%s}"""
+                .formatted(evento, String.join(", ", estornos), evento.equals("PAYMENT_REFUND_DENIED")
+                        ? ", \"additionalInfo\": {\"denialReason\": \"Conta encerrada\"}" : ""),
+                Map.of("asaas-access-token", "token-do-webhook"));
+    }
+
+    private static String estorno(String status, String referencia) {
+        return "{\"status\": \"%s\", \"value\": 10.0, \"description\": \"%s\"}"
+                .formatted(status, AsaasGatewayPagamento.DESCRICAO_DA_DEVOLUCAO + referencia);
     }
 
     private Optional<GatewayPagamento.NotificacaoPagamento> lerTransferencia(String evento) {

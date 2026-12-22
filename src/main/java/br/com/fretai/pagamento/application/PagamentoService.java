@@ -48,7 +48,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>a carga sai → o PSP transfere o adiantamento ao motorista;</li>
  *   <li>o canhoto chega e a janela de contestação passa → o PSP transfere o saldo; o frete vira PAGO.</li>
  * </ol>
- * Cancelado antes da saída, a cobrança é cancelada ou o valor devolvido.
+ * Cancelado antes da saída, a cobrança é cancelada ou o valor devolvido. Entrega contestada segura o saldo até um
+ * administrador decidir; se a contestação procede, ele divide o saldo entre o motorista e quem contratou.
  */
 @Service
 public class PagamentoService {
@@ -63,13 +64,13 @@ public class PagamentoService {
     private final ApplicationEventPublisher eventos;
     private final Duration prazoCobranca;
     private final RepasseRepository repasseRepository;
-    private final RepasseAoMotorista repasse;
+    private final RepasseDoPagamento repasse;
 
     public PagamentoService(PagamentoRepository pagamentoRepository, WebhookRecebidoRepository webhookRepository,
                             FreteRepository freteRepository, GatewayPagamento gateway,
                             ApplicationEventPublisher eventos,
                             @Value("${fretai.pagamento.prazo-cobranca}") Duration prazoCobranca,
-                            RepasseRepository repasseRepository, RepasseAoMotorista repasse) {
+                            RepasseRepository repasseRepository, RepasseDoPagamento repasse) {
         this.pagamentoRepository = pagamentoRepository;
         this.webhookRepository = webhookRepository;
         this.freteRepository = freteRepository;
@@ -137,8 +138,9 @@ public class PagamentoService {
         // saveAndFlush: dois reenvios simultâneos esbarram na chave primária aqui, antes de qualquer efeito.
         webhookRepository.saveAndFlush(new WebhookRecebido(gateway.nome(), notificacao));
 
-        if (notificacao.transferencia() != null) {
-            repasse.receberAviso(notificacao.transferencia());
+        notificacao.transferencias().forEach(repasse::receberAviso);
+        if (notificacao.tipo() != GatewayPagamento.TipoNotificacao.PAGAMENTO_CONFIRMADO
+                && notificacao.tipo() != GatewayPagamento.TipoNotificacao.PAGAMENTO_ESTORNADO) {
             return;
         }
         Optional<Pagamento> encontrado = pagamentoRepository.travarPelaCobranca(notificacao.cobrancaId());
@@ -168,7 +170,8 @@ public class PagamentoService {
                 // Pagou depois de cancelado: devolve. Com pagoEm, é aviso atrasado de um valor já devolvido.
                 gateway.estornar(pagamento.getCobrancaId());
             }
-        } else if (notificacao.tipo() == GatewayPagamento.TipoNotificacao.PAGAMENTO_ESTORNADO) {
+        } else if (!pagamento.devolveTudo()) {
+            // Se a decisão foi devolver tudo, este aviso é da nossa devolução, e o frete segue para o fim.
             registrarEstornoDoPsp(pagamento);
         }
     }
@@ -189,7 +192,7 @@ public class PagamentoService {
         }
     }
 
-    /** A carga saiu: o adiantamento vai para o motorista. Sem transação aqui: ver {@link RepasseAoMotorista}. */
+    /** A carga saiu: o adiantamento vai para o motorista. Sem transação aqui: ver {@link RepasseDoPagamento}. */
     public void liberarAdiantamentoDoFrete(UUID freteId) {
         vigente(freteId).ifPresent(p -> repasse.repassar(p.getId(), Parcela.ADIANTAMENTO));
     }
@@ -234,9 +237,30 @@ public class PagamentoService {
         });
     }
 
+    /** Contestação decidida a favor do motorista: o saldo inteiro volta a poder sair. */
     @Transactional
     public void desbloquearSaldo(UUID freteId) {
-        vigenteTravado(freteId).ifPresent(Pagamento::desbloquearSaldo);
+        vigenteTravado(freteId).ifPresent(pagamento -> {
+            pagamento.desbloquearSaldo();
+            avisarDecisao(pagamento);
+        });
+    }
+
+    /**
+     * Contestação procedente: uma parte do saldo vai para o motorista e o resto volta para quem pagou. Aqui só fica
+     * decidido; o dinheiro sai na próxima rodada do job. Frete sem cobrança não tem o que dividir.
+     */
+    @Transactional
+    public void dividirSaldo(UUID freteId, BigDecimal parteDoMotorista, Autor quem) {
+        vigenteTravado(freteId).ifPresent(pagamento -> {
+            pagamento.dividirSaldo(parteDoMotorista, quem);
+            avisarDecisao(pagamento);
+        });
+    }
+
+    private void avisarDecisao(Pagamento pagamento) {
+        eventos.publishEvent(new EventosPagamento.SaldoDecidido(pagamento.getFrete().getId(),
+                pagamento.getValorSaldo(), pagamento.getValorDevolucao()));
     }
 
     /**
@@ -248,13 +272,23 @@ public class PagamentoService {
         return repasse.repassar(pagamentoId, Parcela.SALDO);
     }
 
-    /** A fila do administrador: os Pix que não chegaram ao motorista e não saem mais sozinhos. */
+    /** A parte de quem contratou, depois de uma contestação procedente. */
+    public void devolverAoContratante(UUID pagamentoId) {
+        repasse.repassar(pagamentoId, Parcela.DEVOLUCAO);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> devolucoesPendentes() {
+        return pagamentoRepository.devolucoesAtrasadas().stream().map(Pagamento::getId).toList();
+    }
+
+    /** A fila do administrador: os Pix que não chegaram e não saem mais sozinhos. */
     @Transactional(readOnly = true)
     public List<RepasseParadoResponse> repassesParados() {
         return repasseRepository.parados(Repasse.TENTATIVAS_POR_RODADA).stream().map(RepasseParadoResponse::de).toList();
     }
 
-    /** Sem transação aqui: ver {@link RepasseAoMotorista}. */
+    /** Sem transação aqui: ver {@link RepasseDoPagamento}. */
     public ReenvioResponse reenviarRepasse(UUID repasseId, UsuarioLogado quem) {
         return ReenvioResponse.de(repasse.reenviar(repasseId, Autor.de(quem)));
     }

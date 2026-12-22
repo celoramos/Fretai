@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, comoProblema } from '../../../api/cliente'
-import type { Canhoto, Contato, EventoFrete, Frete, PerfilMotorista } from '../../../api/tipos'
+import type { Canhoto, Contato, EventoFrete, Frete, Pagamento, PerfilMotorista } from '../../../api/tipos'
 import { ouNulo, type Recurso, useRecurso } from '../../../api/useRecurso'
 import { Avaliar } from '../../../components/Avaliar'
 import { CabecalhoPagina } from '../../../components/CabecalhoPagina'
@@ -10,7 +10,7 @@ import { EvidenciaCanhoto } from '../../../components/EvidenciaCanhoto'
 import { RotaLinha } from '../../../components/RotaLinha'
 import { Aviso, Marcos } from '../../../components/ui'
 import { LiberarSaida } from '../../../components/LiberarSaida'
-import { dataHora, diaDaSemana, diaMes, reais } from '../../../formato'
+import { dataHora, diaDaSemana, diaMes, reais, reaisCentavos } from '../../../formato'
 import { useComputador } from '../../../largura'
 import { linkWhatsApp } from '../../../whatsapp'
 import type { DadosFrete } from './dados'
@@ -22,6 +22,13 @@ const brl = (v: number) => `R$ ${reais(v)}`
 
 /** O valor que o cliente pagou (ou vai pagar): o do Pix, senão o combinado, senão o oferecido. */
 const valorDoFrete = ({ frete: f, pagamento }: DadosFrete) => pagamento?.valorTotal ?? f.valorAcordado ?? f.valor
+
+/** Contestação que procede: quanto ficou com cada um, com centavos, porque as partes têm de somar o total. */
+function destinoDoSaldo(p: Pagamento, nome: string) {
+  const motorista = p.valorAdiantamento + p.valorSaldo
+  const volta = `R$ ${reaisCentavos(p.valorDevolucao)} ${p.devolvidoEm ? 'voltaram' : 'estão voltando'} para você`
+  return motorista > 0 ? `${volta}, e R$ ${reaisCentavos(motorista)} foram para ${nome}.` : `${volta}.`
+}
 
 /** O que cada etapa diz no alto da tela: o rótulo pequeno, o título e a linha de baixo. */
 function cabecalho(d: DadosFrete, nome: string) {
@@ -35,6 +42,9 @@ function cabecalho(d: DadosFrete, nome: string) {
     case 'ENTREGUE':
       return { rotulo: 'Entregue', tom: 'info', titulo: 'Chegou! Confira o canhoto', texto: `${nome} registrou a entrega com foto, assinatura e GPS.` }
     case 'PAGO':
+      if (d.pagamento && d.pagamento.valorDevolucao > 0) {
+        return { rotulo: 'Contestação decidida', tom: 'info', titulo: 'Frete concluído', texto: destinoDoSaldo(d.pagamento, nome) }
+      }
       return { rotulo: 'Pago ao motorista', tom: 'garantido', titulo: 'Frete concluído', texto: valor != null ? `Os ${brl(valor)} foram para ${nome} depois da entrega confirmada.` : `O pagamento foi para ${nome}.` }
     default:
       return { rotulo: 'Frete cancelado', tom: 'neutro', titulo: valor != null ? `O Pix de ${brl(valor)} volta para você` : 'O Pix volta para você', texto: f.motivoCancelamento ? `Motivo: ${f.motivoCancelamento}` : 'O motorista foi avisado.' }
@@ -226,7 +236,11 @@ function CanhotoDoCliente({ freteId, nome }: { freteId: string; nome: string }) 
       <h2 id="t-canhoto">Canhoto da entrega</h2>
       <EvidenciaCanhoto canhoto={canhoto} aoRecarregar={recarregar}>
         <div aria-live="polite" className="canhoto__contestacao">
-          {canhoto.contestado ? (
+          {canhoto.resolucao ? (
+            <p role="status" className="frete-c__texto">{canhoto.resolucao === 'ENTREGA_CONFIRMADA'
+              ? `Contestação analisada: a entrega foi confirmada, e o saldo vai para ${nome}.`
+              : 'Contestação analisada: você tinha razão, e uma parte do saldo volta para você.'}</p>
+          ) : canhoto.contestado ? (
             <p role="status" className="frete-c__texto">Contestação enviada. O pagamento fica parado até um administrador decidir, e {nome} foi avisado.</p>
           ) : !noPrazo ? (
             <p className="frete-c__texto">O prazo para contestar terminou em {dataHora(canhoto.contestacaoAte)}.</p>

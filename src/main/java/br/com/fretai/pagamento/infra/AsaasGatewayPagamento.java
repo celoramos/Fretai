@@ -48,6 +48,8 @@ class AsaasGatewayPagamento implements GatewayPagamento {
 
     private static final Logger log = LoggerFactory.getLogger(AsaasGatewayPagamento.class);
     static final String CABECALHO_TOKEN = "asaas-access-token";
+    /** O estorno do Asaas não tem id nem campo de referência: ela vai no fim da descrição, que volta nas consultas. */
+    static final String DESCRICAO_DA_DEVOLUCAO = "Devolução de parte do frete. Fretaí ";
     /** Status da cobrança no Asaas: ainda não paga (a vencida continua pagável). */
     private static final Set<String> ABERTA = Set.of("PENDING", "OVERDUE");
     private static final Set<String> JA_DEVOLVIDA = Set.of("REFUNDED", "REFUND_REQUESTED", "REFUND_IN_PROGRESS");
@@ -187,6 +189,36 @@ class AsaasGatewayPagamento implements GatewayPagamento {
         }
     }
 
+    @Override
+    public void devolver(Devolucao d) {
+        chamar(() -> {
+            try {
+                return api.post().uri("/payments/{id}/refund", d.cobrancaId())
+                        .body(Map.of("value", d.valor(), "description", DESCRICAO_DA_DEVOLUCAO + d.referencia()))
+                        .retrieve().toBodilessEntity();
+            } catch (HttpClientErrorException.BadRequest e) {
+                throw new TransferenciaRecusadaException(motivo(e));
+            }
+        });
+    }
+
+    /** Como em {@link #buscarTransferencia}: um "não achei" errado devolve de novo, então na dúvida é erro. */
+    @Override
+    public Optional<TransferenciaNoPsp> buscarDevolucao(String cobrancaId, String referencia) {
+        Estornos lista = chamar(() -> api.get().uri("/payments/{id}/refunds", cobrancaId)
+                .retrieve().body(Estornos.class));
+        if (lista == null || lista.data() == null || lista.hasMore() == null) {
+            throw semResposta("A lista de estornos do Asaas veio incompleta.");
+        }
+        Optional<TransferenciaNoPsp> achada = lista.data().stream()
+                .filter(estorno -> referencia.equals(estorno.referencia()))
+                .map(estorno -> estorno.paraODominio(null)).findFirst();
+        if (achada.isEmpty() && lista.hasMore()) {
+            throw semResposta("Estornos demais na cobrança " + cobrancaId + " para procurar a referência " + referencia + ".");
+        }
+        return achada;
+    }
+
     /** O Asaas manda o token configurado no painel no cabeçalho asaas-access-token. */
     @Override
     public Optional<NotificacaoPagamento> lerWebhook(String corpo, Map<String, String> cabecalhos) {
@@ -203,6 +235,8 @@ class AsaasGatewayPagamento implements GatewayPagamento {
         Optional<NotificacaoPagamento> notificacao = switch (evento.event() == null ? "" : evento.event()) {
             case "PAYMENT_RECEIVED", "PAYMENT_CONFIRMED" -> deCobranca(evento, TipoNotificacao.PAGAMENTO_CONFIRMADO);
             case "PAYMENT_REFUNDED" -> deCobranca(evento, TipoNotificacao.PAGAMENTO_ESTORNADO);
+            case "PAYMENT_PARTIALLY_REFUNDED" -> deDevolucao(evento, TipoNotificacao.DEVOLUCAO_CONCLUIDA);
+            case "PAYMENT_REFUND_DENIED" -> deDevolucao(evento, TipoNotificacao.DEVOLUCAO_FALHOU);
             case "TRANSFER_DONE" -> deTransferencia(evento, false);
             case "TRANSFER_FAILED", "TRANSFER_CANCELLED" -> deTransferencia(evento, true);
             default -> Optional.empty();
@@ -214,8 +248,30 @@ class AsaasGatewayPagamento implements GatewayPagamento {
     }
 
     private static Optional<NotificacaoPagamento> deCobranca(EventoAsaas evento, TipoNotificacao tipo) {
-        return Optional.ofNullable(evento.payment())
-                .map(p -> NotificacaoPagamento.deCobranca(evento.id(), tipo, p.id(), p.value()));
+        return Optional.ofNullable(evento.payment()).map(p -> new NotificacaoPagamento(evento.id(), tipo, p.id(),
+                p.value(), devolucoesResolvidas(evento)));
+    }
+
+    /** Estorno parcial que não é nosso foi feito no painel do Asaas: o Fretaí não sabe para que era. */
+    private static Optional<NotificacaoPagamento> deDevolucao(EventoAsaas evento, TipoNotificacao tipo) {
+        Optional<NotificacaoPagamento> notificacao =
+                deCobranca(evento, tipo).filter(n -> !n.transferencias().isEmpty());
+        if (notificacao.isEmpty()) {
+            log.warn("{} sem devolução pedida pelo Fretaí, na cobrança {}: conferir no painel do Asaas.", evento.event(),
+                    evento.payment() == null ? null : evento.payment().id());
+        }
+        return notificacao;
+    }
+
+    /** As nossas que já terminaram, bem ou mal. O aviso traz todos os estornos da cobrança, também os antigos. */
+    private static List<TransferenciaNoPsp> devolucoesResolvidas(EventoAsaas evento) {
+        if (evento.payment().refunds() == null) {
+            return List.of();
+        }
+        String motivo = evento.additionalInfo() == null ? null : evento.additionalInfo().denialReason();
+        return evento.payment().refunds().stream()
+                .filter(estorno -> estorno.referencia() != null && estorno.terminou())
+                .map(estorno -> estorno.paraODominio(motivo)).toList();
     }
 
     private static Optional<NotificacaoPagamento> deTransferencia(EventoAsaas evento, boolean falhou) {
@@ -277,15 +333,48 @@ class AsaasGatewayPagamento implements GatewayPagamento {
         }
     }
 
+    /** GET /payments/{id}/refunds. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Estornos(Boolean hasMore, List<Estorno> data) {
+    }
+
+    /** O mesmo na lista e no webhook da cobrança. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Estorno(String status, String description) {
+
+        /** @return nulo se o estorno não foi pedido pelo Fretaí */
+        String referencia() {
+            return description != null && description.startsWith(DESCRICAO_DA_DEVOLUCAO)
+                    ? description.substring(DESCRICAO_DA_DEVOLUCAO.length()) : null;
+        }
+
+        boolean terminou() {
+            return "DONE".equals(status) || cancelado();
+        }
+
+        private boolean cancelado() {
+            return "CANCELLED".equals(status);
+        }
+
+        TransferenciaNoPsp paraODominio(String motivo) {
+            return new TransferenciaNoPsp(null, referencia(), cancelado(), cancelado() ? motivo : null);
+        }
+    }
+
     /** O que interessa de GET /payments/{id}. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Situacao(String status, Boolean deleted) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record EventoAsaas(String id, String event, Cobranca payment, TransferenciaAsaas transfer) {
+    record EventoAsaas(String id, String event, Cobranca payment, TransferenciaAsaas transfer,
+                       Detalhes additionalInfo) {
         @JsonIgnoreProperties(ignoreUnknown = true)
-        record Cobranca(String id, BigDecimal value) {
+        record Cobranca(String id, BigDecimal value, List<Estorno> refunds) {
+        }
+
+        @JsonIgnoreProperties(ignoreUnknown = true)
+        record Detalhes(String denialReason) {
         }
     }
 }

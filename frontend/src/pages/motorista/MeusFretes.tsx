@@ -89,7 +89,7 @@ function SeuDinheiro({ dados }: { dados: Dados }) {
   let aReceber = 0
   let parado = 0
   for (const p of dados.pagamentos) {
-    if (p.status === 'RETIDO') aReceber += p.valorTotal
+    if (p.status === 'RETIDO') aReceber += p.valorAdiantamento + p.valorSaldo
     if (p.status === 'ADIANTAMENTO_LIBERADO') {
       if (p.saldoBloqueado) parado += p.valorSaldo
       else aReceber += p.valorSaldo

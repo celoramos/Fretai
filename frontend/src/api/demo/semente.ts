@@ -271,7 +271,8 @@ export const pagamentos: Pagamento[] = [
   { ...pagamento('f14', 380, 30, 'ADIANTAMENTO_LIBERADO'), pagoEm: iso(-4.4), adiantamentoLiberadoEm: iso(-1), saldoLiberavelApos: iso(0.7) },
   { ...pagamento('f16', 680, 30, 'ADIANTAMENTO_LIBERADO'), pagoEm: iso(-2.4), adiantamentoLiberadoEm: iso(-0.1) },
   { ...pagamento('f17', 260, 30, 'LIBERADO'), pagoEm: iso(-15.4), adiantamentoLiberadoEm: iso(-14.5), saldoLiberadoEm: iso(-13) },
-  { ...pagamento('f20', 3200, 40, 'LIBERADO'), pagoEm: iso(-8.4), adiantamentoLiberadoEm: iso(-7), saldoLiberadoEm: iso(-5) },
+  // Contestação procedente: do saldo de R$ 1.920, R$ 420 voltam para a empresa, e esse Pix está parado.
+  { ...pagamento('f20', 3200, 40, 'LIBERADO'), valorSaldo: 1500, valorDevolucao: 420, pagoEm: iso(-8.4), adiantamentoLiberadoEm: iso(-7), saldoLiberadoEm: iso(-5) },
   { ...pagamento('f21', 4100, 30, 'LIBERADO'), pagoEm: iso(-43.9), adiantamentoLiberadoEm: iso(-42), saldoLiberadoEm: iso(-40) },
   // Cancelado antes da saída: o Pix voltou para a empresa e nada foi para o motorista.
   { ...pagamento('f22', 6800, 30, 'ESTORNADO'), pagoEm: iso(-18.8), estornadoEm: iso(-18) },
@@ -282,10 +283,10 @@ export const pagamentos: Pagamento[] = [
 export function pagamento(freteId: string, total: number, adiant: number, status: Pagamento['status']): Pagamento {
   const adiantamento = Math.round(total * adiant) / 100
   return {
-    id: `pg-${freteId}`, freteId, status, valorTotal: total, valorAdiantamento: adiantamento, valorSaldo: total - adiantamento,
+    id: `pg-${freteId}`, freteId, status, valorTotal: total, valorAdiantamento: adiantamento, valorSaldo: total - adiantamento, valorDevolucao: 0,
     gateway: 'FAKE', cobrancaId: `cob_${freteId}`, pixCopiaECola: null, pixQrCodeBase64: null, vencimento: iso(1),
     pagoEm: status === 'PENDENTE' ? null : iso(-1.5), adiantamentoLiberadoEm: ['ADIANTAMENTO_LIBERADO', 'LIBERADO'].includes(status) ? iso(-1) : null,
-    saldoLiberavelApos: null, saldoBloqueado: false, saldoLiberadoEm: status === 'LIBERADO' ? iso(-7) : null, estornadoEm: null,
+    saldoLiberavelApos: null, saldoBloqueado: false, saldoLiberadoEm: status === 'LIBERADO' ? iso(-7) : null, devolvidoEm: null, estornadoEm: null,
   }
 }
 
@@ -305,7 +306,9 @@ export const eventos: Record<string, EventoFrete[]> = {
   f18: [ev(null, 'PUBLICADO', 'CLIENTE', -9), { ...ev('PUBLICADO', 'CANCELADO', 'CLIENTE', -8.8), observacao: 'Vou mudar a data' }],
   f19: [ev(null, 'PUBLICADO', 'EMPRESA', -0.4)],
   f20: [ev(null, 'PUBLICADO', 'EMPRESA', -9), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -8.8), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -8.5),
-    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -7), { ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -6), observacao: 'Canhoto digital: recebido por Sérgio Nunes.' }, ev('ENTREGUE', 'PAGO', null, -5)],
+    ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -7), { ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -6), observacao: 'Canhoto digital: recebido por Sérgio Nunes.' },
+    { ...ev('ENTREGUE', 'ENTREGUE', 'ADMIN', -5.1), observacao: 'Contestação procedente. Do saldo, R$ 1.500,00 para o motorista e R$ 420,00 de volta para quem contratou.' },
+    ev('ENTREGUE', 'PAGO', null, -5)],
   f21: [ev(null, 'PUBLICADO', 'EMPRESA', -45), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -44.5), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -44),
     ev('ACEITO', 'EM_TRANSITO', 'MOTORISTA', -42), { ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', -41), observacao: 'Canhoto digital: recebido por Débora Lins.' }, ev('ENTREGUE', 'PAGO', null, -40)],
   f22: [ev(null, 'PUBLICADO', 'EMPRESA', -20), ev('PUBLICADO', 'PROPOSTA_ENVIADA', 'MOTORISTA', -19.5), ev('PROPOSTA_ENVIADA', 'ACEITO', 'EMPRESA', -19),

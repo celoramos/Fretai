@@ -1,12 +1,24 @@
 /** O que só o administrador faz: documentos, contestações e o piso ANTT. */
+import type { Frete, Pagamento } from '../../tipos'
 import { dataDaqui, documentos, semUrl } from '../cadastros'
 import { rotuloDocumento, temValidade } from '../../../documento'
+import { reaisCentavos } from '../../../formato'
 import { soAdmin } from '../contas'
 import { canhotos } from '../entrega'
 import { coeficientes } from '../regras'
 import { invalido, json, problema } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
-import { fretes, iso, pagamentos, perfisMotorista, registrar } from '../semente'
+import { ev, eventos, fretes, iso, pagamentos, perfisMotorista, registrar } from '../semente'
+
+/** A regra da API (Pagamento.dividirSaldo): o que não vai para o motorista volta para quem contratou. */
+function dividirSaldo(pg: Pagamento, f: Frete, parte: number) {
+  if (!(parte >= 0 && parte <= pg.valorSaldo)) return problema(422, 'Regra de negócio', `O saldo guardado é de R$ ${reaisCentavos(pg.valorSaldo)}: não dá para mandar mais que isso ao motorista.`)
+  const devolucao = Math.round((pg.valorSaldo - parte) * 100) / 100
+  Object.assign(pg, { valorSaldo: parte, valorDevolucao: devolucao, devolvidoEm: devolucao > 0 ? iso(0) : null })
+  ;(eventos[f.id] ??= []).push({ ...ev(f.status, f.status, 'ADMIN', 0),
+    observacao: `Contestação procedente. Do saldo, R$ ${reaisCentavos(parte)} para o motorista e R$ ${reaisCentavos(devolucao)} de volta para quem contratou.` })
+  return null
+}
 
 /** A regra da API (Documento.verificar): quem vence pede a validade, e vencido não se verifica. */
 function validadeRecusada(tipo: string, validoAte: string | null) {
@@ -70,11 +82,13 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
       const c = canhotos[m[1]]
       if (!c) return problema(404, 'Recurso não encontrado', 'Este frete ainda não tem canhoto.')
       if (b.resolucao !== 'ENTREGA_CONFIRMADA' && b.resolucao !== 'CONTESTACAO_PROCEDENTE') return invalido({ resolucao: 'Informe a resolução.' })
-      c.resolucao = b.resolucao
-      // Confirmada, o saldo destrava; a janela de contestação já passou, então ele sai na hora, como na API.
       const pg = pagamentos.find((x) => x.freteId === c.freteId)
       const f = fretes.find((x) => x.id === c.freteId)
-      if (b.resolucao === 'ENTREGA_CONFIRMADA' && pg && f) {
+      const recusa = b.resolucao === 'CONTESTACAO_PROCEDENTE' && pg && f ? dividirSaldo(pg, f, Number(b.valorMotorista ?? Number.NaN)) : null
+      if (recusa) return recusa
+      c.resolucao = b.resolucao
+      // Decidida, o saldo destrava; a janela de contestação já passou, então ele sai na hora. Na API, em até 5 minutos.
+      if (pg && f) {
         Object.assign(pg, { saldoBloqueado: false, status: 'LIBERADO', saldoLiberadoEm: iso(0) })
         registrar(f.id, f.status, 'PAGO', null)
         Object.assign(f, { status: 'PAGO', pagoEm: iso(0) })

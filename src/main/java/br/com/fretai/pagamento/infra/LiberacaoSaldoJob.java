@@ -30,6 +30,9 @@ class LiberacaoSaldoJob {
         for (UUID id : pagamentoService.estornosPendentes()) {
             tentar(() -> pagamentoService.retentarEstorno(id), "devolver o valor", id);
         }
+        for (UUID id : pagamentoService.devolucoesPendentes()) {
+            tentar(() -> pagamentoService.devolverAoContratante(id), "devolver a parte de quem contratou", id);
+        }
         for (UUID id : pagamentoService.adiantamentosPendentes()) {
             tentar(() -> pagamentoService.retentarAdiantamento(id), "liberar o adiantamento", id);
         }

@@ -32,7 +32,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Manda ao motorista a parte dele, uma vez só. O perigo é o Pix sair e o Fretaí não ficar sabendo (a resposta se
+ * Manda a cada um a parte dele, uma vez só: ao motorista o adiantamento e o saldo; a quem contratou, o que uma
+ * contestação procedente mandou devolver. O perigo é o Pix sair e o Fretaí não ficar sabendo (a resposta se
  * perde, o banco recusa a gravação, a aplicação cai) e mandar outro na rodada seguinte. Por isso são três passos, com
  * o PSP fora de transação:
  * <ol>
@@ -45,9 +46,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * O PSP aceitar o pedido não é o Pix chegar: isso ele avisa depois, pelo webhook ({@link #receberAviso}).
  */
 @Component
-class RepasseAoMotorista {
+class RepasseDoPagamento {
 
-    private static final Logger log = LoggerFactory.getLogger(RepasseAoMotorista.class);
+    private static final Logger log = LoggerFactory.getLogger(RepasseDoPagamento.class);
 
     /**
      * Um envio mais novo que isso pode estar no meio do caminho, noutra thread ou noutra máquina. Fica bem acima do
@@ -63,7 +64,7 @@ class RepasseAoMotorista {
     private final ApplicationEventPublisher eventos;
     private final TransactionTemplate transacao;
 
-    RepasseAoMotorista(PagamentoRepository pagamentoRepository, RepasseRepository repasseRepository,
+    RepasseDoPagamento(PagamentoRepository pagamentoRepository, RepasseRepository repasseRepository,
                        FreteRepository freteRepository, OcorrenciaRepository ocorrenciaRepository,
                        GatewayPagamento gateway, ApplicationEventPublisher eventos,
                        PlatformTransactionManager transacoes) {
@@ -92,8 +93,7 @@ class RepasseAoMotorista {
             return true;
         }
         if (envio.situacao() == Situacao.RETOMADA) {
-            Optional<GatewayPagamento.TransferenciaNoPsp> jaSaiu =
-                    gateway.buscarTransferencia(envio.pix().referencia(), envio.criadoEm());
+            Optional<GatewayPagamento.TransferenciaNoPsp> jaSaiu = procurar(envio);
             if (jaSaiu.isPresent()) {
                 return transacao.execute(status -> registrar(envio, jaSaiu.get()));
             }
@@ -101,12 +101,12 @@ class RepasseAoMotorista {
                 return false;
             }
         }
-        GatewayPagamento.TransferenciaNoPsp transferencia = transferir(envio.pix());
+        GatewayPagamento.TransferenciaNoPsp transferencia = mandar(envio);
         return transacao.execute(status -> registrar(envio, transferencia));
     }
 
     /**
-     * Um administrador mandou sair o Pix que tinha parado, agora para a chave atual do motorista. Abre uma rodada nova
+     * Um administrador mandou sair o Pix que tinha parado; se é do motorista, agora para a chave atual dele. Abre uma rodada nova
      * de tentativas. Se o PSP não responder, o envio fica aberto e o job retoma, sem ninguém precisar clicar de novo.
      *
      * @return como ficou o Pix que saiu daqui
@@ -114,7 +114,7 @@ class RepasseAoMotorista {
     Repasse reenviar(UUID repasseId, Autor quem) {
         Envio envio = transacao.execute(status -> prepararReenvio(repasseId, quem));
         try {
-            GatewayPagamento.TransferenciaNoPsp transferencia = transferir(envio.pix());
+            GatewayPagamento.TransferenciaNoPsp transferencia = mandar(envio);
             transacao.execute(status -> registrar(envio, transferencia));
         } catch (ServicoExternoIndisponivelException e) {
             log.warn("O PSP não respondeu ao reenvio do Pix {}; o job retoma.", envio.repasseId(), e);
@@ -137,19 +137,34 @@ class RepasseAoMotorista {
             throw new RegraNegocioException(
                     "O saldo está guardado por uma contestação ou ocorrência. Resolva antes de reenviar.");
         }
-        boolean chaveNova = pagamento.usarChaveAtualDoMotorista();
-        pagamento.getFrete().anotar(quem, "Pix do " + parcela.name().toLowerCase(Locale.ROOT)
-                + " reenviado pelo suporte" + (chaveNova ? ", para a chave Pix nova do motorista." : "."));
+        if (parcela == Parcela.DEVOLUCAO) {
+            pagamento.getFrete().anotar(quem, "Devolução para quem contratou reenviada pelo suporte.");
+        } else {
+            boolean chaveNova = pagamento.usarChaveAtualDoMotorista();
+            pagamento.getFrete().anotar(quem, "Pix do " + parcela.name().toLowerCase(Locale.ROOT)
+                    + " reenviado pelo suporte" + (chaveNova ? ", para a chave Pix nova do motorista." : "."));
+        }
         return Envio.de(repasseRepository.save(
                 new Repasse(pagamento, parcela, parado.getTentativa() + 1, Instant.now())), Situacao.NOVO);
     }
 
+    private Optional<GatewayPagamento.TransferenciaNoPsp> procurar(Envio envio) {
+        return envio.devolucao() != null
+                ? gateway.buscarDevolucao(envio.devolucao().cobrancaId(), envio.devolucao().referencia())
+                : gateway.buscarTransferencia(envio.pix().referencia(), envio.criadoEm());
+    }
+
     /** Recusado na hora é uma falha como a que o PSP avisa depois: conta como tentativa e guarda o motivo. */
-    private GatewayPagamento.TransferenciaNoPsp transferir(GatewayPagamento.Transferencia pix) {
+    private GatewayPagamento.TransferenciaNoPsp mandar(Envio envio) {
+        String referencia = envio.repasseId().toString();
         try {
-            return new GatewayPagamento.TransferenciaNoPsp(gateway.transferirPix(pix), pix.referencia(), false, null);
+            if (envio.devolucao() != null) {
+                gateway.devolver(envio.devolucao());
+                return new GatewayPagamento.TransferenciaNoPsp(null, referencia, false, null);
+            }
+            return new GatewayPagamento.TransferenciaNoPsp(gateway.transferirPix(envio.pix()), referencia, false, null);
         } catch (TransferenciaRecusadaException e) {
-            return new GatewayPagamento.TransferenciaNoPsp(null, pix.referencia(), true, e.getMessage());
+            return new GatewayPagamento.TransferenciaNoPsp(null, referencia, true, e.getMessage());
         }
     }
 
@@ -160,7 +175,8 @@ class RepasseAoMotorista {
         UUID referencia = comoUuid(transferencia.referencia());
         Optional<UUID> pagamentoId = repasseRepository.pagamentoDaTransferencia(transferencia.id(), referencia);
         if (pagamentoId.isEmpty()) {
-            log.warn("Aviso de uma transferência que não é de nenhum repasse: {}", transferencia.id());
+            log.warn("Aviso de uma transferência que não é de nenhum repasse: {} (referência {})", transferencia.id(),
+                    transferencia.referencia());
             return;
         }
         Pagamento pagamento = travar(pagamentoId.get());
@@ -276,7 +292,7 @@ class RepasseAoMotorista {
         } else if (repasse.esgotouARodada()) {
             log.error("O Pix {} ({}, tentativa {}) do frete {} falhou e ficou parado: reenviar pelo painel. Motivo: {}",
                     transferencia.id(), repasse.getParcela(), repasse.getTentativa(), freteId, repasse.getMotivoFalha());
-            eventos.publishEvent(new EventosPagamento.RepasseParado(freteId, repasse.getValor()));
+            eventos.publishEvent(new EventosPagamento.RepasseParado(freteId, repasse.getParcela(), repasse.getValor()));
         } else {
             log.warn("O Pix {} ({}, tentativa {}) do frete {} falhou; o job manda outro. Motivo: {}", transferencia.id(),
                     repasse.getParcela(), repasse.getTentativa(), freteId, repasse.getMotivoFalha());
@@ -298,15 +314,19 @@ class RepasseAoMotorista {
             return pagamento.saldoPodeSair(Instant.now())
                     && !ocorrenciaRepository.existsByFreteIdAndResolvidaEmIsNull(freteId);
         }
-        if (pagamento.getStatus() == StatusPagamento.PENDENTE) {
+        if (parcela == Parcela.ADIANTAMENTO && pagamento.getStatus() == StatusPagamento.PENDENTE) {
             log.warn("Frete {} saiu sem o pagamento confirmado.", freteId);
         }
-        return pagamento.aguarda(Parcela.ADIANTAMENTO);
+        return pagamento.aguarda(parcela);
     }
 
-    /** @param transferenciaId nulo quando a parcela é zero (nada a transferir) */
+    /** @param transferenciaId nulo quando a parcela é zero (nada a transferir) e na devolução */
     private void concluir(Pagamento pagamento, Parcela parcela, String transferenciaId) {
         Frete frete = pagamento.getFrete();
+        if (parcela == Parcela.DEVOLUCAO) {
+            pagamento.registrarDevolucao();
+            return;
+        }
         if (parcela == Parcela.ADIANTAMENTO) {
             pagamento.registrarAdiantamento(transferenciaId);
             eventos.publishEvent(new EventosPagamento.AdiantamentoLiberado(frete.getId(),
@@ -326,21 +346,33 @@ class RepasseAoMotorista {
 
     private enum Situacao {NADA_A_FAZER, CONCLUIDO, NOVO, RETOMADA}
 
-    /** O que o segundo passo precisa saber, já fora da transação que leu. */
+    /**
+     * O que o segundo passo precisa saber, já fora da transação que leu.
+     *
+     * @param pix       a transferência ao motorista; nulo se é devolução
+     * @param devolucao nulo se é Pix ao motorista
+     */
     private record Envio(Situacao situacao, UUID pagamentoId, UUID repasseId, Instant criadoEm, Instant assumidoEm,
-                         GatewayPagamento.Transferencia pix) {
+                         GatewayPagamento.Transferencia pix, GatewayPagamento.Devolucao devolucao) {
 
         static Envio sem(Situacao situacao) {
-            return new Envio(situacao, null, null, null, null, null);
+            return new Envio(situacao, null, null, null, null, null, null);
         }
 
         static Envio de(Repasse repasse, Situacao situacao) {
             Pagamento pagamento = repasse.getPagamento();
-            String parte = repasse.getParcela() == Parcela.ADIANTAMENTO ? "Adiantamento" : "Saldo";
+            String referencia = repasse.getId().toString();
+            GatewayPagamento.Transferencia pix = null;
+            GatewayPagamento.Devolucao devolucao = null;
+            if (repasse.getParcela() == Parcela.DEVOLUCAO) {
+                devolucao = new GatewayPagamento.Devolucao(referencia, pagamento.getCobrancaId(), repasse.getValor());
+            } else {
+                String parte = repasse.getParcela() == Parcela.ADIANTAMENTO ? "Adiantamento" : "Saldo";
+                pix = new GatewayPagamento.Transferencia(referencia, repasse.getValor(),
+                        pagamento.chavePixParaTransferir(), parte + " do frete " + pagamento.getFrete().getId());
+            }
             return new Envio(situacao, pagamento.getId(), repasse.getId(), repasse.getCriadoEm(),
-                    repasse.getTentadoEm(), new GatewayPagamento.Transferencia(repasse.getId().toString(),
-                    repasse.getValor(), pagamento.chavePixParaTransferir(),
-                    parte + " do frete " + pagamento.getFrete().getId()));
+                    repasse.getTentadoEm(), pix, devolucao);
         }
     }
 }
