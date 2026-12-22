@@ -25,6 +25,7 @@ public interface GatewayPagamento {
      * Uma exceção não garante que o Pix não saiu: a resposta pode ter se perdido. Antes de repetir, pergunte com
      * {@link #buscarTransferencia}.
      *
+     * @throws TransferenciaRecusadaException se o PSP respondeu que não vai fazer: aí é certo que não saiu
      * @return id da transferência no PSP
      */
     String transferirPix(Transferencia transferencia);

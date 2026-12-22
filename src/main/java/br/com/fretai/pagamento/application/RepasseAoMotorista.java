@@ -14,6 +14,7 @@ import br.com.fretai.pagamento.domain.Repasse;
 import br.com.fretai.pagamento.domain.RepasseRepository;
 import br.com.fretai.pagamento.domain.StatusPagamento;
 import br.com.fretai.pagamento.domain.StatusRepasse;
+import br.com.fretai.pagamento.domain.TransferenciaRecusadaException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import java.time.Duration;
 import java.time.Instant;
@@ -100,9 +101,17 @@ class RepasseAoMotorista {
                 return false;
             }
         }
-        String transferenciaId = gateway.transferirPix(envio.pix());
-        return transacao.execute(status -> registrar(envio, new GatewayPagamento.TransferenciaNoPsp(transferenciaId,
-                envio.pix().referencia(), false, null)));
+        GatewayPagamento.TransferenciaNoPsp transferencia = transferir(envio.pix());
+        return transacao.execute(status -> registrar(envio, transferencia));
+    }
+
+    /** Recusado na hora é uma falha como a que o PSP avisa depois: conta como tentativa e guarda o motivo. */
+    private GatewayPagamento.TransferenciaNoPsp transferir(GatewayPagamento.Transferencia pix) {
+        try {
+            return new GatewayPagamento.TransferenciaNoPsp(gateway.transferirPix(pix), pix.referencia(), false, null);
+        } catch (TransferenciaRecusadaException e) {
+            return new GatewayPagamento.TransferenciaNoPsp(null, pix.referencia(), true, e.getMessage());
+        }
     }
 
     /**

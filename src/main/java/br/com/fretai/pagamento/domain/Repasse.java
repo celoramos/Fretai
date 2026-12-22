@@ -102,7 +102,10 @@ public class Repasse {
         this.status = StatusRepasse.CONCLUIDO;
     }
 
-    /** @param motivo o que o PSP disse; pode vir nulo, e pode ter dado pessoal: não vai para tela nenhuma */
+    /**
+     * @param transferenciaId nulo se o PSP recusou o pedido na hora
+     * @param motivo          o que o PSP disse; pode vir nulo, e pode ter dado pessoal: não vai para a trilha do frete
+     */
     public void registrarFalha(String transferenciaId, String motivo) {
         if (status != StatusRepasse.EM_ENVIO && status != StatusRepasse.ENVIADO) {
             throw new IllegalStateException("Este repasse já terminou. (status atual: " + status + ")");

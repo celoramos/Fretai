@@ -1,6 +1,7 @@
 package br.com.fretai.pagamento.infra;
 
 import br.com.fretai.pagamento.domain.GatewayPagamento;
+import br.com.fretai.pagamento.domain.TransferenciaRecusadaException;
 import br.com.fretai.pagamento.domain.WebhookInvalidoException;
 import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -54,6 +55,7 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     /** Referências das transferências que o banco do motorista recusou. */
     private final Set<String> recusadas = ConcurrentHashMap.newKeySet();
     private volatile boolean foraDoAr;
+    private volatile String recusaNaHora;
     private volatile Runnable depoisDeTransferir = () -> {};
     private volatile Runnable depoisDeBuscar = () -> {};
     private volatile Duration demora = Duration.ZERO;
@@ -82,6 +84,9 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     @Override
     public String transferirPix(Transferencia transferencia) {
         exigirNoAr();
+        if (recusaNaHora != null) {
+            throw new TransferenciaRecusadaException(recusaNaHora);
+        }
         transferencias.add(transferencia);
         String id = "fake_trf_" + UUID.randomUUID();
         idsDeTransferencia.put(transferencia.referencia(), id);
@@ -101,6 +106,11 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     /** Para os testes: esta transferência foi aceita e não chegou ao motorista. */
     public void recusar(String referencia) {
         recusadas.add(referencia);
+    }
+
+    /** Para os testes: daqui em diante o PSP recusa os pedidos de transferência com este motivo (nulo volta ao normal). */
+    public void recusarNaHora(String motivo) {
+        this.recusaNaHora = motivo;
     }
 
     @Override

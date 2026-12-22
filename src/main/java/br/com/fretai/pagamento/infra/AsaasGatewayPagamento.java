@@ -1,6 +1,7 @@
 package br.com.fretai.pagamento.infra;
 
 import br.com.fretai.pagamento.domain.GatewayPagamento;
+import br.com.fretai.pagamento.domain.TransferenciaRecusadaException;
 import br.com.fretai.pagamento.domain.WebhookInvalidoException;
 import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
 import br.com.fretai.shared.infra.RestClients;
@@ -23,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.core.JacksonException;
@@ -111,13 +113,32 @@ class AsaasGatewayPagamento implements GatewayPagamento {
 
     @Override
     public String transferirPix(Transferencia t) {
-        return chamar(() -> api.post().uri("/transfers").body(Map.of(
-                        "value", t.valor(),
-                        "pixAddressKey", t.chavePix(),
-                        "pixAddressKeyType", tipoChave(t.chavePix()),
-                        "description", t.descricao(),
-                        "externalReference", t.referencia()))
-                .retrieve().body(Id.class)).id();
+        return chamar(() -> pedirTransferencia(t)).id();
+    }
+
+    /** O 400 é a resposta dele ao pedido, e não falta de resposta: tratar igual faria o job insistir para sempre. */
+    private Id pedirTransferencia(Transferencia t) {
+        try {
+            return api.post().uri("/transfers").body(Map.of(
+                            "value", t.valor(),
+                            "pixAddressKey", t.chavePix(),
+                            "pixAddressKeyType", tipoChave(t.chavePix()),
+                            "description", t.descricao(),
+                            "externalReference", t.referencia()))
+                    .retrieve().body(Id.class);
+        } catch (HttpClientErrorException.BadRequest e) {
+            throw new TransferenciaRecusadaException(motivo(e));
+        }
+    }
+
+    private String motivo(HttpClientErrorException recusa) {
+        try {
+            Erros erros = json.readValue(recusa.getResponseBodyAsString(StandardCharsets.UTF_8), Erros.class);
+            return erros == null || erros.errors() == null || erros.errors().isEmpty() ? null
+                    : erros.errors().getFirst().description();
+        } catch (JacksonException e) {
+            return null;
+        }
     }
 
     /**
@@ -229,6 +250,13 @@ class AsaasGatewayPagamento implements GatewayPagamento {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Id(String id) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Erros(List<Erro> errors) {
+        @JsonIgnoreProperties(ignoreUnknown = true)
+        record Erro(String description) {
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -1,6 +1,7 @@
 package br.com.fretai.pagamento.infra;
 
 import br.com.fretai.pagamento.domain.GatewayPagamento;
+import br.com.fretai.pagamento.domain.TransferenciaRecusadaException;
 import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
 import br.com.fretai.support.ServidorHttpFalso;
 import java.math.BigDecimal;
@@ -19,6 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -89,6 +91,35 @@ class AsaasGatewayPagamentoTest {
         servidor.responder(500, "{}");
 
         assertThrows(ServicoExternoIndisponivelException.class, () -> asaas().estornar("pay_1"));
+    }
+
+    @Test
+    @DisplayName("Transferência recusada na hora (400): o dinheiro não saiu, e o motivo vem junto")
+    void transferenciaRecusada() {
+        servidor.responder(400, """
+                {"errors": [{"code": "invalid_action", "description": "A chave informada não foi encontrada."}]}""");
+
+        TransferenciaRecusadaException recusa = assertThrows(TransferenciaRecusadaException.class,
+                () -> asaas().transferirPix(pix()));
+
+        assertEquals("A chave informada não foi encontrada.", recusa.getMessage());
+    }
+
+    @Test
+    @DisplayName("Recusa sem explicação ainda é recusa")
+    void transferenciaRecusadaSemMotivo() {
+        servidor.responder(400, "<html>Bad Request</html>");
+
+        assertNull(assertThrows(TransferenciaRecusadaException.class, () -> asaas().transferirPix(pix())).getMessage());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(ints = {401, 403, 429, 500, 503})
+    @DisplayName("Chave da API errada, limite de pedidos ou Asaas fora do ar não são recusa: o Pix pode ir depois")
+    void transferenciaSemResposta(int status) {
+        servidor.responder(status, "{}");
+
+        assertThrows(ServicoExternoIndisponivelException.class, () -> asaas().transferirPix(pix()));
     }
 
     @Test
@@ -198,6 +229,10 @@ class AsaasGatewayPagamentoTest {
                 {"id": "evt_1", "event": "%s", "transfer": {"id": "tra_1", "value": 60.00,
                  "externalReference": "ref-1", "failReason": "Conta encerrada"}}""".formatted(evento),
                 Map.of("asaas-access-token", "token-do-webhook"));
+    }
+
+    private static GatewayPagamento.Transferencia pix() {
+        return new GatewayPagamento.Transferencia("ref-1", new BigDecimal("100.00"), "a@b.com", "Saldo do frete");
     }
 
     private static String transferencias(boolean temMais, String itens) {
