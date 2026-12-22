@@ -542,6 +542,30 @@ class PagamentoIntegrationTest {
         assertFalse(pagamentoService.liberarSaldo(pagamentoId));
     }
 
+    @Test
+    @DisplayName("Pix menor que o combinado não garante o frete")
+    void pixMenorNaoGaranteOFrete() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        cobrar(freteId);
+
+        receber(webhookComValor(cobrancaDoPsp(freteId), "9999.99"));
+
+        mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(motorista))
+                .andExpect(jsonPath("$.status").value("PENDENTE"));
+    }
+
+    @Test
+    @DisplayName("Pix acima do combinado (pago com juros, por exemplo) garante o frete")
+    void pixMaiorGaranteOFrete() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        cobrar(freteId);
+
+        receber(webhookComValor(cobrancaDoPsp(freteId), "10010.00"));
+
+        mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(motorista))
+                .andExpect(jsonPath("$.status").value("RETIDO"));
+    }
+
     // ---------- auxiliares ----------
 
     private ResultActions contestar(String freteId) throws Exception {
@@ -598,6 +622,12 @@ class PagamentoIntegrationTest {
     private String cobrancaDoPsp(String freteId) throws Exception {
         return JsonPath.read(mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa))
                 .andReturn().getResponse().getContentAsString(), "$.cobrancaId");
+    }
+
+    private static String webhookComValor(String cobrancaId, String valor) {
+        return """
+                {"idEvento": "evt-%s", "tipo": "PAGAMENTO_CONFIRMADO", "cobrancaId": "%s", "valor": %s}"""
+                .formatted(UUID.randomUUID(), cobrancaId, valor);
     }
 
     private static String webhook(String idEvento, String cobrancaId) {

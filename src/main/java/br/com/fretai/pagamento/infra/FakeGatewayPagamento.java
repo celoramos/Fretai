@@ -4,6 +4,7 @@ import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.pagamento.domain.WebhookInvalidoException;
 import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
@@ -25,7 +26,8 @@ import tools.jackson.databind.json.JsonMapper;
  * dinheiro, nenhuma chave, nenhuma rede.
  *
  * Para simular o Pix caindo, mande ao webhook (cabeçalho X-Webhook-Token):
- * <pre>{"idEvento": "evt-1", "tipo": "PAGAMENTO_CONFIRMADO", "cobrancaId": "fake_cob_..."}</pre>
+ * <pre>{"idEvento": "evt-1", "tipo": "PAGAMENTO_CONFIRMADO", "cobrancaId": "fake_cob_...", "valor": 180.00}</pre>
+ * Sem {@code valor}, vale o da cobrança. Depois de reiniciar a aplicação, as cobranças antigas precisam dele.
  */
 @Component
 // Só quando pedido: em dev ou test, e nunca junto do Asaas. Antes valia em todo profile que não fosse
@@ -37,7 +39,8 @@ public class FakeGatewayPagamento implements GatewayPagamento {
 
     private final JsonMapper json;
     private final byte[] tokenWebhook;
-    private final Set<String> cobrancas = ConcurrentHashMap.newKeySet();
+    /** Id da cobrança → valor. */
+    private final Map<String, BigDecimal> cobrancas = new ConcurrentHashMap<>();
     private final Set<String> estornadas = ConcurrentHashMap.newKeySet();
     private final List<Transferencia> transferencias = new CopyOnWriteArrayList<>();
     private volatile boolean foraDoAr;
@@ -56,7 +59,7 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     public CobrancaPix criarCobrancaPix(NovaCobranca cobranca) {
         exigirNoAr();
         String id = "fake_cob_" + UUID.randomUUID();
-        cobrancas.add(id);
+        cobrancas.put(id, cobranca.valor());
         String copiaECola = "00020126FAKE" + cobranca.referencia() + "5204000053039865406" + cobranca.valor();
         return new CobrancaPix(id, copiaECola,
                 Base64.getEncoder().encodeToString(copiaECola.getBytes(StandardCharsets.UTF_8)));
@@ -90,7 +93,8 @@ public class FakeGatewayPagamento implements GatewayPagamento {
         if (evento.idEvento() == null || evento.cobrancaId() == null || evento.tipo() == null) {
             throw new IllegalArgumentException("Webhook incompleto: idEvento, tipo e cobrancaId são obrigatórios.");
         }
-        return Optional.of(new NotificacaoPagamento(evento.idEvento(), evento.tipo(), evento.cobrancaId()));
+        BigDecimal valor = evento.valor() != null ? evento.valor() : cobrancas.get(evento.cobrancaId());
+        return Optional.of(new NotificacaoPagamento(evento.idEvento(), evento.tipo(), evento.cobrancaId(), valor));
     }
 
     /**
@@ -118,6 +122,6 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record EventoFake(String idEvento, TipoNotificacao tipo, String cobrancaId) {
+    record EventoFake(String idEvento, TipoNotificacao tipo, String cobrancaId, BigDecimal valor) {
     }
 }

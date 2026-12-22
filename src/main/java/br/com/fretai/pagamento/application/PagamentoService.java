@@ -136,6 +136,12 @@ public class PagamentoService {
         Pagamento pagamento = encontrado.get();
         if (notificacao.tipo() == GatewayPagamento.TipoNotificacao.PAGAMENTO_CONFIRMADO) {
             if (pagamento.getStatus() == StatusPagamento.PENDENTE) {
+                if (!pagamento.cobertoPor(notificacao.valor())) {
+                    log.error("A cobrança {} do frete {} foi paga com {} em vez de {}; o frete não foi garantido: conferir à mão.",
+                            pagamento.getCobrancaId(), pagamento.getFrete().getId(), notificacao.valor(),
+                            pagamento.getValorTotal());
+                    return;
+                }
                 pagamento.confirmarRecebimento(Instant.now());
                 if (pagamento.getFrete().getStatus() == StatusFrete.CANCELADO) {
                     // A cobrança não pôde ser cancelada no PSP e foi paga depois: ninguém é avisado para

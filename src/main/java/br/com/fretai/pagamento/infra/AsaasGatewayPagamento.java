@@ -148,7 +148,8 @@ class AsaasGatewayPagamento implements GatewayPagamento {
             log.debug("Evento do Asaas ignorado: {}", evento.event());
             return Optional.empty();
         }
-        return Optional.of(new NotificacaoPagamento(evento.id(), tipo, evento.payment().id()));
+        return Optional.of(new NotificacaoPagamento(evento.id(), tipo, evento.payment().id(),
+                evento.payment().value()));
     }
 
     private static String tipoChave(String chave) {

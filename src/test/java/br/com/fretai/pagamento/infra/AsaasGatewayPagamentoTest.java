@@ -1,9 +1,12 @@
 package br.com.fretai.pagamento.infra;
 
+import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
 import br.com.fretai.support.ServidorHttpFalso;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** Contra um servidor local: confere as chamadas que saem, não o Asaas de verdade. */
-@DisplayName("Asaas: estorno de cobrança")
+@DisplayName("Asaas: o que sai e o que chega")
 class AsaasGatewayPagamentoTest {
 
     private final ServidorHttpFalso servidor = new ServidorHttpFalso();
@@ -81,6 +84,19 @@ class AsaasGatewayPagamentoTest {
         servidor.responder(500, "{}");
 
         assertThrows(ServicoExternoIndisponivelException.class, () -> asaas().estornar("pay_1"));
+    }
+
+    @Test
+    @DisplayName("O aviso de cobrança paga leva o valor, para conferir com o combinado")
+    void avisoDePagoLevaOValor() {
+        String corpo = """
+                {"id": "evt_1", "event": "PAYMENT_RECEIVED", "payment": {"id": "pay_1", "value": 99.90}}""";
+
+        GatewayPagamento.NotificacaoPagamento aviso = asaas()
+                .lerWebhook(corpo, Map.of("asaas-access-token", "token-do-webhook")).orElseThrow();
+
+        assertEquals("pay_1", aviso.cobrancaId());
+        assertEquals(0, new BigDecimal("99.90").compareTo(aviso.valor()));
     }
 
     private static String cobranca(String status, boolean excluida) {

@@ -142,6 +142,11 @@ public class Pagamento {
         this.criadoEm = Instant.now();
     }
 
+    /** O que caiu no PSP cobre o frete? Sem o valor não dá para saber, e o frete não é garantido por suposição. */
+    public boolean cobertoPor(BigDecimal valorPago) {
+        return valorPago != null && valorPago.compareTo(valorTotal) >= 0;
+    }
+
     /** Webhook do PSP: o Pix caiu. */
     public void confirmarRecebimento(Instant quando) {
         exigir(StatusPagamento.PENDENTE, "Pagamento não está aguardando confirmação.");

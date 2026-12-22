@@ -51,7 +51,10 @@ public interface GatewayPagamento {
 
     enum TipoNotificacao {PAGAMENTO_CONFIRMADO, PAGAMENTO_ESTORNADO}
 
-    /** @param idEvento chave de idempotência: o mesmo evento reenviado tem o mesmo id */
-    record NotificacaoPagamento(String idEvento, TipoNotificacao tipo, String cobrancaId) {
+    /**
+     * @param idEvento chave de idempotência: o mesmo evento reenviado tem o mesmo id
+     * @param valor    quanto o PSP diz que a cobrança vale; nulo se ele não disse
+     */
+    record NotificacaoPagamento(String idEvento, TipoNotificacao tipo, String cobrancaId, BigDecimal valor) {
     }
 }
