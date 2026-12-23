@@ -3,6 +3,7 @@ package br.com.fretai.frete.api;
 import br.com.fretai.endereco.domain.CepNaoEncontradoException;
 import br.com.fretai.frete.application.BuscaFreteService;
 import br.com.fretai.frete.application.FreteService;
+import br.com.fretai.frete.application.PreviaFreteService;
 import br.com.fretai.frete.application.PublicacaoFreteService;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
@@ -48,6 +49,9 @@ class FreteControllerTest {
 
     @MockitoBean
     private BuscaFreteService buscaFreteService;
+
+    @MockitoBean
+    private PreviaFreteService previaFreteService;
 
     private static final String PEDIDO_VALIDO = """
             {

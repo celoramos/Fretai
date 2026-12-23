@@ -335,7 +335,12 @@ public class Frete {
         if (candidato != null && candidato.getTipo() != null) {
             return candidato.getTipo().getEixosTipicos();
         }
-        return veiculosAceitos.stream().mapToInt(TipoVeiculo::getEixosTipicos).min().orElse(Veiculo.EIXOS_MINIMO);
+        return eixosDoMenorAceito(veiculosAceitos);
+    }
+
+    /** Vazio = qualquer caminhão, ou seja, o menor de todos. */
+    public static int eixosDoMenorAceito(Set<TipoVeiculo> aceitos) {
+        return aceitos.stream().mapToInt(TipoVeiculo::getEixosTipicos).min().orElse(Veiculo.EIXOS_MINIMO);
     }
 
     /** O que está em jogo: o valor acordado depois do aceite; antes, o anunciado (com adicional de feriado). */

@@ -3,6 +3,7 @@ package br.com.fretai;
 import br.com.fretai.calendario.domain.FeriadoGateway;
 import br.com.fretai.empresa.domain.DadosCnpj;
 import br.com.fretai.empresa.domain.EmpresaGateway;
+import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.endereco.domain.Endereco;
 import br.com.fretai.endereco.domain.EnderecoGateway;
 import br.com.fretai.endereco.domain.GeocodificacaoGateway;
@@ -12,8 +13,10 @@ import br.com.fretai.support.Login;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,8 +27,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -103,6 +109,65 @@ class PrecificacaoIntegrationTest {
                 .andExpect(jsonPath("$.preco.eixosConsiderados").value(5))
                 .andExpect(jsonPath("$.preco.coeficientesDeExemplo").value(false))
                 .andExpect(jsonPath("$.preco.abaixoDoPiso").value(false));
+    }
+
+    @Test
+    @DisplayName("Prévia: rota, distância e o mesmo piso do frete publicado, sem gravar nada")
+    void previa() throws Exception {
+        List<Boolean> emTransacao = new ArrayList<>();
+        when(geocodificacaoGateway.localizar(any(), any())).thenAnswer(i -> {
+            emTransacao.add(TransactionSynchronizationManager.isActualTransactionActive());
+            return Optional.of(new Coordenadas(-15.6, -56.1));
+        });
+
+        // Os mesmos 14.374,43 do teste de cima: entre carreta (5 eixos) e carreta LS (6), vale o menor.
+        mvc.perform(previaDe(empresaId).param("tipoCargaAntt", "GRANEL_SOLIDO")
+                        .param("veiculosAceitos", "CARRETA_LS", "CARRETA").with(empresa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.coleta.cidade").value("Cuiabá"))
+                .andExpect(jsonPath("$.coleta.uf").value("MT"))
+                .andExpect(jsonPath("$.entrega.cidade").value("Belém"))
+                .andExpect(jsonPath("$.distanciaKm").value(2000.0))
+                .andExpect(jsonPath("$.distanciaEstimada").value(false))
+                .andExpect(jsonPath("$.pisoMinimo").value(14374.43))
+                .andExpect(jsonPath("$.eixosConsiderados").value(5))
+                .andExpect(jsonPath("$.coeficientesDeExemplo").value(false));
+
+        // Qualquer caminhão: 2 eixos. 2000 × 4,0738 + 451,84 = 8.599,44.
+        mvc.perform(previaDe(empresaId).param("tipoCargaAntt", "CARGA_GERAL").with(empresa))
+                .andExpect(jsonPath("$.pisoMinimo").value(8599.44))
+                .andExpect(jsonPath("$.eixosConsiderados").value(2));
+
+        // O mapa é uma chamada externa: não pode segurar conexão do banco.
+        assertThat(emTransacao).isNotEmpty().containsOnly(false);
+    }
+
+    @Test
+    @DisplayName("Prévia de CEP que o mapa não acha: as cidades vêm, sem distância nem piso")
+    void previaSemMapa() throws Exception {
+        mvc.perform(previaDe(empresaId).param("tipoCargaAntt", "CARGA_GERAL").with(empresa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entrega.cidade").value("Belém"))
+                .andExpect(jsonPath("$.distanciaKm").doesNotExist())
+                .andExpect(jsonPath("$.pisoMinimo").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Prévia: só quem publica por aquela empresa, e com CEP inteiro")
+    void previaFechada() throws Exception {
+        mvc.perform(previaDe(empresaId).param("tipoCargaAntt", "CARGA_GERAL"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(previaDe(UUID.randomUUID().toString()).param("tipoCargaAntt", "CARGA_GERAL").with(empresa))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/fretes/empresa/{id}/previa", empresaId).with(empresa)
+                        .param("coletaCep", "7800").param("entregaCep", "66010-000").param("tipoCargaAntt", "CARGA_GERAL"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.coletaCep").exists());
+    }
+
+    private static MockHttpServletRequestBuilder previaDe(String empresaId) {
+        return get("/api/fretes/empresa/{id}/previa", empresaId)
+                .param("coletaCep", "78005-000").param("entregaCep", "66010-000");
     }
 
     @Test
