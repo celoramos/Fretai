@@ -148,6 +148,8 @@ fretai:
   pagamento:
     # Prazo do Pix gerado no aceite.
     prazo-cobranca: 2d
+    # A carga só sai com o Pix confirmado no PSP. O app já esconde o botão; aqui vale para qualquer chamada à API.
+    exigir-pix-na-saida: true
     # Depois do canhoto, quanto tempo o recebedor tem para contestar antes de o saldo sair.
     janela-contestacao: ${FRETAI_JANELA_CONTESTACAO:24h}
     # Com que frequência o job procura saldos prontos para liberar.

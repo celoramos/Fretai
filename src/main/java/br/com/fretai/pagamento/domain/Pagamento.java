@@ -34,6 +34,7 @@ import java.util.UUID;
  * </pre>
  *
  * O PSP também pode devolver o dinheiro por conta própria, em qualquer ponto: ver {@link #registrarEstornoDoPsp()}.
+ * E um Pix aceito por ele pode falhar depois, o que volta um passo: ver {@link #desfazerRepasse}.
  */
 @Entity
 public class Pagamento {
@@ -142,11 +143,25 @@ public class Pagamento {
         this.criadoEm = Instant.now();
     }
 
+    /** O que caiu no PSP cobre o frete? Sem o valor não dá para saber, e o frete não é garantido por suposição. */
+    public boolean cobertoPor(BigDecimal valorPago) {
+        return valorPago != null && valorPago.compareTo(valorTotal) >= 0;
+    }
+
     /** Webhook do PSP: o Pix caiu. */
     public void confirmarRecebimento(Instant quando) {
         exigir(StatusPagamento.PENDENTE, "Pagamento não está aguardando confirmação.");
         this.status = StatusPagamento.RETIDO;
         this.pagoEm = quando;
+    }
+
+    public BigDecimal valorDa(Parcela parcela) {
+        return parcela == Parcela.ADIANTAMENTO ? valorAdiantamento : valorSaldo;
+    }
+
+    /** Esta parcela é a próxima a sair? Para o saldo, não diz se já é a hora: ver {@link #saldoPodeSair}. */
+    public boolean aguarda(Parcela parcela) {
+        return status == (parcela == Parcela.ADIANTAMENTO ? StatusPagamento.RETIDO : StatusPagamento.ADIANTAMENTO_LIBERADO);
     }
 
     /** @param transferenciaId nulo quando o adiantamento combinado é zero (nada a transferir) */
@@ -192,6 +207,26 @@ public class Pagamento {
         this.status = StatusPagamento.LIBERADO;
         this.saldoTransferencia = transferenciaId;
         this.saldoLiberadoEm = Instant.now();
+    }
+
+    /**
+     * O Pix desta parcela não chegou ao motorista: ela volta a esperar a vez. Se o pagamento já tinha ido adiante
+     * (o saldo saiu, o PSP devolveu a cobrança), o estado fica, e {@link #aguarda} responde que não.
+     */
+    public void desfazerRepasse(Parcela parcela) {
+        if (parcela == Parcela.ADIANTAMENTO) {
+            this.adiantamentoTransferencia = null;
+            this.adiantamentoLiberadoEm = null;
+            if (status == StatusPagamento.ADIANTAMENTO_LIBERADO) {
+                this.status = StatusPagamento.RETIDO;
+            }
+            return;
+        }
+        this.saldoTransferencia = null;
+        this.saldoLiberadoEm = null;
+        if (status == StatusPagamento.LIBERADO) {
+            this.status = estornadoEm == null ? StatusPagamento.ADIANTAMENTO_LIBERADO : StatusPagamento.ESTORNADO;
+        }
     }
 
     /** Só antes da saída da carga: depois disso o adiantamento já foi para o motorista. */

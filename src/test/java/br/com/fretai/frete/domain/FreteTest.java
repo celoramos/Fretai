@@ -201,6 +201,24 @@ class FreteTest {
     }
 
     @Test
+    @DisplayName("Frete pago não é concluído de novo; só volta para ENTREGUE se o Pix do saldo falhar")
+    void pagoSoVoltaPeloPixQueFalhou() {
+        Frete frete = Fixtures.fretePendente();
+        frete.aceitarPeloValorAnunciado(Fixtures.motorista(CategoriaVeiculo.CAMINHAO), null, AUTOR);
+        frete.iniciarTransporte(AUTOR);
+        assertThrows(IllegalStateException.class, () -> frete.desfazerPagamento(AUTOR), "em trânsito não há o que desfazer");
+        frete.concluir(AUTOR);
+        frete.registrarPagamento(AUTOR);
+
+        assertThrows(IllegalStateException.class, () -> frete.concluir(AUTOR));
+        assertEquals(StatusFrete.PAGO, frete.getStatus());
+
+        frete.desfazerPagamento(AUTOR);
+        assertEquals(StatusFrete.ENTREGUE, frete.getStatus());
+        assertNull(frete.getPagoEm());
+    }
+
+    @Test
     @DisplayName("Cancelamento guarda o motivo")
     void cancelamentoGuardaMotivo() {
         frete.cancelar("Cliente desistiu", AUTOR);

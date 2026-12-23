@@ -18,6 +18,9 @@ fretai:
   pagamento:
     # O job de liberação não roda durante os testes: eles chamam o service direto.
     intervalo-liberacao: 24h
+    # Os testes que não são sobre pagamento iniciam a viagem sem cobrança. O SaidaComPixIntegrationTest liga a
+    # exigência de volta, que é o padrão da aplicação.
+    exigir-pix-na-saida: false
   rosto:
     # Os testes que não são sobre o rosto não fazem o cadastro facial antes de negociar. Os que são ligam a
     # exigência de volta (fretai.rosto.exigir-identidade=true), que é o padrão da aplicação.

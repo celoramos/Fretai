@@ -40,6 +40,8 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
 
     boolean existsByFreteIdAndStatusNot(UUID freteId, StatusPagamento status);
 
+    boolean existsByFreteIdAndStatus(UUID freteId, StatusPagamento status);
+
     /** Saldos com janela de contestação vencida e sem bloqueio: o job libera. */
     @Query("""
             SELECT p FROM Pagamento p

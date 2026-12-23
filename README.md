@@ -195,6 +195,7 @@ stateDiagram-v2
     ACEITO --> EM_TRANSITO: carga saiu (adiantamento liberado; no frete que pede, só com a selfie conferida ou liberada pelo contratante)
     EM_TRANSITO --> ENTREGUE: canhoto digital
     ENTREGUE --> PAGO: saldo liberado após a janela de contestação
+    PAGO --> ENTREGUE: o Pix do saldo falhou no banco do motorista
     PUBLICADO --> CANCELADO
     PROPOSTA_ENVIADA --> CANCELADO
     ACEITO --> CANCELADO: estorna o pagamento
@@ -262,7 +263,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | GET | `/api/propostas/minhas` | propostas do motorista logado |
 | POST | `/api/propostas/{id}/aceite`, `/recusa`, `/retirada` | responde ou retira |
 | POST | `/api/fretes/{id}/aceite` | aceite direto pelo valor anunciado |
-| POST | `/api/fretes/{id}/inicio`, `/conclusao`, `/cancelamento` | transições; `/conclusao` só vale no frete sem cobrança (com pagamento retido, a entrega se confirma pelo canhoto, que libera o saldo) |
+| POST | `/api/fretes/{id}/inicio`, `/conclusao`, `/cancelamento` | transições; `/inicio` exige o Pix confirmado; `/conclusao` só vale no frete sem cobrança (com pagamento retido, a entrega se confirma pelo canhoto, que libera o saldo) |
 
 **Preço**
 
@@ -338,9 +339,13 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 **Escrow: honestidade sobre o limite.** Nesta versão, com o Asaas, o valor fica na conta da plataforma no PSP e sai por transferência Pix. Para custódia de verdade em produção, em que a plataforma não detém o dinheiro nem contabilmente, é preciso usar subcontas com split ou a conta escrow do PSP. Isso exige contrato com o PSP e não foi implementado.
 
-**Webhooks idempotentes.** O id do evento do PSP é chave primária de `webhook_recebido` e é gravado antes de qualquer efeito. Reenvio vira no-op, e dois reenvios simultâneos esbarram na chave. O token é comparado em tempo constante.
+**Webhooks idempotentes.** O id do evento do PSP é chave primária de `webhook_recebido` e é gravado antes de qualquer efeito. Reenvio vira no-op, e dois reenvios simultâneos esbarram na chave. O token é comparado em tempo constante. O aviso de pago só garante o frete se o valor cobrir o combinado; se não cobrir, a cobrança segue pendente e o caso vai para o log.
 
-**Reações a eventos nunca derrubam quem as provocou.** Liberar adiantamento, agendar saldo e notificar rodam depois do commit, numa transação programática nova dentro de try/catch. Se o PSP cair na hora da saída, a saída vale e o job de liberação tenta o adiantamento de novo. Se cair na hora do cancelamento, o frete cancela e o mesmo job tenta o estorno até passar, inclusive quando o Pix é pago depois, com a cobrança ainda aberta no PSP.
+**Cada Pix ao motorista sai uma vez.** O Pix pode sair e o Fretaí não ficar sabendo: a resposta se perde, o banco recusa a gravação, a aplicação cai. Por isso a intenção é gravada em `repasse` antes de chamar o PSP, e o id dela vai como referência da transferência. Quem retoma um envio espera 2 minutos, pergunta ao PSP se aquela referência já saiu e só então manda. A chamada ao PSP fica fora de transação.
+
+**Pix aceito não é Pix entregue.** O PSP aceita a transferência e só depois avisa, pelo webhook, se ela chegou. Se falhou, a parcela volta a ficar pendente, o frete que estava PAGO volta para ENTREGUE e o job manda outro Pix, com outra referência. Depois de três falhas ele para e o caso vai para o log, para alguém conferir. No painel do Asaas, o webhook precisa estar inscrito também em `TRANSFER_DONE`, `TRANSFER_FAILED` e `TRANSFER_CANCELLED`.
+
+**Reações a eventos nunca derrubam quem as provocou.** Liberar adiantamento, agendar saldo e notificar rodam depois do commit, numa transação programática nova dentro de try/catch. Se o PSP cair na hora da saída, a saída vale e o job de liberação tenta o adiantamento de novo. Se cair na hora do cancelamento, o frete cancela e o mesmo job tenta o estorno até passar, inclusive quando o Pix é pago depois, com a cobrança ainda aberta no PSP. A exceção é a contestação da entrega: ela e o bloqueio do saldo valem juntos, na mesma transação, ou quem contestou recebe o erro.
 
 **JWT curto, refresh longo e rotativo.** O access token dura 15 min e não é guardado. O refresh token é opaco, guardado só como SHA-256 e trocado a cada uso; se um token já usado reaparecer, todas as sessões do usuário caem (sinal de roubo). Cada access token leva a versão da sessão, conferida a cada pedido: trocar a senha, desativar a conta ou reusar um refresh token muda a versão, e quem estava logado sai na hora, sem esperar os 15 min. Refresh tokens e links de senha vencidos saem do banco por um job (a cada 6 h, `FRETAI_INTERVALO_LIMPEZA_TOKENS`); o revogado que ainda não venceu fica, porque é ele que denuncia o reuso. O login roda BCrypt mesmo para e-mail inexistente, para o tempo de resposta não revelar quem tem conta.
 

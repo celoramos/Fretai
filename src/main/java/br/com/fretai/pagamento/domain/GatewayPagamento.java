@@ -1,6 +1,7 @@
 package br.com.fretai.pagamento.domain;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
@@ -20,8 +21,21 @@ public interface GatewayPagamento {
 
     CobrancaPix criarCobrancaPix(NovaCobranca cobranca);
 
-    /** @return id da transferência no PSP */
+    /**
+     * Uma exceção não garante que o Pix não saiu: a resposta pode ter se perdido. Antes de repetir, pergunte com
+     * {@link #buscarTransferencia}.
+     *
+     * @return id da transferência no PSP
+     */
     String transferirPix(Transferencia transferencia);
+
+    /**
+     * Procura a transferência pedida com esta referência.
+     *
+     * @param desde quando o pedido foi feito, para o PSP não ter de olhar o histórico inteiro
+     * @return vazio só quando é certo que ela não existe (na dúvida, lança exceção)
+     */
+    Optional<TransferenciaNoPsp> buscarTransferencia(String referencia, Instant desde);
 
     /** Cancela a cobrança ainda não paga, ou devolve o valor ao pagador se já foi paga. */
     void estornar(String cobrancaId);
@@ -46,12 +60,37 @@ public interface GatewayPagamento {
     record CobrancaPix(String id, String copiaECola, String qrCodeBase64) {
     }
 
+    /** @param referencia id do repasse no Fretaí, único por Pix */
     record Transferencia(String referencia, BigDecimal valor, String chavePix, String descricao) {
     }
 
-    enum TipoNotificacao {PAGAMENTO_CONFIRMADO, PAGAMENTO_ESTORNADO}
+    /**
+     * @param referencia  a que foi no pedido; nula se a transferência não nasceu no Fretaí
+     * @param falhou      o PSP desistiu dela, e o dinheiro não saiu de lá
+     * @param motivoFalha nulo se não falhou ou se o PSP não disse
+     */
+    record TransferenciaNoPsp(String id, String referencia, boolean falhou, String motivoFalha) {
+    }
 
-    /** @param idEvento chave de idempotência: o mesmo evento reenviado tem o mesmo id */
-    record NotificacaoPagamento(String idEvento, TipoNotificacao tipo, String cobrancaId) {
+    enum TipoNotificacao {PAGAMENTO_CONFIRMADO, PAGAMENTO_ESTORNADO, TRANSFERENCIA_CONCLUIDA, TRANSFERENCIA_FALHOU}
+
+    /**
+     * Sobre uma cobrança ou sobre uma transferência; o que é da outra vem nulo.
+     *
+     * @param idEvento chave de idempotência: o mesmo evento reenviado tem o mesmo id
+     * @param valor    quanto o PSP diz que a cobrança vale; nulo se ele não disse
+     */
+    record NotificacaoPagamento(String idEvento, TipoNotificacao tipo, String cobrancaId, BigDecimal valor,
+                                TransferenciaNoPsp transferencia) {
+
+        public static NotificacaoPagamento deCobranca(String idEvento, TipoNotificacao tipo, String cobrancaId,
+                                                      BigDecimal valor) {
+            return new NotificacaoPagamento(idEvento, tipo, cobrancaId, valor, null);
+        }
+
+        public static NotificacaoPagamento deTransferencia(String idEvento, TransferenciaNoPsp transferencia) {
+            return new NotificacaoPagamento(idEvento, transferencia.falhou() ? TipoNotificacao.TRANSFERENCIA_FALHOU
+                    : TipoNotificacao.TRANSFERENCIA_CONCLUIDA, null, null, transferencia);
+        }
     }
 }

@@ -4,8 +4,11 @@ import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.pagamento.domain.WebhookInvalidoException;
 import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +28,12 @@ import tools.jackson.databind.json.JsonMapper;
  * dinheiro, nenhuma chave, nenhuma rede.
  *
  * Para simular o Pix caindo, mande ao webhook (cabeçalho X-Webhook-Token):
- * <pre>{"idEvento": "evt-1", "tipo": "PAGAMENTO_CONFIRMADO", "cobrancaId": "fake_cob_..."}</pre>
+ * <pre>{"idEvento": "evt-1", "tipo": "PAGAMENTO_CONFIRMADO", "cobrancaId": "fake_cob_...", "valor": 180.00}</pre>
+ * Sem {@code valor}, vale o da cobrança. Depois de reiniciar a aplicação, as cobranças antigas precisam dele.
+ *
+ * Para simular um Pix ao motorista que não chegou (a referência é o id do repasse):
+ * <pre>{"idEvento": "evt-2", "tipo": "TRANSFERENCIA_FALHOU", "transferenciaId": "fake_trf_...", "referencia": "...",
+ * "motivo": "Conta encerrada"}</pre>
  */
 @Component
 // Só quando pedido: em dev ou test, e nunca junto do Asaas. Antes valia em todo profile que não fosse
@@ -37,10 +45,18 @@ public class FakeGatewayPagamento implements GatewayPagamento {
 
     private final JsonMapper json;
     private final byte[] tokenWebhook;
-    private final Set<String> cobrancas = ConcurrentHashMap.newKeySet();
+    /** Id da cobrança → valor. */
+    private final Map<String, BigDecimal> cobrancas = new ConcurrentHashMap<>();
     private final Set<String> estornadas = ConcurrentHashMap.newKeySet();
     private final List<Transferencia> transferencias = new CopyOnWriteArrayList<>();
+    /** Referência da transferência → id. */
+    private final Map<String, String> idsDeTransferencia = new ConcurrentHashMap<>();
+    /** Referências das transferências que o banco do motorista recusou. */
+    private final Set<String> recusadas = ConcurrentHashMap.newKeySet();
     private volatile boolean foraDoAr;
+    private volatile Runnable depoisDeTransferir = () -> {};
+    private volatile Runnable depoisDeBuscar = () -> {};
+    private volatile Duration demora = Duration.ZERO;
 
     FakeGatewayPagamento(JsonMapper json, @Value("${fretai.pagamento.fake.webhook-token}") String tokenWebhook) {
         this.json = json;
@@ -55,8 +71,9 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     @Override
     public CobrancaPix criarCobrancaPix(NovaCobranca cobranca) {
         exigirNoAr();
+        esperar();
         String id = "fake_cob_" + UUID.randomUUID();
-        cobrancas.add(id);
+        cobrancas.put(id, cobranca.valor());
         String copiaECola = "00020126FAKE" + cobranca.referencia() + "5204000053039865406" + cobranca.valor();
         return new CobrancaPix(id, copiaECola,
                 Base64.getEncoder().encodeToString(copiaECola.getBytes(StandardCharsets.UTF_8)));
@@ -66,7 +83,24 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     public String transferirPix(Transferencia transferencia) {
         exigirNoAr();
         transferencias.add(transferencia);
-        return "fake_trf_" + UUID.randomUUID();
+        String id = "fake_trf_" + UUID.randomUUID();
+        idsDeTransferencia.put(transferencia.referencia(), id);
+        depoisDeTransferir.run();
+        return id;
+    }
+
+    @Override
+    public Optional<TransferenciaNoPsp> buscarTransferencia(String referencia, Instant desde) {
+        exigirNoAr();
+        Optional<TransferenciaNoPsp> achada = Optional.ofNullable(idsDeTransferencia.get(referencia))
+                .map(id -> new TransferenciaNoPsp(id, referencia, recusadas.contains(referencia), null));
+        depoisDeBuscar.run();
+        return achada;
+    }
+
+    /** Para os testes: esta transferência foi aceita e não chegou ao motorista. */
+    public void recusar(String referencia) {
+        recusadas.add(referencia);
     }
 
     @Override
@@ -87,10 +121,22 @@ public class FakeGatewayPagamento implements GatewayPagamento {
         } catch (JacksonException e) {
             throw new IllegalArgumentException("Corpo do webhook não é um JSON válido.");
         }
-        if (evento.idEvento() == null || evento.cobrancaId() == null || evento.tipo() == null) {
-            throw new IllegalArgumentException("Webhook incompleto: idEvento, tipo e cobrancaId são obrigatórios.");
+        if (evento.idEvento() == null || evento.tipo() == null) {
+            throw new IllegalArgumentException("Webhook incompleto: idEvento e tipo são obrigatórios.");
         }
-        return Optional.of(new NotificacaoPagamento(evento.idEvento(), evento.tipo(), evento.cobrancaId()));
+        if (evento.tipo() == TipoNotificacao.TRANSFERENCIA_CONCLUIDA || evento.tipo() == TipoNotificacao.TRANSFERENCIA_FALHOU) {
+            if (evento.transferenciaId() == null) {
+                throw new IllegalArgumentException("Webhook incompleto: transferenciaId é obrigatório.");
+            }
+            return Optional.of(NotificacaoPagamento.deTransferencia(evento.idEvento(), new TransferenciaNoPsp(
+                    evento.transferenciaId(), evento.referencia(),
+                    evento.tipo() == TipoNotificacao.TRANSFERENCIA_FALHOU, evento.motivo())));
+        }
+        if (evento.cobrancaId() == null) {
+            throw new IllegalArgumentException("Webhook incompleto: cobrancaId é obrigatório.");
+        }
+        BigDecimal valor = evento.valor() != null ? evento.valor() : cobrancas.get(evento.cobrancaId());
+        return Optional.of(NotificacaoPagamento.deCobranca(evento.idEvento(), evento.tipo(), evento.cobrancaId(), valor));
     }
 
     /**
@@ -101,11 +147,48 @@ public class FakeGatewayPagamento implements GatewayPagamento {
         this.foraDoAr = foraDoAr;
     }
 
+    /**
+     * Para os testes: roda com o Pix já enviado e antes de a resposta voltar. Se lançar, é a resposta que se
+     * perdeu no caminho.
+     */
+    public void depoisDeTransferir(Runnable acao) {
+        this.depoisDeTransferir = acao;
+    }
+
+    /** Para os testes: roda com a busca já respondida, antes de quem perguntou agir. */
+    public void depoisDeBuscar(Runnable acao) {
+        this.depoisDeBuscar = acao;
+    }
+
+    /** O Pix sai, mas quem pediu só vê a rede cair. */
+    public void perderAResposta() {
+        depoisDeTransferir(() -> {
+            throw indisponivel();
+        });
+    }
+
+    /** Para os testes simularem o PSP lento ao gerar a cobrança: dá tempo de um segundo clique chegar no meio. */
+    public void demorar(Duration demora) {
+        this.demora = demora;
+    }
+
+    private void esperar() {
+        try {
+            Thread.sleep(demora);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private void exigirNoAr() {
         if (foraDoAr) {
-            throw new ServicoExternoIndisponivelException("PSP indisponível",
-                    "Não foi possível falar com o provedor de pagamento. Tente de novo.", null);
+            throw indisponivel();
         }
+    }
+
+    private static ServicoExternoIndisponivelException indisponivel() {
+        return new ServicoExternoIndisponivelException("PSP indisponível",
+                "Não foi possível falar com o provedor de pagamento. Tente de novo.", null);
     }
 
     /** Para os testes conferirem o que "saiu" do PSP. */
@@ -118,6 +201,7 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record EventoFake(String idEvento, TipoNotificacao tipo, String cobrancaId) {
+    record EventoFake(String idEvento, TipoNotificacao tipo, String cobrancaId, BigDecimal valor,
+                      String transferenciaId, String referencia, String motivo) {
     }
 }

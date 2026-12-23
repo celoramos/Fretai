@@ -4,6 +4,7 @@ import br.com.fretai.entrega.domain.EventosEntrega;
 import br.com.fretai.frete.domain.EventosFrete;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -16,6 +17,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * ou o canhoto valem mesmo se a parte do PSP falhar. A transação é programática
  * para que nem um rollback interno escape do try/catch e vire erro para quem
  * já teve sucesso. Adiantamento e estorno que falharam são tentados de novo pelo job.
+ *
+ * A contestação é a exceção: ver {@link #entregaContestada}.
  */
 @Component
 class ReacoesAoFrete {
@@ -31,9 +34,10 @@ class ReacoesAoFrete {
         this.novaTransacao.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
+    /** Sem transação em volta: o repasse abre as suas, e a chamada ao PSP fica fora delas. */
     @TransactionalEventListener
     public void transporteIniciado(EventosFrete.TransporteIniciado evento) {
-        executar("liberar o adiantamento", evento.freteId().toString(),
+        tentar("liberar o adiantamento", evento.freteId().toString(),
                 () -> pagamentoService.liberarAdiantamentoDoFrete(evento.freteId()));
     }
 
@@ -49,9 +53,13 @@ class ReacoesAoFrete {
                 () -> pagamentoService.agendarSaldo(evento.freteId(), evento.contestacaoAte()));
     }
 
-    @TransactionalEventListener
+    /**
+     * Na mesma transação da contestação: ou as duas coisas valem, ou nenhuma. Depois do commit, um bloqueio que
+     * falhasse só iria para o log, e o saldo de uma entrega contestada sairia na próxima rodada do job.
+     */
+    @EventListener
     public void entregaContestada(EventosEntrega.EntregaContestada evento) {
-        executar("bloquear o saldo", evento.freteId().toString(), () -> pagamentoService.bloquearSaldo(evento.freteId()));
+        pagamentoService.bloquearSaldo(evento.freteId());
     }
 
     @TransactionalEventListener
@@ -63,8 +71,12 @@ class ReacoesAoFrete {
     }
 
     private void executar(String acao, String freteId, Runnable passo) {
+        tentar(acao, freteId, () -> novaTransacao.executeWithoutResult(status -> passo.run()));
+    }
+
+    private static void tentar(String acao, String freteId, Runnable passo) {
         try {
-            novaTransacao.executeWithoutResult(status -> passo.run());
+            passo.run();
         } catch (RuntimeException e) {
             log.error("Não foi possível {} do frete {}.", acao, freteId, e);
         }

@@ -1,21 +1,29 @@
 package br.com.fretai.pagamento.infra;
 
+import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
 import br.com.fretai.support.ServidorHttpFalso;
+import java.math.BigDecimal;
+import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Contra um servidor local: confere as chamadas que saem, não o Asaas de verdade. */
-@DisplayName("Asaas: estorno de cobrança")
+@DisplayName("Asaas: o que sai e o que chega")
 class AsaasGatewayPagamentoTest {
 
     private final ServidorHttpFalso servidor = new ServidorHttpFalso();
@@ -81,6 +89,119 @@ class AsaasGatewayPagamentoTest {
         servidor.responder(500, "{}");
 
         assertThrows(ServicoExternoIndisponivelException.class, () -> asaas().estornar("pay_1"));
+    }
+
+    @Test
+    @DisplayName("O aviso de cobrança paga leva o valor, para conferir com o combinado")
+    void avisoDePagoLevaOValor() {
+        String corpo = """
+                {"id": "evt_1", "event": "PAYMENT_RECEIVED", "payment": {"id": "pay_1", "value": 99.90}}""";
+
+        GatewayPagamento.NotificacaoPagamento aviso = asaas()
+                .lerWebhook(corpo, Map.of("asaas-access-token", "token-do-webhook")).orElseThrow();
+
+        assertEquals("pay_1", aviso.cobrancaId());
+        assertEquals(0, new BigDecimal("99.90").compareTo(aviso.valor()));
+    }
+
+    @Test
+    @DisplayName("Procura a transferência pela referência, página a página, desde o dia do pedido em Brasília")
+    void procuraTransferenciaPorPaginas() {
+        servidor.responderEmSequencia(
+                transferencias(true, "{\"id\": \"tra_1\", \"externalReference\": \"outra\"}, {\"id\": \"tra_2\"}"),
+                transferencias(false, "{\"id\": \"tra_3\", \"externalReference\": \"ref-1\", \"status\": \"DONE\"}"));
+
+        // 01:30 UTC do dia 11 ainda é dia 10 em Brasília.
+        Optional<GatewayPagamento.TransferenciaNoPsp> achada = asaas().buscarTransferencia("ref-1", Instant.parse("2026-03-11T01:30:00Z"));
+
+        assertEquals(Optional.of(new GatewayPagamento.TransferenciaNoPsp("tra_3", "ref-1", false, null)), achada);
+        assertEquals(List.of("dateCreated[ge]=2026-03-10&limit=100&offset=0",
+                        "dateCreated[ge]=2026-03-10&limit=100&offset=100"),
+                servidor.requisicoes().stream().map(URI::getQuery).toList());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"FAILED", "CANCELLED"})
+    @DisplayName("A transferência achada que não deu certo vem marcada, com o motivo")
+    void procuraEAchaAQueFalhou(String status) {
+        servidor.responder(200, transferencias(false, """
+                {"id": "tra_1", "externalReference": "ref-1", "status": "%s", "failReason": "Conta encerrada"}"""
+                .formatted(status)));
+
+        assertEquals(Optional.of(new GatewayPagamento.TransferenciaNoPsp("tra_1", "ref-1", true, "Conta encerrada")),
+                asaas().buscarTransferencia("ref-1", Instant.now()));
+    }
+
+    @Test
+    @DisplayName("Sem o status na resposta, a transferência existe: não vai outra")
+    void procuraEAchaSemStatus() {
+        servidor.responder(200, transferencias(false, "{\"id\": \"tra_1\", \"externalReference\": \"ref-1\"}"));
+
+        assertEquals(Optional.of(new GatewayPagamento.TransferenciaNoPsp("tra_1", "ref-1", false, null)),
+                asaas().buscarTransferencia("ref-1", Instant.now()));
+    }
+
+    @Test
+    @DisplayName("Pedido logo depois da meia-noite: procura também no dia anterior, por causa do relógio do Asaas")
+    void procuraNoDiaAnteriorPertoDaMeiaNoite() {
+        servidor.responder(200, transferencias(false, ""));
+
+        assertEquals(Optional.empty(), asaas().buscarTransferencia("ref-1", Instant.parse("2026-03-11T03:00:05Z")));
+
+        assertEquals("dateCreated[ge]=2026-03-10&limit=100&offset=0", servidor.requisicoes().getLast().getQuery());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"{}", "{\"hasMore\": false}", "{\"data\": []}"})
+    @DisplayName("Lista incompleta não vira \"não existe\": seria mandar o Pix de novo")
+    void listaIncompletaNaoVaiComoInexistente(String corpo) {
+        servidor.responder(200, corpo);
+
+        assertThrows(ServicoExternoIndisponivelException.class,
+                () -> asaas().buscarTransferencia("ref-1", Instant.now()));
+    }
+
+    @Test
+    @DisplayName("Páginas demais também não viram \"não existe\"")
+    void paginasDemais() {
+        servidor.responder(200, transferencias(true, "{\"id\": \"tra_1\", \"externalReference\": \"outra\"}"));
+
+        assertThrows(ServicoExternoIndisponivelException.class,
+                () -> asaas().buscarTransferencia("ref-1", Instant.now()));
+        assertEquals(AsaasGatewayPagamento.MAXIMO_DE_PAGINAS, servidor.requisicoes().size());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"TRANSFER_DONE,TRANSFERENCIA_CONCLUIDA", "TRANSFER_FAILED,TRANSFERENCIA_FALHOU",
+            "TRANSFER_CANCELLED,TRANSFERENCIA_FALHOU"})
+    @DisplayName("O aviso do que aconteceu com a transferência leva o id, a referência e o motivo")
+    void avisoDeTransferencia(String evento, GatewayPagamento.TipoNotificacao tipo) {
+        boolean falhou = tipo == GatewayPagamento.TipoNotificacao.TRANSFERENCIA_FALHOU;
+
+        GatewayPagamento.NotificacaoPagamento aviso = lerTransferencia(evento).orElseThrow();
+
+        assertEquals("evt_1", aviso.idEvento());
+        assertEquals(tipo, aviso.tipo());
+        assertEquals(new GatewayPagamento.TransferenciaNoPsp("tra_1", "ref-1", falhou, falhou ? "Conta encerrada" : null),
+                aviso.transferencia());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"TRANSFER_CREATED", "TRANSFER_PENDING", "TRANSFER_IN_BANK_PROCESSING"})
+    @DisplayName("Transferência ainda no caminho não muda nada")
+    void avisoDeTransferenciaNoCaminho(String evento) {
+        assertTrue(lerTransferencia(evento).isEmpty());
+    }
+
+    private Optional<GatewayPagamento.NotificacaoPagamento> lerTransferencia(String evento) {
+        return asaas().lerWebhook("""
+                {"id": "evt_1", "event": "%s", "transfer": {"id": "tra_1", "value": 60.00,
+                 "externalReference": "ref-1", "failReason": "Conta encerrada"}}""".formatted(evento),
+                Map.of("asaas-access-token", "token-do-webhook"));
+    }
+
+    private static String transferencias(boolean temMais, String itens) {
+        return "{\"object\": \"list\", \"hasMore\": %s, \"data\": [%s]}".formatted(temMais, itens);
     }
 
     private static String cobranca(String status, boolean excluida) {

@@ -178,10 +178,10 @@ class CanhotoIntegrationTest {
         RequestPostProcessor admin = Login.como(mvc, "admin.canhoto@fretai.dev", "senhaDoAdmin123");
         // A contestação entra na fila do administrador, que só ele vê.
         mvc.perform(get("/api/canhotos/contestacoes").with(empresa)).andExpect(status().isForbidden());
+        // A fila é de todos os fretes, e outras classes deixam contestações abertas no mesmo banco: olha só o daqui.
+        String naFila = "$[?(@.freteId == '" + freteId + "')].motivoContestacao";
         mvc.perform(get("/api/canhotos/contestacoes").with(admin))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].freteId").value(freteId))
-                .andExpect(jsonPath("$[0].motivoContestacao").value("Faltaram 2 paletes"));
+                .andExpect(jsonPath(naFila).value("Faltaram 2 paletes"));
         mvc.perform(post("/api/fretes/{id}/canhoto/resolucao", freteId).with(empresa)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"resolucao\": \"ENTREGA_CONFIRMADA\"}"))
                 .andExpect(status().isForbidden());
@@ -189,7 +189,7 @@ class CanhotoIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"resolucao\": \"ENTREGA_CONFIRMADA\", \"observacao\": \"Paletes no estoque do cliente\"}"))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/canhotos/contestacoes").with(admin)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/canhotos/contestacoes").with(admin)).andExpect(jsonPath(naFila).isEmpty());
 
         assertTrue(pagamentoService.liberarSaldo(UUID.fromString(pagamentoId)));
         mvc.perform(get("/api/fretes/{id}", freteId).with(motorista)).andExpect(jsonPath("$.status").value("PAGO"));

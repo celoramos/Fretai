@@ -9,7 +9,11 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -45,6 +49,15 @@ class AsaasGatewayPagamento implements GatewayPagamento {
     /** Status da cobrança no Asaas: ainda não paga (a vencida continua pagável). */
     private static final Set<String> ABERTA = Set.of("PENDING", "OVERDUE");
     private static final Set<String> JA_DEVOLVIDA = Set.of("REFUNDED", "REFUND_REQUESTED", "REFUND_IN_PROGRESS");
+
+    /** Status da transferência no Asaas: o dinheiro não saiu de lá. */
+    private static final Set<String> NAO_CHEGOU = Set.of("FAILED", "CANCELLED");
+    private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
+    /** O máximo que o Asaas aceita. */
+    static final int POR_PAGINA = 100;
+    static final int MAXIMO_DE_PAGINAS = 50;
+    /** O relógio do Asaas pode estar atrás do nosso, e perto da meia-noite isso muda o dia da transferência. */
+    private static final Duration FOLGA_DO_RELOGIO = Duration.ofHours(1);
 
     private final RestClient api;
     private final JsonMapper json;
@@ -108,6 +121,33 @@ class AsaasGatewayPagamento implements GatewayPagamento {
     }
 
     /**
+     * O Asaas não filtra transferências pela referência, só pela data: percorre as páginas desde o dia do pedido.
+     * Resposta estranha ou páginas demais viram erro, porque um "não achei" errado manda o Pix de novo.
+     */
+    @Override
+    public Optional<TransferenciaNoPsp> buscarTransferencia(String referencia, Instant desde) {
+        String dia = LocalDate.ofInstant(desde.minus(FOLGA_DO_RELOGIO), BRASILIA).toString();
+        for (int pagina = 0; pagina < MAXIMO_DE_PAGINAS; pagina++) {
+            int inicio = pagina * POR_PAGINA;
+            Transferencias lista = chamar(() -> api.get()
+                    .uri("/transfers?dateCreated[ge]={dia}&limit={limite}&offset={inicio}", dia, POR_PAGINA, inicio)
+                    .retrieve().body(Transferencias.class));
+            if (lista == null || lista.data() == null || lista.hasMore() == null) {
+                throw semResposta("A lista de transferências do Asaas veio incompleta.");
+            }
+            for (TransferenciaAsaas item : lista.data()) {
+                if (referencia.equals(item.externalReference())) {
+                    return Optional.of(item.paraODominio(item.status() != null && NAO_CHEGOU.contains(item.status())));
+                }
+            }
+            if (!lista.hasMore()) {
+                return Optional.empty();
+            }
+        }
+        throw semResposta("Transferências demais no Asaas desde " + dia + " para procurar a referência " + referencia + ".");
+    }
+
+    /**
      * O Asaas só estorna o que recebeu: cobrança ainda aberta é excluída, e o QR Code deixa de valer.
      * Quem diz em que pé a cobrança está é ele, não o nosso banco, que pode estar um webhook atrás.
      * Excluída ou já devolvida, não há o que fazer: é a nova tentativa de um estorno que tinha passado.
@@ -139,16 +179,27 @@ class AsaasGatewayPagamento implements GatewayPagamento {
         } catch (JacksonException e) {
             throw new IllegalArgumentException("Corpo do webhook não é um JSON válido.");
         }
-        TipoNotificacao tipo = switch (evento.event() == null ? "" : evento.event()) {
-            case "PAYMENT_RECEIVED", "PAYMENT_CONFIRMED" -> TipoNotificacao.PAGAMENTO_CONFIRMADO;
-            case "PAYMENT_REFUNDED" -> TipoNotificacao.PAGAMENTO_ESTORNADO;
-            default -> null;
+        Optional<NotificacaoPagamento> notificacao = switch (evento.event() == null ? "" : evento.event()) {
+            case "PAYMENT_RECEIVED", "PAYMENT_CONFIRMED" -> deCobranca(evento, TipoNotificacao.PAGAMENTO_CONFIRMADO);
+            case "PAYMENT_REFUNDED" -> deCobranca(evento, TipoNotificacao.PAGAMENTO_ESTORNADO);
+            case "TRANSFER_DONE" -> deTransferencia(evento, false);
+            case "TRANSFER_FAILED", "TRANSFER_CANCELLED" -> deTransferencia(evento, true);
+            default -> Optional.empty();
         };
-        if (tipo == null || evento.payment() == null) {
+        if (notificacao.isEmpty()) {
             log.debug("Evento do Asaas ignorado: {}", evento.event());
-            return Optional.empty();
         }
-        return Optional.of(new NotificacaoPagamento(evento.id(), tipo, evento.payment().id()));
+        return notificacao;
+    }
+
+    private static Optional<NotificacaoPagamento> deCobranca(EventoAsaas evento, TipoNotificacao tipo) {
+        return Optional.ofNullable(evento.payment())
+                .map(p -> NotificacaoPagamento.deCobranca(evento.id(), tipo, p.id(), p.value()));
+    }
+
+    private static Optional<NotificacaoPagamento> deTransferencia(EventoAsaas evento, boolean falhou) {
+        return Optional.ofNullable(evento.transfer())
+                .map(t -> NotificacaoPagamento.deTransferencia(evento.id(), t.paraODominio(falhou)));
     }
 
     private static String tipoChave(String chave) {
@@ -163,9 +214,17 @@ class AsaasGatewayPagamento implements GatewayPagamento {
         try {
             return chamada.get();
         } catch (RestClientException e) {
-            throw new ServicoExternoIndisponivelException("PSP indisponível",
-                    "Não foi possível falar com o provedor de pagamento. Tente de novo.", e);
+            throw indisponivel(e);
         }
+    }
+
+    private static ServicoExternoIndisponivelException semResposta(String motivo) {
+        return indisponivel(new IllegalStateException(motivo));
+    }
+
+    private static ServicoExternoIndisponivelException indisponivel(RuntimeException causa) {
+        return new ServicoExternoIndisponivelException("PSP indisponível",
+                "Não foi possível falar com o provedor de pagamento. Tente de novo.", causa);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -176,13 +235,27 @@ class AsaasGatewayPagamento implements GatewayPagamento {
     record QrCode(String encodedImage, String payload) {
     }
 
+    /** Uma página de GET /transfers. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Transferencias(Boolean hasMore, List<TransferenciaAsaas> data) {
+    }
+
+    /** A mesma na lista e no webhook. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record TransferenciaAsaas(String id, String externalReference, String status, String failReason) {
+
+        TransferenciaNoPsp paraODominio(boolean falhou) {
+            return new TransferenciaNoPsp(id, externalReference, falhou, falhou ? failReason : null);
+        }
+    }
+
     /** O que interessa de GET /payments/{id}. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Situacao(String status, Boolean deleted) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record EventoAsaas(String id, String event, Cobranca payment) {
+    record EventoAsaas(String id, String event, Cobranca payment, TransferenciaAsaas transfer) {
         @JsonIgnoreProperties(ignoreUnknown = true)
         record Cobranca(String id, BigDecimal value) {
         }

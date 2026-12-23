@@ -4,6 +4,7 @@ import br.com.fretai.frete.domain.GarantiaDoFrete;
 import br.com.fretai.pagamento.domain.PagamentoRepository;
 import br.com.fretai.pagamento.domain.StatusPagamento;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,13 +14,24 @@ class GarantiaDoPagamento implements GarantiaDoFrete {
 
     private final PagamentoRepository pagamentoRepository;
 
-    GarantiaDoPagamento(PagamentoRepository pagamentoRepository) {
+    private final boolean exigirPix;
+
+    /** @param exigirPix desligado só nos testes que não são sobre pagamento */
+    GarantiaDoPagamento(PagamentoRepository pagamentoRepository,
+                        @Value("${fretai.pagamento.exigir-pix-na-saida}") boolean exigirPix) {
         this.pagamentoRepository = pagamentoRepository;
+        this.exigirPix = exigirPix;
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean dependeDoCanhoto(UUID freteId) {
         return pagamentoRepository.existsByFreteIdAndStatusNot(freteId, StatusPagamento.ESTORNADO);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean pixGarantido(UUID freteId) {
+        return !exigirPix || pagamentoRepository.existsByFreteIdAndStatus(freteId, StatusPagamento.RETIDO);
     }
 }
