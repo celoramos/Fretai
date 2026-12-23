@@ -5,6 +5,7 @@ import { useRecurso } from '../../api/useRecurso'
 import { Valor } from '../../components/Dinheiro'
 import { Aviso, Etiqueta, Placa, Vazio } from '../../components/ui'
 import { carroceria, contar, dataCurta, reais, STATUS_PROPOSTA, veiculo } from '../../formato'
+import { podeFecharCom } from '../../negociacao'
 
 /** As propostas lado a lado, com os destaques de menor valor e melhor reputação, para aceitar ou recusar. */
 export function Comparador({ frete, propostas, aoMudar }: { frete: Frete; propostas: Proposta[]; aoMudar: () => void }) {
@@ -17,14 +18,17 @@ export function Comparador({ frete, propostas, aoMudar }: { frete: Frete; propos
     return Object.fromEntries(lista.filter((p): p is PerfilMotorista => p != null).map((p) => [p.id, p]))
   }, [abertas.map((p) => p.id).join()])
   const mapa = perfis.fase === 'pronto' ? perfis.dados : {}
+  // Enquanto o perfil não chega não se sabe quem pode fechar: o botão espera, em vez de aparecer e sumir.
+  const conferindo = perfis.fase === 'carregando'
 
   if (propostas.length === 0) {
     return <Vazio titulo="Nenhuma proposta ainda.">Motoristas no raio da coleta já recebem o aviso deste frete.</Vazio>
   }
 
-  // Destaques só fazem sentido com mais de uma proposta para comparar.
-  const melhorValor = abertas.length > 1 ? abertas.reduce((a, b) => (b.valor < a.valor ? b : a)).id : null
-  const comNota = abertas.filter((p) => mapa[p.motorista.id]?.mediaNotas != null)
+  // Destaques só fazem sentido com mais de uma proposta para comparar, e só entre quem pode fechar.
+  const comparaveis = abertas.filter((p) => podeFecharCom(frete, mapa[p.motorista.id]))
+  const melhorValor = !conferindo && comparaveis.length > 1 ? comparaveis.reduce((a, b) => (b.valor < a.valor ? b : a)).id : null
+  const comNota = comparaveis.filter((p) => mapa[p.motorista.id]?.mediaNotas != null)
   const melhorReputacao = comNota.length > 1 ? comNota.reduce((a, b) => ((mapa[b.motorista.id].mediaNotas ?? 0) > (mapa[a.motorista.id].mediaNotas ?? 0) ? b : a)).id : null
 
   return (
@@ -32,7 +36,7 @@ export function Comparador({ frete, propostas, aoMudar }: { frete: Frete; propos
       {abertas.length > 0 && (
         <div className="comparador">
           {abertas.map((p) => (
-            <ColunaProposta key={p.id} frete={frete} proposta={p} perfil={mapa[p.motorista.id]}
+            <ColunaProposta key={p.id} frete={frete} proposta={p} perfil={mapa[p.motorista.id]} conferindo={conferindo}
               destaques={[p.id === melhorValor && 'Melhor valor', p.id === melhorReputacao && 'Melhor reputação'].filter(Boolean) as string[]}
               aoMudar={aoMudar} />
           ))}
@@ -56,7 +60,7 @@ export function Comparador({ frete, propostas, aoMudar }: { frete: Frete; propos
   )
 }
 
-function ColunaProposta({ frete, proposta: p, perfil, destaques, aoMudar }: { frete: Frete; proposta: Proposta; perfil?: PerfilMotorista; destaques: string[]; aoMudar: () => void }) {
+function ColunaProposta({ frete, proposta: p, perfil, conferindo, destaques, aoMudar }: { frete: Frete; proposta: Proposta; perfil?: PerfilMotorista; conferindo: boolean; destaques: string[]; aoMudar: () => void }) {
   const [fase, setFase] = useState<Fase>('parado')
   const [problema, setProblema] = useState<Problema | null>(null)
   const piso = frete.preco?.pisoMinimo
@@ -89,7 +93,7 @@ function ColunaProposta({ frete, proposta: p, perfil, destaques, aoMudar }: { fr
       <FichaDaProposta proposta={p} />
       {p.observacao && <blockquote className="proposta__obs">“{p.observacao}”</blockquote>}
 
-      <AcoesDaProposta proposta={p} fase={fase} setFase={setFase} problema={problema} responder={responder} />
+      <AcoesDaProposta proposta={p} podeFechar={podeFecharCom(frete, perfil)} conferindo={conferindo} fase={fase} setFase={setFase} problema={problema} responder={responder} />
     </article>
   )
 }
@@ -119,7 +123,7 @@ function DocumentosDoMotorista({ perfil, freteDeEmpresa }: { perfil: PerfilMotor
       ))}
       {freteDeEmpresa && (
         <span className={perfil.habilitadoAntt ? 'doc doc--ok' : 'doc doc--recusado'}>
-          {perfil.habilitadoAntt ? 'Habilitação ANTT completa' : 'Habilitação ANTT pendente: não pode fechar'}
+          {perfil.habilitadoAntt ? 'Habilitação ANTT completa' : 'Habilitação ANTT pendente'}
         </span>
       )}
     </p>
@@ -142,9 +146,12 @@ function FichaDaProposta({ proposta: p }: { proposta: Proposta }) {
   )
 }
 
-/** Aceitar ou recusar; a fase fica na coluna, que segue na tela enquanto a resposta vai. */
-function AcoesDaProposta({ proposta: p, fase, setFase, problema, responder }: {
-  proposta: Proposta; fase: Fase; setFase: (fase: Fase) => void; problema: Problema | null; responder: (acao: 'aceite' | 'recusa') => Promise<void>
+/**
+ * Aceitar ou recusar; a fase fica na coluna, que segue na tela enquanto a resposta vai. Quem ainda não pode fechar
+ * não tem o botão de aceitar: a API recusaria, e a empresa ficaria com o erro na mão.
+ */
+function AcoesDaProposta({ proposta: p, podeFechar, conferindo, fase, setFase, problema, responder }: {
+  proposta: Proposta; podeFechar: boolean; conferindo: boolean; fase: Fase; setFase: (fase: Fase) => void; problema: Problema | null; responder: (acao: 'aceite' | 'recusa') => Promise<void>
 }) {
   return (
     <div className="proposta__acoes" aria-live="polite">
@@ -157,9 +164,13 @@ function AcoesDaProposta({ proposta: p, fase, setFase, problema, responder }: {
         </>
       ) : (
         <>
-          <button type="button" className="botao botao--primario" disabled={fase === 'enviando'} onClick={() => responder('aceite')}>
-            {fase === 'enviando' ? 'Enviando…' : `Aceitar por R$ ${reais(p.valor)}`}
-          </button>
+          {podeFechar ? (
+            <button type="button" className="botao botao--primario" disabled={conferindo || fase === 'enviando'} onClick={() => responder('aceite')}>
+              {fase === 'enviando' ? 'Enviando…' : `Aceitar por R$ ${reais(p.valor)}`}
+            </button>
+          ) : (
+            <p className="proposta__nao-fecha">Ainda não dá para fechar: falta a habilitação ANTT, que só o motorista completa. O botão de aceitar aparece aqui quando estiver em dia.</p>
+          )}
           <button type="button" className="botao botao--fantasma" disabled={fase === 'enviando'} onClick={() => setFase('confirmar-recusa')}>Recusar</button>
         </>
       )}

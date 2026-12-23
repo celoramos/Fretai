@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import type { Frete, Habilitacao, PerfilMotorista } from '../src/api/tipos.ts'
+import { impedimentoParaNegociar, podeFecharCom } from '../src/negociacao.ts'
+
+const deEmpresa = { empresa: { id: 'e1' }, cliente: null } as unknown as Frete
+const deCliente = { empresa: null, cliente: { id: 'c1' } } as unknown as Frete
+const perfil = (habilitadoAntt: boolean) => ({ habilitadoAntt }) as PerfilMotorista
+const lista = (faltando: Record<string, string>): Habilitacao => ({
+  habilitado: Object.keys(faltando).length === 0,
+  requisitos: [
+    ...Object.entries(faltando).map(([codigo, rotulo]) => ({ codigo, rotulo, atendido: false })),
+    ...['CNH', 'ROSTO'].filter((c) => !(c in faltando)).map((codigo) => ({ codigo, rotulo: codigo, atendido: true })),
+  ],
+})
+
+describe('quem contratou pode fechar com este motorista?', () => {
+  it('frete de empresa pede a habilitação ANTT; o de pessoa física, não', () => {
+    assert.equal(podeFecharCom(deEmpresa, perfil(true)), true)
+    assert.equal(podeFecharCom(deEmpresa, perfil(false)), false)
+    assert.equal(podeFecharCom(deCliente, perfil(false)), true)
+  })
+
+  it('sem o perfil carregado, não inventa um impedimento: a API confere no aceite', () => {
+    assert.equal(podeFecharCom(deEmpresa, undefined), true)
+  })
+})
+
+describe('o que impede o motorista de negociar, dito antes de ele tentar', () => {
+  it('nada a dizer com tudo em dia, ou quando não deu para consultar', () => {
+    assert.equal(impedimentoParaNegociar(deEmpresa, lista({}), 'APROVADA'), null)
+    assert.equal(impedimentoParaNegociar(deEmpresa, null, null), null)
+  })
+
+  it('sem rosto conferido, o caminho para conferir, em qualquer frete', () => {
+    const i = impedimentoParaNegociar(deCliente, lista({ ROSTO: 'Rosto conferido' }), 'NENHUMA')
+    assert.equal(i?.titulo, 'Falta conferir seu rosto')
+    assert.equal(i?.acao, 'Conferir meu rosto')
+    assert.equal(i?.para, '/motorista/perfil#rosto')
+  })
+
+  it('rosto recusado pede outra conferência; em revisão, só esperar', () => {
+    const faltaRosto = lista({ ROSTO: 'Rosto conferido' })
+    assert.equal(impedimentoParaNegociar(deCliente, faltaRosto, 'RECUSADA')?.acao, 'Conferir de novo')
+    const revisao = impedimentoParaNegociar(deCliente, faltaRosto, 'EM_REVISAO')
+    assert.equal(revisao?.titulo, 'Seu rosto está em revisão')
+    assert.equal(revisao?.acao, null)
+  })
+
+  it('frete de empresa também pede o resto da lista, e diz o que falta', () => {
+    const i = impedimentoParaNegociar(deEmpresa, lista({ RNTRC: 'RNTRC ativo', CHAVE_PIX: 'Chave Pix para receber' }), 'APROVADA')
+    assert.equal(i?.titulo, 'Falta completar sua habilitação')
+    assert.match(i?.texto ?? '', /RNTRC ativo; Chave Pix para receber/)
+    assert.equal(i?.para, '/motorista/perfil#habilitacao')
+  })
+
+  it('frete de pessoa física não cobra a lista da ANTT', () => {
+    assert.equal(impedimentoParaNegociar(deCliente, lista({ RNTRC: 'RNTRC ativo' }), 'APROVADA'), null)
+  })
+
+  it('rosto primeiro: é o que trava todos os fretes, e o resto da lista vem na mesma frase', () => {
+    const i = impedimentoParaNegociar(deEmpresa, lista({ ROSTO: 'Rosto conferido', RNTRC: 'RNTRC ativo' }), 'NENHUMA')
+    assert.equal(i?.titulo, 'Falta conferir seu rosto')
+    assert.match(i?.texto ?? '', /RNTRC ativo/)
+  })
+})

@@ -409,6 +409,7 @@
 .pagamento-e { display: grid; gap: var(--esp-6); max-width: var(--largura-pagamento); }
 .pix { display: flex; flex-wrap: wrap; gap: var(--esp-6); }
 .pix__qr { background: var(--cor-papel); padding: var(--esp-2); border-radius: var(--raio-campo); }
+.proposta__nao-fecha { flex-basis: 100%; color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 .pix__texto { display: grid; gap: var(--esp-3); flex: 1; min-width: 0; align-content: start; }
 .pix__codigo { display: block; padding: var(--esp-3); border: var(--borda) solid var(--cor-linha); border-radius: var(--raio-campo); font-size: var(--tam-legenda); overflow-wrap: anywhere; }
 .pix__acoes { display: flex; flex-wrap: wrap; gap: var(--esp-3); align-items: center; }
