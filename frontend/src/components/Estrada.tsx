@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import type { Endereco, EventoFrete, Pagamento } from '../api/tipos'
 import { cenaDoFrete, type Cena, dinheiroDaEstrada, etapaDe, type FreteNaEstrada, marcosDaEstrada, type Parte, type Visao } from '../estrada'
@@ -54,6 +54,44 @@ export function Estrada({ frete, eventos, pagamento, visao, veiculo, porBairro =
         </div>
       </motion.div>
     </section>
+  )
+}
+
+/**
+ * A estrada de um frete que ainda não existe, para o resumo de quem publica: antes dos CEPs, só os nomes das pontas.
+ * O que se sabe do dinheiro (piso e valor) vem de fora e fica no asfalto, como no frete publicado.
+ */
+export function EstradaDoResumo({ rota, modelo, children }: {
+  rota: { coleta: PontaDoResumo; entrega: PontaDoResumo; distanciaKm: number | null; distanciaEstimada: boolean | null } | null
+  modelo: Modelo | null
+  children: ReactNode
+}) {
+  return (
+    <section className="estrada" aria-label="Resumo do frete" style={{ '--andado': 0 } as CSSProperties}>
+      <div className="estrada__pontas">
+        <CidadeDoResumo ponta={rota?.coleta} classe="coleta" nome="Coleta" />
+        <Distancia km={rota?.distanciaKm ?? null} estimada={rota?.distanciaEstimada ?? null} />
+        <CidadeDoResumo ponta={rota?.entrega} classe="entrega" nome="Entrega" />
+      </div>
+      <CenaDaEstrada coleta="doca" entrega="doca" modelo={modelo} veiculo="vazio" />
+      {modelo && <span className="visualmente-oculto">Caminhão: {nomeDoVeiculo(modelo)}.</span>}
+      <div className="estrada__asfalto">
+        <div className="estrada__faixa" aria-hidden="true" />
+        {children}
+      </div>
+    </section>
+  )
+}
+
+type PontaDoResumo = { cidade: string; uf: string }
+
+function CidadeDoResumo({ ponta, classe, nome }: { ponta: PontaDoResumo | undefined; classe: string; nome: string }) {
+  return (
+    <div className={`estrada__ponta estrada__ponta--${classe}`}>
+      {ponta
+        ? <span className="estrada__cidade"><span className="visualmente-oculto">{nome}: </span>{ponta.cidade} <span className="estrada__uf">{ponta.uf}</span></span>
+        : <span className="estrada__cidade estrada__cidade--falta">{nome}</span>}
+    </div>
   )
 }
 

@@ -89,24 +89,43 @@ export function errosDaPublicacao(b: Record<string, unknown>) {
   return erros
 }
 export const EIXOS: Record<string, number> = { RODOTREM: 9, BITREM: 7, CARRETA_LS: 6, VANDERLEIA: 6, CARRETA: 5, BITRUCK: 4, TRUCK: 3, TOCO: 2, VUC: 2, TRES_QUARTOS: 2 }
+const digitosDoCep = (cep: unknown) => String(cep ?? '').replace(/\D/g, '')
+
 /**
  * Os campos do frete que saem do pedido de publicar ou editar, com distância e piso recalculados.
  * Na edição, CEP igual ao de antes mantém o endereço (a região pelo prefixo do CEP é grosseira e
  * trocaria Limeira por Campinas), e rota e caminhões iguais mantêm distância e piso, como na API.
  */
 const ponta = (pedido: Record<string, unknown>, antes: Endereco | undefined): Endereco =>
-  antes && antes.cep === pedido.cep
+  antes && digitosDoCep(antes.cep) === digitosDoCep(pedido.cep)
     ? { ...antes, numero: (pedido.numero as string | null) ?? null, complemento: (pedido.complemento as string | null) ?? null,
         pontoReferencia: (pedido.pontoReferencia as string | null) ?? null }
     : enderecoDoCep(pedido)
 
-/** Eixos pelos caminhões aceitos; com a mesma rota e os mesmos caminhões, o piso de antes. */
+/** Eixos do menor caminhão aceito, como na API; com a mesma rota e os mesmos caminhões, o piso de antes. */
 function precoDaPublicacao(tipos: string[], distanciaKm: number, mesmaRota: boolean, anterior?: Frete) {
-  const eixos = tipos.length ? Math.max(...tipos.map((t) => EIXOS[t] ?? 5)) : 5
+  const eixos = tipos.length ? Math.min(...tipos.map((t) => EIXOS[t] ?? 5)) : 2
   const mesmosCaminhoes = anterior != null && [...tipos].sort().join() === [...anterior.veiculosAceitos].sort().join()
   const pisoMinimo = mesmaRota && mesmosCaminhoes && anterior.preco?.pisoMinimo != null
     ? anterior.preco.pisoMinimo : Math.round(distanciaKm * (1.2 + eixos * 1.05) + 480)
   return { eixos, pisoMinimo }
+}
+
+/** Um frete que já fez esta rota: a distância dele vale mais que a conta pela região do CEP. */
+function daMesmaRota(b: Record<string, unknown>) {
+  const [coleta, entrega] = [b.coleta, b.entrega].map((p) => digitosDoCep((p as Record<string, unknown>).cep))
+  return fretes.find((f) => f.empresa && digitosDoCep(f.coleta.cep) === coleta && digitosDoCep(f.entrega.cep) === entrega)
+}
+
+/** A prévia de quem está preenchendo o frete: as mesmas contas de publicar, sem guardar nada. */
+export function previaDoFrete(q: URLSearchParams) {
+  const b = { coleta: { cep: q.get('coletaCep') }, entrega: { cep: q.get('entregaCep') }, veiculosAceitos: q.getAll('veiculosAceitos'), valorACombinar: true, dataColeta: data(1) }
+  const m = montarFrete(b, daMesmaRota(b))
+  const lugar = (e: Endereco) => ({ cidade: e.cidade, uf: e.uf })
+  return {
+    coleta: lugar(m.coleta), entrega: lugar(m.entrega), distanciaKm: m.distanciaKm, distanciaEstimada: m.distanciaEstimada,
+    pisoMinimo: m.preco.pisoMinimo, eixosConsiderados: m.preco.eixosConsiderados, coeficientesDeExemplo: true,
+  }
 }
 
 export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
@@ -130,7 +149,7 @@ export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
   } satisfies Partial<Frete>
 }
 export function publicar(b: Record<string, unknown>): Frete {
-  const novo = frete({ id: `f${fretes.length + 1}`, status: 'PUBLICADO', criadoEm: iso(0), ...montarFrete(b) })
+  const novo = frete({ id: `f${fretes.length + 1}`, status: 'PUBLICADO', criadoEm: iso(0), ...montarFrete(b, daMesmaRota(b)) })
   fretes.push(novo)
   eventos[novo.id] = [ev(null, 'PUBLICADO', 'EMPRESA', 0)]
   return novo

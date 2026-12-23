@@ -176,6 +176,7 @@
   --largura-proposta-min: 208px;
   --largura-proposta-max: 320px;
   --largura-lista-lado: 264px;   /* fretes ao lado do detalhe: "Responder propostas" e a data numa linha */
+  --largura-resumo: 344px;       /* o frete que está sendo publicado, ao lado do formulário: a mesma largura dele no celular */
   --largura-pagamento: 720px;
   /* Quebras de layout: media query não lê var(), então os números se repetem lá: 900px (duas colunas)
      e 1024px (escala de desktop). A lista ao lado do detalhe começa em 1200px, em largura.ts. Mudar aqui exige mudar lá. */

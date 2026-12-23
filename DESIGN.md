@@ -325,6 +325,13 @@ A partir de 1200px, o frete da empresa abre com os outros fretes à esquerda (`.
 - **Trocar de frete não recarrega a lista** nem perde a rolagem dela. Aceitar, recusar ou cancelar atualiza.
 - O frete aberto tem o fundo da linha, sem barra colorida do lado.
 
+### O resumo de quem publica
+Ao lado do formulário de publicar e editar (`.publicar__resumo`), o frete se forma na mesma estrada em que vai aparecer depois: cidades, distância, o caminhão e, no asfalto, o piso da ANTT perto do valor da empresa. A partir de 1024px ele fica à vista enquanto o formulário rola, com o botão de publicar junto; no celular vem logo antes do botão.
+- **A conta é da API** (`GET /api/fretes/empresa/{id}/previa`), a mesma do frete publicado. A tela pergunta meio segundo depois da última mudança e guarda a rota quando só muda a carga ou o caminhão.
+- **O caminhão desenhado é o da conta:** o de menos eixos entre os marcados. Sem nenhum marcado, a pista fica sem caminhão.
+- **Abaixo do piso é laranja de alerta e frase inteira** ("R$ 120 abaixo do piso. A lei não permite contratar por menos."). Com a tabela de exemplo, só a diferença. Em feriado, avisa que falta somar o adicional, sem alerta.
+- **O resumo nunca trava o botão.** CEP errado, mapa sem resposta ou conta que falhou viram uma frase no asfalto; quem recusa é a API.
+
 ## Do's and Don'ts
 
 ### Do:

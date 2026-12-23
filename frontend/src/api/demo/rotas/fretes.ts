@@ -2,7 +2,7 @@
 import type { Frete } from '../../tipos'
 import { TENTATIVAS_SAIDA, rostoConferido, saidaDe } from '../cadastros'
 import { canhotos, contestar, publico } from '../entrega'
-import { errosDaPublicacao, errosDoPedido, pedir, publicar } from '../regras'
+import { errosDaPublicacao, errosDoPedido, pedir, previaDoFrete, publicar } from '../regras'
 import { invalido, json, pagina, problema, rostoNecessario } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
 import { M1, U_CLIENTE, distanciaDaBase, ev, eventos, fretes, iso, pagamentos } from '../semente'
@@ -62,6 +62,7 @@ export const rotasDeFretes: Rota<Autenticado>[] = [
       return json(publicar(b), 201)
     },
   },
+  { metodo: 'GET', caminho: /^\/api\/fretes\/empresa\/([^/]+)\/previa$/, responder: ({ url }) => json(previaDoFrete(url.searchParams)) },
   {
     metodo: 'GET', caminho: /^\/api\/fretes\/empresa\/([^/]+)$/,
     responder: (_c, m) => {

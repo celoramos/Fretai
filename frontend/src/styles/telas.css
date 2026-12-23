@@ -582,7 +582,8 @@
 }
 .fretes-e__cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--esp-3); }
 .publicar { display: grid; gap: var(--esp-4); max-width: var(--largura-pagamento); }
-.publicar__form { display: grid; gap: var(--esp-4); }
+.publicar__form { display: grid; align-items: start; gap: var(--esp-4); }
+.publicar__campos, .publicar__resumo { display: grid; gap: var(--esp-4); min-width: 0; }
 .publicar__grupo { display: grid; gap: var(--esp-4); min-width: 0; margin: 0; border: 0; }
 /* Platform fact: a legend de um fieldset senta na borda e ignora o padding do cartão. Flutuando, ela
    vira um item comum da grade e fica dentro do cartão como qualquer título. */
@@ -591,6 +592,8 @@
 .publicar__ponta { display: grid; gap: var(--esp-3); align-content: start; }
 .publicar__ponta-titulo { font-weight: var(--peso-forte); }
 .publicar__linha { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-3); }
+/* "Complemento (opcional)" quebra na coluna estreita: os dois campos continuam na mesma linha. */
+.publicar__linha--numero { align-items: end; }
 .campo__entrada--cep { max-width: var(--largura-cep); font-family: var(--fonte-mono); }
 .publicar__data { max-width: var(--largura-formulario); }
 .publicar__valor { max-width: var(--largura-numero); }
@@ -602,8 +605,26 @@
 .publicar__fim { display: grid; gap: var(--esp-3); }
 .publicar__botoes { display: flex; flex-wrap: wrap; gap: var(--esp-3); }
 
+/* O resumo do frete, no asfalto da estrada: as cores são as do asfalto, iguais nos dois temas. */
+.estrada__cidade--falta { color: var(--cor-texto-secundario); }
+.publicar__resumo .estrada__cidade { font-size: var(--tam-bloco); }
+.publicar__resumo .estrada .valor { font-size: var(--tam-secao); }
+.resumo__conta { display: grid; gap: var(--esp-4); }
+.resumo__parte { display: grid; gap: var(--esp-1); }
+.resumo__nome { font-size: var(--tam-detalhe); }
+.resumo__nota, .resumo__recado { color: var(--asfalto-secundario); font-size: var(--tam-detalhe); }
+.resumo__nota--abaixo { color: var(--asfalto-alerta); font-weight: var(--peso-forte); }
+.resumo__combinar { font-family: var(--fonte-placa); font-size: var(--tam-secao); font-weight: var(--peso-placa); }
+
 @media (min-width: 900px) {
   .publicar__pontas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* O resumo e o botão ficam à vista enquanto o formulário rola. */
+@media (min-width: 1024px) {
+  .publicar:has(> .publicar__form) { max-width: none; }
+  .publicar > .detalhe { max-width: var(--largura-pagamento); }
+  .publicar__form { grid-template-columns: minmax(0, 1fr) var(--largura-resumo); gap: var(--esp-6); }
+  .publicar__resumo { position: sticky; top: var(--esp-6); }
 }
 
 /* ---------- privacidade e termos ----------
