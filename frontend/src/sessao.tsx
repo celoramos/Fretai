@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { aoMudarEmOutraAba, entrar as entrarApi, entrarComGoogle as entrarComGoogleApi, lerConta, sair as sairApi } from './api/cliente'
 import type { Conta } from './api/tipos'
+import { apagarRascunhos } from './rascunhoDaEntrega'
 
 type Tema = 'claro' | 'escuro'
 
@@ -54,6 +55,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   }, [])
 
   const sair = useCallback(async () => {
+    void apagarRascunhos()
     await sairApi()
     setConta(null)
   }, [])

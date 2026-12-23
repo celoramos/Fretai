@@ -145,7 +145,14 @@ export function Privacidade() {
         <h2>No seu navegador</h2>
         <p>
           O Fretaí guarda no seu navegador só o que precisa para funcionar: sua sessão, num cookie que só o servidor do
-          Fretaí lê, qual é a sua conta e o tema (claro ou escuro).
+          Fretaí lê, qual é a sua conta, o tema (claro ou escuro) e, para o motorista, o consumo e o diesel da calculadora.
+        </p>
+        <p>
+          Enquanto o motorista não envia o canhoto, a foto, o nome e a assinatura de quem recebeu também ficam no aparelho
+          dele, para não se perderem se o app fechar. São apagados quando ele envia, quando sai da conta ou quando abre o
+          app depois de 3 dias.
+        </p>
+        <p>
           Não tem propaganda nem rastreamento de terceiros, e as fontes vêm do próprio Fretaí. As exceções ficam nas
           telas de entrar e de criar conta: o botão "Entrar com Google", carregado do Google, que pode ler os cookies
           dele no seu navegador, e a verificação contra robôs da Cloudflare, quando estiver ligada.
