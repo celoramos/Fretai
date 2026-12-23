@@ -6,6 +6,7 @@ import { useRecurso, type Recurso } from '../../api/useRecurso'
 import { useTitulo } from '../../useTitulo'
 import { ErroCarga, Esqueleto, Indicador, Km, Placa, StatusFreteEtiqueta, Vazio } from '../../components/ui'
 import { dataCurta, reais } from '../../formato'
+import { useComputador } from '../../largura'
 import { useSessao } from '../../sessao'
 import { transicao } from '../../movimento'
 
@@ -21,6 +22,7 @@ const FILTROS: { id: string; rotulo: string; status: StatusFrete[] | null }[] = 
 export function FretesEmpresa() {
   useTitulo('Fretes da empresa')
   const { conta } = useSessao()
+  const computador = useComputador()
   const [params, setParams] = useSearchParams()
   const filtro = FILTROS.find((f) => f.id === params.get('filtro')) ?? FILTROS[0]
 
@@ -58,49 +60,75 @@ export function FretesEmpresa() {
       </div>
 
       <SituacaoDaLista estado={estado} recarregar={recarregar} total={todos.length} visiveis={visiveis.length} rotulo={filtro.rotulo} verTodos={() => setParams({})} />
-      {visiveis.length > 0 && (
-        <div className="tabela-rolagem cartao">
-          <table className="tabela">
-            <thead>
-              <tr>
-                <th scope="col">Rota</th>
-                <th scope="col">Coleta</th>
-                <th scope="col" className="tabela__num">Valor</th>
-                <th scope="col">Situação</th>
-                <th scope="col">Motorista</th>
-              </tr>
-            </thead>
-            <tbody>
-              <AnimatePresence initial={false}>
-              {visiveis.map((f) => {
-                const valor = f.valorAcordado ?? f.valorTotal ?? f.valor
-                return (
-                  <motion.tr key={f.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transicao}>
-                    <td>
-                      <div className="tabela__rota-cel">
-                        <Link to={`/empresa/fretes/${f.id}`} className="tabela__rota">
-                          {f.coleta.cidade}/{f.coleta.uf} → {f.entrega.cidade}/{f.entrega.uf}
-                        </Link>
-                        {f.distanciaKm != null && <Km km={f.distanciaKm} />}
-                      </div>
-                    </td>
-                    <td className="tabela__data">{dataCurta(f.dataColeta)}</td>
-                    <td className="tabela__num">{valor != null && !(f.valorACombinar && !f.valorAcordado) ? `R$ ${reais(valor)}` : 'A combinar'}</td>
-                    <td><StatusFreteEtiqueta status={f.status} visao="contratante" /></td>
-                    <td>{f.motorista ? <span className="tabela__motorista">{f.motorista.nome}{f.motorista.placa && <Placa placa={f.motorista.placa} />}</span> : <span className="tabela__sub">—</span>}</td>
-                  </motion.tr>
-                )
-              })}
-              </AnimatePresence>
-            </tbody>
-          </table>
-        </div>
-      )}
+      {visiveis.length > 0 && (computador ? <TabelaDeFretes fretes={visiveis} /> : <ListaDeFretes fretes={visiveis} />)}
     </div>
   )
 }
 
-/** O que aparece no lugar da tabela: carregando, falha ou nenhum frete (no todo ou no filtro). */
+const rotaDe = (f: Frete) => `${f.coleta.cidade}/${f.coleta.uf} → ${f.entrega.cidade}/${f.entrega.uf}`
+
+/** O valor fechado, o anunciado ou "A combinar", quando ainda não há número. */
+function valorDe(f: Frete) {
+  const valor = f.valorAcordado ?? f.valorTotal ?? f.valor
+  return valor != null && !(f.valorACombinar && !f.valorAcordado) ? `R$ ${reais(valor)}` : 'A combinar'
+}
+
+/** No celular, um frete por linha, inteiro clicável: na tabela, a situação e o motorista ficavam fora da tela. */
+function ListaDeFretes({ fretes }: { fretes: Frete[] }) {
+  return (
+    <ul className="lista-linhas cartao fretes-e__lista">
+      {fretes.map((f) => (
+        <li key={f.id}>
+          <Link to={`/empresa/fretes/${f.id}`} className="fretes-e__linha">
+            <strong className="tabela__rota">{rotaDe(f)}</strong>
+            <strong className="fretes-e__valor">{valorDe(f)}</strong>
+            <StatusFreteEtiqueta status={f.status} visao="contratante" />
+            <span className="fretes-e__data">{dataCurta(f.dataColeta)}</span>
+            {f.motorista && <span className="fretes-e__quem">{f.motorista.nome}</span>}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function TabelaDeFretes({ fretes }: { fretes: Frete[] }) {
+  return (
+    <div className="tabela-rolagem cartao">
+      <table className="tabela">
+        <thead>
+          <tr>
+            <th scope="col">Rota</th>
+            <th scope="col">Coleta</th>
+            <th scope="col" className="tabela__num">Valor</th>
+            <th scope="col">Situação</th>
+            <th scope="col">Motorista</th>
+          </tr>
+        </thead>
+        <tbody>
+          <AnimatePresence initial={false}>
+            {fretes.map((f) => (
+              <motion.tr key={f.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transicao}>
+                <td>
+                  <div className="tabela__rota-cel">
+                    <Link to={`/empresa/fretes/${f.id}`} className="tabela__rota">{rotaDe(f)}</Link>
+                    {f.distanciaKm != null && <Km km={f.distanciaKm} />}
+                  </div>
+                </td>
+                <td className="tabela__data">{dataCurta(f.dataColeta)}</td>
+                <td className="tabela__num">{valorDe(f)}</td>
+                <td><StatusFreteEtiqueta status={f.status} visao="contratante" /></td>
+                <td>{f.motorista ? <span className="tabela__motorista">{f.motorista.nome}{f.motorista.placa && <Placa placa={f.motorista.placa} />}</span> : <span className="tabela__sub">—</span>}</td>
+              </motion.tr>
+            ))}
+          </AnimatePresence>
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** O que aparece no lugar da lista: carregando, falha ou nenhum frete (no todo ou no filtro). */
 function SituacaoDaLista({ estado, recarregar, total, visiveis, rotulo, verTodos }: {
   estado: Recurso<unknown>; recarregar: () => void; total: number; visiveis: number; rotulo: string; verTodos: () => void
 }) {

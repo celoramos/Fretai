@@ -368,6 +368,13 @@
   .precisa__item { grid-template-columns: var(--largura-acao) minmax(0, 1fr) auto; align-items: baseline; gap: var(--esp-4); }
 }
 .fretes-e { display: grid; gap: var(--esp-4); }
+/* A lista de fretes no celular: rota e valor em cima, situação e data embaixo; o motorista, quando houver. */
+.fretes-e__lista { padding-block: 0; }
+.fretes-e__linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--esp-1) var(--esp-3); padding: var(--esp-3) 0; color: var(--cor-texto); text-decoration: none; }
+.fretes-e__linha .etiqueta { justify-self: start; }
+.fretes-e__valor { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fretes-e__data { justify-self: end; color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
+.fretes-e__quem { grid-column: 1 / -1; color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 .reserva-tabela { min-height: 50dvh; }
 
 .detalhe-e { display: grid; gap: var(--esp-6); }
@@ -402,6 +409,7 @@
 .proposta__obs { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); font-style: italic; }
 .proposta__acoes { display: flex; flex-wrap: wrap; gap: var(--esp-2); align-items: center; margin-top: auto; }
 .proposta__confirmar { flex-basis: 100%; font-weight: var(--peso-forte); }
+.proposta__nao-fecha { flex-basis: 100%; color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 
 .respondidas { display: grid; gap: var(--esp-2); }
 .linha-respondida { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--esp-4); align-items: center; padding: var(--esp-3) 0; }
@@ -409,7 +417,6 @@
 .pagamento-e { display: grid; gap: var(--esp-6); max-width: var(--largura-pagamento); }
 .pix { display: flex; flex-wrap: wrap; gap: var(--esp-6); }
 .pix__qr { background: var(--cor-papel); padding: var(--esp-2); border-radius: var(--raio-campo); }
-.proposta__nao-fecha { flex-basis: 100%; color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 .pix__texto { display: grid; gap: var(--esp-3); flex: 1; min-width: 0; align-content: start; }
 .pix__codigo { display: block; padding: var(--esp-3); border: var(--borda) solid var(--cor-linha); border-radius: var(--raio-campo); font-size: var(--tam-legenda); overflow-wrap: anywhere; }
 .pix__acoes { display: flex; flex-wrap: wrap; gap: var(--esp-3); align-items: center; }
