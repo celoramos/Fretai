@@ -7,7 +7,7 @@ import { Aviso } from '../../../components/ui'
 import { dataHora, diaMes, horaMinuto, reais, reaisCentavos } from '../../../formato'
 import { recebimentos } from '../../../recebimentos'
 import { pixGarantido } from '../../../situacao'
-import { MinhaProposta, Negociar } from './Negociar'
+import { Impedido, MinhaProposta, Negociar } from './Negociar'
 import { Chegada } from './Chegada'
 import { SaidaComRosto } from './SaidaComRosto'
 import { type Dados, nomeCurto, talvez } from './dados'
@@ -43,7 +43,7 @@ export function Acoes({ dados, meu, aberto, aoMudar }: { dados: Dados; meu: bool
     )
   }
 
-  if (aberto && !meu) return dados.minha ? <MinhaProposta proposta={dados.minha} frete={frete} aoMudar={aoMudar} /> : <Negociar frete={frete} aoMudar={aoMudar} />
+  if (aberto && !meu) return <Aberto dados={dados} aoMudar={aoMudar} />
   // Daqui para baixo o frete saiu da vitrine. Quem abre um frete cancelado, ou fechado com outro motorista
   // (por um link antigo ou pela lista de Concluídos), tem de ler o que aconteceu, e não uma tela sem botão.
   if (frete.status === 'CANCELADO') return <Cancelado frete={frete} eventos={eventos} meu={meu} pagamento={pagamento} />
@@ -57,6 +57,13 @@ export function Acoes({ dados, meu, aberto, aoMudar }: { dados: Dados; meu: bool
     )
   }
   return <DepoisDaSaida frete={frete} eventos={eventos} pagamento={pagamento} aoMudar={aoMudar} />
+}
+
+/** Na vitrine: a proposta que já foi, o que falta para poder negociar, ou aceitar e propor. */
+function Aberto({ dados, aoMudar }: { dados: Dados; aoMudar: () => void }) {
+  if (dados.minha) return <MinhaProposta proposta={dados.minha} frete={dados.frete} aoMudar={aoMudar} />
+  if (dados.impedimento) return <Impedido impedimento={dados.impedimento} />
+  return <Negociar frete={dados.frete} aoMudar={aoMudar} />
 }
 
 const esperaPix = (meu: boolean, frete: Frete, pago: boolean) => meu && frete.status === 'ACEITO' && !pago

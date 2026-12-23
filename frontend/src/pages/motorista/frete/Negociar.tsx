@@ -6,6 +6,7 @@ import { useRecurso } from '../../../api/useRecurso'
 import { exigenciaDoFrete, porQueNaoLeva } from '../../../compatibilidade'
 import { Aviso } from '../../../components/ui'
 import { contratante, maiuscula, porKm, reais } from '../../../formato'
+import type { Impedimento } from '../../../negociacao'
 import { ehIdentidadeNecessaria } from '../../../rosto'
 import { useSessao } from '../../../sessao'
 
@@ -46,6 +47,17 @@ export function MinhaProposta({ proposta, frete, aoMudar }: { proposta: Proposta
           {fase === 'enviando' ? 'Retirando…' : 'Retirar proposta'}
         </button>
       )}
+    </div>
+  )
+}
+
+/** O que falta para negociar (rosto, habilitação) no lugar dos botões, e não como erro depois do toque. */
+export function Impedido({ impedimento }: { impedimento: Impedimento }) {
+  return (
+    <div className="frete-m__painel" role="status">
+      <p className="frete-m__estado frete-m__estado--alerta">{impedimento.titulo}</p>
+      <p className="frete-c__texto--menor">{impedimento.texto}</p>
+      {impedimento.acao && <Link to={impedimento.para} className="botao botao--primario botao--largo">{impedimento.acao}</Link>}
     </div>
   )
 }

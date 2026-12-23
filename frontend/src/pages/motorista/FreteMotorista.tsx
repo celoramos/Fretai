@@ -19,7 +19,7 @@ import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 import { linkWhatsApp } from '../../whatsapp'
 import { Acoes } from './frete/Acoes'
-import { nomeCurto, talvez } from './frete/dados'
+import { buscarImpedimento, nomeCurto, talvez } from './frete/dados'
 
 /*
  * O frete visto pelo motorista, como no canvas: rota, valor, o que vai (com as fotos) e quem contratou em
@@ -32,17 +32,18 @@ export function FreteMotorista() {
   const computador = useComputador()
   const [estado, recarregar] = useRecurso(async () => {
     const frete = await api<Frete>('GET', `/api/fretes/${id}`)
-    const [eventos, pagamento, perfil, minhas, fotos] = await Promise.all([
+    const [eventos, pagamento, perfil, minhas, fotos, impedimento] = await Promise.all([
       talvez(api<EventoFrete[]>('GET', `/api/fretes/${id}/eventos`)),
       talvez(api<Pagamento>('GET', `/api/fretes/${id}/pagamento`)),
       frete.empresa ? talvez(api<PerfilEmpresa>('GET', `/api/empresas/${frete.empresa.id}/perfil`)) : null,
       talvez(api<Pagina<Proposta>>('GET', '/api/propostas/minhas?size=100')),
       talvez(api<FotoCarga[]>('GET', `/api/fretes/${id}/fotos`)),
+      conta && (frete.status === 'PUBLICADO' || frete.status === 'PROPOSTA_ENVIADA') ? buscarImpedimento(frete, conta.usuarioId) : null,
     ])
     // A proposta que este motorista mandou e quem contratou ainda não respondeu: no lugar de negociar de novo.
     const minha = minhas?.content.find((p) => p.freteId === id && p.status === 'ENVIADA') ?? null
-    return { frete, eventos: eventos ?? [], pagamento, perfil, minha, fotos: fotos ?? [] }
-  }, [id])
+    return { frete, eventos: eventos ?? [], pagamento, perfil, minha, fotos: fotos ?? [], impedimento }
+  }, [id, conta?.usuarioId])
 
   useTitulo(estado.fase === 'pronto' ? tituloDoFrete(estado.dados.frete) : 'Frete')
 
