@@ -169,7 +169,12 @@
   --recuo-cartao: var(--esp-4);   /* o padding do .cartao, para o que encosta na borda dele */
   --largura-conteudo: 1120px;
   --largura-formulario: 380px;
-  --largura-proposta: 280px;  /* coluna do comparador: cabe placa + "Aceitar por R$ 00.000" sem quebrar */
+  --largura-proposta: 280px;  /* a coluna ao lado: cabe placa + "Aceitar por R$ 00.000" sem quebrar */
+  /* Comparador de propostas: o rótulo da linha ("Documentos") e a coluna de cada motorista. Com 208 cabe "Aceitar por
+     R$ 00.000" numa linha; com 320 o caminhão já está no tamanho máximo. */
+  --largura-assunto: 108px;
+  --largura-proposta-min: 208px;
+  --largura-proposta-max: 320px;
   --largura-pagamento: 720px;
   /* Quebras de layout: media query não lê var(), então os números se repetem lá: 900px (duas colunas)
      e 1024px (escala de desktop). Mudar aqui exige mudar lá. */

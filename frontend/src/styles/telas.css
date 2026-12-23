@@ -389,25 +389,44 @@
   .detalhe-e__valor { justify-items: end; }
 }
 
-/* Comparador: uma coluna por proposta, lado a lado, mesma ordem de linhas para o olho comparar na horizontal. */
-.comparador { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--largura-proposta), 1fr)); gap: var(--esp-4); }
-.proposta { display: flex; flex-direction: column; gap: var(--esp-3); }
-.proposta__destaques { display: flex; flex-wrap: wrap; gap: var(--esp-1); min-height: var(--esp-6); }
-.proposta__destaque { font-size: var(--tam-legenda); font-weight: var(--peso-forte); line-height: var(--esp-6); }
-.proposta__destaque + .proposta__destaque::before { content: "/"; margin-right: var(--esp-1); color: var(--cor-texto-secundario); font-weight: var(--peso-normal); }
-.proposta__nome { font-size: var(--tam-bloco); overflow-wrap: anywhere; }
-.proposta__reputacao { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
-.proposta__docs { display: flex; flex-wrap: wrap; gap: var(--esp-2); font-size: var(--tam-legenda); }
+/* Comparador: uma linha por assunto, uma coluna por motorista. As colunas têm a mesma largura, com um teto, para
+   uma proposta sozinha não se espalhar; quando não cabem, a tabela rola e o assunto fica preso à esquerda. */
+.comparador { --recuo: var(--esp-4); width: min(100%, calc(var(--largura-assunto) + var(--propostas) * var(--largura-proposta-max))); min-width: calc(var(--largura-assunto) + var(--propostas) * var(--largura-proposta-min)); table-layout: fixed; border-collapse: collapse; }
+.comparador th, .comparador td { padding: var(--esp-3) var(--recuo) var(--esp-3) 0; text-align: left; vertical-align: top; border-bottom: var(--borda) solid var(--cor-linha); }
+.comparador thead > tr > * { padding-top: 0; }
+.comparador tbody > tr:last-child > * { padding-bottom: 0; border-bottom: 0; }
+.comparador tr > :first-child { position: sticky; left: 0; z-index: 1; width: var(--largura-assunto); background: var(--cor-superficie); color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); font-weight: var(--peso-normal); }
+.comparador td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.comparador__nome { display: block; font-family: var(--fonte-placa); font-size: var(--tam-bloco); font-weight: var(--peso-placa); overflow-wrap: anywhere; }
+.comparador__nota, .comparador__destaque { display: block; font-family: var(--fonte-texto); font-size: var(--tam-detalhe); font-weight: var(--peso-normal); }
+.comparador__nota { color: var(--cor-texto-secundario); }
+.comparador__destaque { font-weight: var(--peso-forte); }
+/* O maior caminhão da comparação enche a coluna; os outros seguem na mesma escala, menores como são de verdade. */
+.comparador__caminhao { container-type: inline-size; display: grid; justify-items: start; gap: var(--esp-2); font-size: var(--tam-detalhe); }
+.comparador__caminhao > .desenho { --escala: min(var(--estrada-escala-max), calc(100cqi / var(--maior))); }
+.comparador__valor { display: grid; justify-items: start; }
+.comparador__alerta { color: var(--cor-alerta); font-weight: var(--peso-medio); font-size: var(--tam-detalhe); }
+.reserva-comparador { min-height: 50dvh; }
+
+/* No celular: nome e valor em cima, lado a lado, e o resto na largura toda. */
+.propostas-l { padding-block: 0; }
+.propostas-l__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--esp-3); padding: var(--esp-6) 0; font-size: var(--tam-detalhe); }
+.propostas-l__item > :nth-child(n + 3) { grid-column: 1 / -1; }
+.propostas-l__item .comparador__valor { justify-items: end; }
+.propostas-l__item .desenho { --escala: min(var(--estrada-escala-min), calc(100cqi / var(--maior))); }
+
+.resposta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); }
+.resposta > .aviso, .resposta__pergunta, .resposta__falta { flex-basis: 100%; }
+.resposta__pergunta { font-weight: var(--peso-forte); }
+.resposta__falta { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
+/* Sozinho na linha, o Recusar alinha o texto dele com o de cima. */
+.resposta__falta + .botao--fantasma { margin-inline-start: calc(var(--esp-4) * -1); }
+.resposta__falta strong { color: var(--cor-alerta); font-weight: var(--peso-forte); }
+
+/* A situação de um documento, em texto. */
 .doc { color: var(--cor-alerta); font-weight: var(--peso-medio); }
 .doc--ok { color: var(--cor-garantido); }
 .doc--recusado { color: var(--cor-perigo); }
-.proposta__valor { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--esp-2); }
-.proposta__abaixo { color: var(--cor-alerta); font-weight: var(--peso-forte); font-size: var(--tam-detalhe); }
-.proposta__caminhao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); }
-.proposta__obs { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); font-style: italic; }
-.proposta__acoes { display: flex; flex-wrap: wrap; gap: var(--esp-2); align-items: center; margin-top: auto; }
-.proposta__confirmar { flex-basis: 100%; font-weight: var(--peso-forte); }
-.proposta__nao-fecha { flex-basis: 100%; color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 
 .respondidas { display: grid; gap: var(--esp-2); }
 .linha-respondida { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--esp-4); align-items: center; padding: var(--esp-3) 0; }

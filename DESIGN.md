@@ -310,6 +310,14 @@ No frete do motorista, o painel preso embaixo (`.frete-m__acoes`; ao lado, no co
 - **Escolha de número com poucos valores comuns** (o adiantamento) é uma fila de pílulas, não controle deslizante: no caminhão, o polegar não acerta 40%.
 - **Foto de documento** mostra o guia antes da câmera, com uma frase sobre o erro mais comum.
 
+### As propostas, linha por linha
+No computador, uma tabela com um assunto por linha e um motorista por coluna (`.comparador`), para o olho comparar na horizontal. No celular, uma proposta embaixo da outra, com o nome e o valor em cima. A ordem fica em `src/propostas.ts`, com teste: primeiro quem pode fechar, do menor valor para o maior.
+- **O botão de aceitar só existe onde dá para fechar.** Nas outras colunas, no lugar dele, o que falta e quem resolve.
+- **O valor vem com a diferença** para o que a empresa ofereceu ("R$ 250 a menos").
+- **Os caminhões ficam na mesma escala entre si:** o maior enche a coluna.
+- **"Menor valor" e "Melhor nota"** só aparecem com duas propostas que podem fechar, e sem empate.
+- Documento conferido é texto comum; só o que falta ganha a cor de alerta.
+
 ## Do's and Don'ts
 
 ### Do:
