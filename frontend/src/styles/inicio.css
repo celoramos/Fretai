@@ -49,10 +49,11 @@
 .inicio__avulso a { color: var(--cor-texto); font-weight: var(--peso-forte); }
 
 .inicio__cartao {
+  --recuo-cartao: var(--esp-6);   /* igual em toda largura; a estrada encosta na borda por este token */
   display: grid;
   gap: var(--esp-4);
   align-content: start;
-  padding: var(--esp-6);
+  padding: var(--recuo-cartao);
   background: var(--cor-superficie);
   border-radius: var(--raio-cartao);
   box-shadow: var(--sombra-cartao);
@@ -78,13 +79,13 @@
 
 /* A estrada: mesma pista do login, mais larga, e desenhada pela rolagem (GSAP, --trajeto). Sem JS ou
    com movimento reduzido, --trajeto não existe e a pista aparece inteira. */
-.estrada__etapas {
+.paradas__etapas {
   position: relative;
   display: grid;
   gap: var(--esp-12);
   padding: var(--esp-4) 0 var(--esp-4) calc(var(--esp-12) + var(--esp-6));
 }
-.estrada__etapas::before {
+.paradas__etapas::before {
   content: "";
   clip-path: inset(0 0 var(--trajeto, 0%) 0);
   position: absolute;
@@ -98,9 +99,9 @@
   background-position: center;
   background-repeat: no-repeat;
 }
-.estrada__etapa { position: relative; display: grid; gap: var(--esp-1); max-width: 52ch; color: var(--cor-texto-secundario); }
+.paradas__etapa { position: relative; display: grid; gap: var(--esp-1); max-width: 52ch; color: var(--cor-texto-secundario); }
 /* Faixa de parada atravessando a pista, na altura do marco. */
-.estrada__etapa::before {
+.paradas__etapa::before {
   content: "";
   position: absolute;
   left: calc((var(--esp-12) + var(--esp-6)) * -1);
@@ -109,8 +110,8 @@
   top: calc(var(--tam-detalhe) * var(--altura-texto) / 2);
   background: var(--cor-fundo);
 }
-.estrada__marco { font-family: var(--fonte-mono); font-size: var(--tam-detalhe); color: var(--cor-texto); }
-.estrada__titulo { font-size: var(--tam-secao); color: var(--cor-texto); }
+.paradas__marco { font-family: var(--fonte-mono); font-size: var(--tam-detalhe); color: var(--cor-texto); }
+.paradas__titulo { font-size: var(--tam-secao); color: var(--cor-texto); }
 
 /* ---------- proteções ---------- */
 .inicio__protecoes {
@@ -167,8 +168,8 @@
   .inicio__topo > .botao { margin-left: 0; }
   .inicio__abertura { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--esp-12); padding-top: var(--esp-12); }
   /* Estrada: título à esquerda, pista à direita, para a coluna larga não ficar vazia. */
-  .estrada { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: auto 1fr; column-gap: var(--esp-12); align-items: start; }
-  .estrada > .inicio__h2, .estrada > .inicio__sub { grid-column: 1; }
-  .estrada > .inicio__sub { margin-top: 0; }
-  .estrada__etapas { grid-column: 2; grid-row: 1 / span 2; }
+  .paradas { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: auto 1fr; column-gap: var(--esp-12); align-items: start; }
+  .paradas > .inicio__h2, .paradas > .inicio__sub { grid-column: 1; }
+  .paradas > .inicio__sub { margin-top: 0; }
+  .paradas__etapas { grid-column: 2; grid-row: 1 / span 2; }
 }

@@ -7,12 +7,12 @@ import { Avaliar } from '../../components/Avaliar'
 import { Ocorrencias } from '../../components/Ocorrencias'
 import { ResumoEstadia } from '../../components/ResumoEstadia'
 import { CancelarFrete } from '../../components/CancelarFrete'
-import { ChipPiso, MedidorGarantia, SeloGarantido, Valor } from '../../components/Dinheiro'
+import { ChipPiso, SeloGarantido, Valor } from '../../components/Dinheiro'
 import { DocumentosParaContratante } from '../../components/Documentos'
 import { LiberarSaida } from '../../components/LiberarSaida'
-import { RotaLinha } from '../../components/RotaLinha'
-import { Aviso, ErroCarga, Esqueleto, Indicador, Marcos, StatusFreteEtiqueta, Vazio } from '../../components/ui'
-import { dataCurta, dataHora, PAPEL, reais, reaisCentavos, STATUS_FRETE, telefone } from '../../formato'
+import { Estrada } from '../../components/Estrada'
+import { Aviso, ErroCarga, Esqueleto, Indicador, StatusFreteEtiqueta, Vazio } from '../../components/ui'
+import { dataHora, PAPEL, reais, reaisCentavos, STATUS_FRETE, telefone } from '../../formato'
 import { useTitulo } from '../../useTitulo'
 import { Comparador } from './Comparador'
 import { PainelEntrega } from './PainelEntrega'
@@ -61,7 +61,7 @@ export function DetalheFrete() {
     <div className="detalhe-e">
       <Link to={doCliente ? '/cliente' : '/empresa'} className="voltar">{doCliente ? 'Seus fretes' : 'Todos os fretes'}</Link>
       <AvisoDeVolta vindo={vindo} />
-      <CabecaDoFrete frete={frete} eventos={eventos} garantido={garantido} />
+      <CabecaDoFrete frete={frete} eventos={eventos} pagamento={estado.dados.pagamento} garantido={garantido} />
 
       <LiberarSaida frete={frete} aoMudar={recarregar} className="cartao bloco" />
 
@@ -88,26 +88,27 @@ function AvisoDeVolta({ vindo }: { vindo: Vindo | null }) {
   )
 }
 
-/** O topo do frete: situação, rota, valor, o pedido do cliente e os marcos. */
-function CabecaDoFrete({ frete, eventos, garantido }: { frete: Frete; eventos: EventoFrete[]; garantido: boolean }) {
+/** O topo do frete: situação, valor, o pedido do cliente e a estrada, com o caminhão e o dinheiro. */
+function CabecaDoFrete({ frete, eventos, pagamento, garantido }: { frete: Frete; eventos: EventoFrete[]; pagamento: Pagamento | null; garantido: boolean }) {
   return (
     <header className="detalhe-e__cabeca cartao">
-      <div className="detalhe-e__linha-status">
-        <StatusFreteEtiqueta status={frete.status} visao="contratante" />
-        {garantido && <SeloGarantido />}
-        <span className="detalhe">Coleta {dataCurta(frete.dataColeta)}</span>
-        {/* Só anúncio de empresa, e só antes da primeira proposta: é o que a API aceita (Frete.revisar). */}
-        {frete.empresa && frete.status === 'PUBLICADO' && (
-          <Link to={`/empresa/fretes/${frete.id}/editar`} className="botao botao--secundario detalhe-e__editar">Editar frete</Link>
-        )}
-      </div>
-      <h1 className="visualmente-oculto">Frete de {frete.coleta.cidade} para {frete.entrega.cidade}</h1>
-      <div className="detalhe-e__rota-valor">
-        <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} grande />
+      <div className="detalhe-e__resumo">
+        <div className="detalhe-e__linha-status">
+          <StatusFreteEtiqueta status={frete.status} visao="contratante" />
+          {garantido && <SeloGarantido />}
+          {/* Só anúncio de empresa, e só antes da primeira proposta: é o que a API aceita (Frete.revisar). */}
+          {frete.empresa && frete.status === 'PUBLICADO' && (
+            <Link to={`/empresa/fretes/${frete.id}/editar`} className="botao botao--secundario detalhe-e__editar">Editar frete</Link>
+          )}
+        </div>
         <ValorDoFrete frete={frete} />
       </div>
+      <h1 className="visualmente-oculto">Frete de {frete.coleta.cidade} para {frete.entrega.cidade}</h1>
       {frete.cliente != null && <Pedido frete={frete} />}
-      <Marcos status={frete.status} eventos={eventos} visao="contratante" orientacao="horizontal" motivoCancelamento={frete.motivoCancelamento} />
+      {frete.status === 'CANCELADO' && (
+        <Aviso tom="perigo" titulo="Frete cancelado">{frete.motivoCancelamento ? `Motivo: ${frete.motivoCancelamento}` : 'O frete foi cancelado antes da viagem.'}</Aviso>
+      )}
+      <Estrada frete={frete} eventos={eventos} pagamento={pagamento} visao="contratante" embutida />
     </header>
   )
 }
@@ -234,7 +235,6 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
   }
   return (
     <div className="pagamento-e cartao">
-      <MedidorGarantia pagamento={pagamento} />
       {pagamento.status === 'PENDENTE' && <PixPendente pagamento={pagamento} copiado={copiado} copiar={copiar} />}
       <DatasDoPagamento pagamento={pagamento} />
       {frete.estadia && <ResumoEstadia estadia={frete.estadia} />}

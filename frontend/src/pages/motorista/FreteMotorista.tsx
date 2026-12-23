@@ -1,20 +1,22 @@
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api/cliente'
-import type { Contato, EventoFrete, FotoCarga, Frete, Pagamento, Pagina, PerfilEmpresa, Proposta, Conta } from '../../api/tipos'
+import type { Contato, FotoCarga, Frete, EventoFrete, Pagamento, Pagina, PerfilEmpresa, Proposta, Conta, Veiculo } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
-import { exigenciaDoFrete, tituloDoFrete } from '../../compatibilidade'
+import { exigenciaDoFrete, porQueNaoLeva, tituloDoFrete } from '../../compatibilidade'
 import { Avaliar } from '../../components/Avaliar'
 import { SobraDaViagem } from '../../components/SobraDaViagem'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { Reputacao } from '../../components/CardFrete'
 import { ChipPiso, Valor } from '../../components/Dinheiro'
 import { DocumentosDoMotorista } from '../../components/Documentos'
+import { Estrada } from '../../components/Estrada'
 import { FretesDeVolta } from '../../components/FretesDeVolta'
 import { Ocorrencias } from '../../components/Ocorrencias'
-import { RotaLinha } from '../../components/RotaLinha'
-import { Aviso, ErroCarga, Esqueleto, Marcos } from '../../components/ui'
-import { carga, contar, contratante, diaDaSemana, faixaDoPeso, maiuscula, porKm } from '../../formato'
+import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
+import { carga, contar, contratante, faixaDoPeso, porKm } from '../../formato'
+import { type Modelo, modeloDe } from '../../frota/veiculos'
 import { useComputador } from '../../largura'
+import type { Impedimento } from '../../negociacao'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 import { linkWhatsApp } from '../../whatsapp'
@@ -30,27 +32,14 @@ export function FreteMotorista() {
   const { id = '' } = useParams()
   const { conta } = useSessao()
   const computador = useComputador()
-  const [estado, recarregar] = useRecurso(async () => {
-    const frete = await api<Frete>('GET', `/api/fretes/${id}`)
-    const [eventos, pagamento, perfil, minhas, fotos, impedimento] = await Promise.all([
-      talvez(api<EventoFrete[]>('GET', `/api/fretes/${id}/eventos`)),
-      talvez(api<Pagamento>('GET', `/api/fretes/${id}/pagamento`)),
-      frete.empresa ? talvez(api<PerfilEmpresa>('GET', `/api/empresas/${frete.empresa.id}/perfil`)) : null,
-      talvez(api<Pagina<Proposta>>('GET', '/api/propostas/minhas?size=100')),
-      talvez(api<FotoCarga[]>('GET', `/api/fretes/${id}/fotos`)),
-      conta && (frete.status === 'PUBLICADO' || frete.status === 'PROPOSTA_ENVIADA') ? buscarImpedimento(frete, conta.usuarioId) : null,
-    ])
-    // A proposta que este motorista mandou e quem contratou ainda não respondeu: no lugar de negociar de novo.
-    const minha = minhas?.content.find((p) => p.freteId === id && p.status === 'ENVIADA') ?? null
-    return { frete, eventos: eventos ?? [], pagamento, perfil, minha, fotos: fotos ?? [], impedimento }
-  }, [id, conta?.usuarioId])
+  const [estado, recarregar] = useRecurso(() => carregar(id, conta?.usuarioId), [id, conta?.usuarioId])
 
   useTitulo(estado.fase === 'pronto' ? tituloDoFrete(estado.dados.frete) : 'Frete')
 
   if (estado.fase === 'carregando') return <div className="frete-m">{estado.mostrarEsqueleto && <><Esqueleto linhas={2} /><Esqueleto linhas={5} /></>}</div>
   if (estado.fase === 'erro') return <div className="frete-m"><ErroCarga problema={estado.problema} tentarDeNovo={recarregar} /></div>
 
-  const { frete, eventos, perfil, minha, fotos } = estado.dados
+  const { frete, eventos, pagamento, perfil, minha, fotos, meuVeiculo } = estado.dados
   const { meu, aberto, fechado, valor } = vistaDoFrete(frete, conta?.usuarioId)
   const quem = contratante(frete)
   const titulo = tituloDoFrete(frete)
@@ -61,15 +50,14 @@ export function FreteMotorista() {
 
       <div className="frete-m__colunas">
         <div className="frete-m__corpo">
-          <BlocoRota frete={frete} />
+          <BlocoRota frete={frete} eventos={eventos} pagamento={pagamento} veiculo={meuVeiculo} participa={meu || aberto} />
           <BlocoValor frete={frete} valor={valor} quem={quem} aberto={aberto} />
           <BlocoCarga frete={frete} fotos={fotos} />
           <BlocoQuem frete={frete} perfil={perfil} quem={quem} fechado={fechado} />
-          <Andamento frete={frete} eventos={eventos} meu={meu} aberto={aberto} />
           <AvaliacaoDoFrete frete={frete} meu={meu} quem={quem} />
           <SeusDocumentos frete={frete} conta={conta} meu={meu} minha={minha} quem={quem} />
 
-          {meu && fechado && <Ocorrencias frete={frete} souMotorista />}
+          {fechado && <Ocorrencias frete={frete} souMotorista />}
           {meu && ['EM_TRANSITO', 'ENTREGUE', 'PAGO'].includes(frete.status) && <FretesDeVolta frete={frete} />}
         </div>
 
@@ -81,6 +69,33 @@ export function FreteMotorista() {
   )
 }
 
+const naVitrine = (frete: Frete) => frete.status === 'PUBLICADO' || frete.status === 'PROPOSTA_ENVIADA'
+
+async function carregar(id: string, usuarioId: string | undefined) {
+  const frete = await api<Frete>('GET', `/api/fretes/${id}`)
+  const [eventos, pagamento, perfil, minhas, fotos, paraNegociar] = await Promise.all([
+    talvez(api<EventoFrete[]>('GET', `/api/fretes/${id}/eventos`)),
+    talvez(api<Pagamento>('GET', `/api/fretes/${id}/pagamento`)),
+    frete.empresa ? talvez(api<PerfilEmpresa>('GET', `/api/empresas/${frete.empresa.id}/perfil`)) : null,
+    talvez(api<Pagina<Proposta>>('GET', '/api/propostas/minhas?size=100')),
+    talvez(api<FotoCarga[]>('GET', `/api/fretes/${id}/fotos`)),
+    usuarioId && naVitrine(frete) ? oQuePrecisaParaNegociar(frete, usuarioId) : { impedimento: null, meuVeiculo: null },
+  ])
+  // A proposta que este motorista mandou e quem contratou ainda não respondeu: no lugar de negociar de novo.
+  const minha = minhas?.content.find((p) => p.freteId === id && p.status === 'ENVIADA') ?? null
+  return { frete, eventos: eventos ?? [], pagamento, perfil, minha, fotos: fotos ?? [], ...paraNegociar }
+}
+
+/** Só na vitrine: o que falta para propor e o veículo deste motorista que serve no frete, para a estrada mostrar. */
+async function oQuePrecisaParaNegociar(frete: Frete, usuarioId: string): Promise<{ impedimento: Impedimento | null; meuVeiculo: Modelo | null }> {
+  const [impedimento, veiculos] = await Promise.all([
+    buscarImpedimento(frete, usuarioId),
+    talvez(api<Veiculo[]>('GET', `/api/motoristas/${usuarioId}/veiculos`)),
+  ])
+  const serve = veiculos?.find((v) => porQueNaoLeva(frete, v) === null)
+  return { impedimento, meuVeiculo: serve ? modeloDe(serve) : null }
+}
+
 type Quem = ReturnType<typeof contratante>
 
 /** O que muda a tela: se o frete é deste motorista, se ainda está aberto, se já fechou com ele e o valor. */
@@ -88,7 +103,7 @@ function vistaDoFrete(frete: Frete, usuarioId: string | undefined) {
   const meu = frete.motorista?.id === usuarioId
   return {
     meu,
-    aberto: frete.status === 'PUBLICADO' || frete.status === 'PROPOSTA_ENVIADA',
+    aberto: naVitrine(frete),
     fechado: meu && ['ACEITO', 'EM_TRANSITO', 'ENTREGUE'].includes(frete.status),
     valor: frete.valorAcordado ?? frete.valorTotal ?? frete.valor,
   }
@@ -100,15 +115,14 @@ function TopoDoFrete({ computador, meu, titulo }: { computador: boolean; meu: bo
     : <CabecalhoPagina titulo={titulo} voltar={meu ? '/motorista/meus-fretes' : '/motorista'} />
 }
 
-function BlocoRota({ frete }: { frete: Frete }) {
+/** A estrada, com o caminhão deste motorista enquanto o frete está na vitrine, se algum dele servir. */
+function BlocoRota({ frete, eventos, pagamento, veiculo, participa }: { frete: Frete; eventos: EventoFrete[]; pagamento: Pagamento | null; veiculo: Modelo | null; participa: boolean }) {
+  const diaDiferente = frete.feriado ? `A coleta cai num feriado${frete.nomeFeriado ? ` (${frete.nomeFeriado})` : ''}.` : frete.domingo ? 'A coleta cai num domingo.' : null
   return (
-    <section className="frete-m__bloco" aria-label="Rota">
-      <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} grande />
-      <p className="frete-m__quando">
-        {maiuscula(diaDaSemana(frete.dataColeta))}
-        {frete.feriado ? ` · feriado${frete.nomeFeriado ? ` (${frete.nomeFeriado})` : ''}` : ''}{frete.domingo ? ' · domingo' : ''}
-      </p>
-    </section>
+    <div className="frete-m__rota">
+      <Estrada frete={frete} eventos={eventos} pagamento={pagamento} visao="motorista" veiculo={veiculo} soRota={!participa} />
+      {diaDiferente && <p className="frete-m__quando">{diaDiferente}</p>}
+    </div>
   )
 }
 
@@ -194,16 +208,6 @@ function Enderecos({ frete }: { frete: Frete }) {
       {frete.nomeDestinatario && <p>Quem recebe: {frete.nomeDestinatario}{frete.telefoneDestinatario && <> · <a href={`tel:${frete.telefoneDestinatario.replace(/\D/g, '')}`}>{frete.telefoneDestinatario}</a></>}</p>}
       <WhatsApp freteId={frete.id} nome={nomeCurto(frete)} />
     </div>
-  )
-}
-
-function Andamento({ frete, eventos, meu, aberto }: { frete: Frete; eventos: EventoFrete[]; meu: boolean; aberto: boolean }) {
-  if (!meu || aberto || frete.status === 'CANCELADO') return null
-  return (
-    <section className="frete-m__bloco" aria-labelledby="t-andamento">
-      <h2 id="t-andamento">Andamento</h2>
-      <Marcos status={frete.status} eventos={eventos} visao="motorista" orientacao="vertical" motivoCancelamento={frete.motivoCancelamento} />
-    </section>
   )
 }
 

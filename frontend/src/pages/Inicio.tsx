@@ -6,10 +6,11 @@ import { useGSAP } from '@gsap/react'
 import { Link } from 'react-router-dom'
 import type { Endereco, Pagamento, PerfilEmpresa, Preco } from '../api/tipos'
 import { Reputacao } from '../components/CardFrete'
-import { ChipPiso, MedidorGarantia, SeloGarantido, Valor } from '../components/Dinheiro'
+import { ChipPiso, SeloGarantido, Valor } from '../components/Dinheiro'
+import { Estrada } from '../components/Estrada'
 import { Marca } from '../components/Marca'
-import { RotaLinha } from '../components/RotaLinha'
 import { Indicador } from '../components/ui'
+import type { FreteNaEstrada } from '../estrada'
 import { porKm } from '../formato'
 import { transicao } from '../movimento'
 import { useTitulo } from '../useTitulo'
@@ -24,9 +25,14 @@ const lugar = (cidade: string, uf: string): Endereco => ({
   cep: '', logradouro: null, numero: null, complemento: null, bairro: null, cidade, uf,
   pontoReferencia: null, enderecoCompleto: `${cidade}/${uf}`, latitude: null, longitude: null,
 })
+const CARRETA = { tipo: 'CARRETA', carroceria: 'SIDER' }
+const freteDeExemplo = (f: Pick<FreteNaEstrada, 'id' | 'status' | 'coleta' | 'entrega' | 'distanciaKm'>): FreteNaEstrada => ({
+  ...f, distanciaEstimada: false, valorAcordado: null, dataColeta: null, prazoEntrega: null, categoriaVeiculo: null, veiculo: null,
+  empresa: { id: 'exemplo', razaoSocial: '', nomeFantasia: null, tipo: 'EMBARCADOR' }, veiculosAceitos: [CARRETA.tipo], carroceriasAceitas: [CARRETA.carroceria],
+})
+const NA_VITRINE = freteDeExemplo({ id: 'exemplo-vitrine', status: 'PUBLICADO', coleta: lugar('Campinas', 'SP'), entrega: lugar('Rio de Janeiro', 'RJ'), distanciaKm: 430 })
+const NA_ESTRADA = freteDeExemplo({ id: 'exemplo-estrada', status: 'EM_TRANSITO', coleta: lugar('Jundiaí', 'SP'), entrega: lugar('Curitiba', 'PR'), distanciaKm: 470 })
 const EXEMPLO = {
-  coleta: lugar('Campinas', 'SP'),
-  entrega: lugar('Rio de Janeiro', 'RJ'),
   km: 430,
   valor: 4850,
   preco: { pisoMinimo: 3920, eixosConsiderados: 5, coeficientesDeExemplo: true, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: null } satisfies Preco,
@@ -74,25 +80,25 @@ export function Inicio() {
   useTitulo('Frete com pagamento garantido')
   const [publico, setPublico] = useState<Publico>('motorista')
   const chamada = CHAMADA[publico]
-  const estrada = useRef<HTMLElement>(null)
+  const paradas = useRef<HTMLElement>(null)
 
   /* A assinatura na página pública: a pista se desenha conforme a rolagem (scrub), e cada etapa acende
      quando a pista chega nela. Com movimento reduzido o GSAP não registra nada e a pista fica inteira. */
   useGSAP(() => {
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.fromTo('.estrada__etapas', { '--trajeto': '100%' }, {
+      gsap.fromTo('.paradas__etapas', { '--trajeto': '100%' }, {
         '--trajeto': '0%', ease: 'none',
-        scrollTrigger: { trigger: '.estrada__etapas', start: 'top 75%', end: 'bottom 55%', scrub: true },
+        scrollTrigger: { trigger: '.paradas__etapas', start: 'top 75%', end: 'bottom 55%', scrub: true },
       })
-      gsap.utils.toArray<HTMLElement>('.estrada__etapa').forEach((el) => {
+      gsap.utils.toArray<HTMLElement>('.paradas__etapa').forEach((el) => {
         gsap.from(el, {
           opacity: 0.25, x: 12, duration: 0.4, ease: 'power2.out',
           scrollTrigger: { trigger: el, start: 'top 65%', toggleActions: 'play none none reverse' },
         })
       })
     })
-  }, { scope: estrada })
+  }, { scope: paradas })
 
   return (
     <div className="inicio">
@@ -133,7 +139,6 @@ export function Inicio() {
               <motion.article key="frete" className="inicio__cartao inicio__exemplo" aria-label="Exemplo de frete"
                 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={transicao}>
                 <p className="inicio__rotulo">Exemplo de frete</p>
-                <RotaLinha coleta={EXEMPLO.coleta} entrega={EXEMPLO.entrega} distanciaKm={EXEMPLO.km} grande />
                 <div className="inicio__dinheiro">
                   <Valor valor={EXEMPLO.valor} tamanho="grande" />
                   <span className="inicio__porkm">R$&nbsp;{porKm(EXEMPLO.valor, EXEMPLO.km)}/km</span>
@@ -141,27 +146,27 @@ export function Inicio() {
                 <ChipPiso preco={EXEMPLO.preco} valor={EXEMPLO.valor} />
                 <SeloGarantido />
                 <Reputacao nome={EXEMPLO.perfil.nomeFantasia ?? ''} perfil={EXEMPLO.perfil} />
+                <Estrada frete={NA_VITRINE} eventos={[]} pagamento={null} visao="motorista" veiculo={CARRETA} embutida />
               </motion.article>
             ) : (
               <motion.article key="pagamento" className="inicio__cartao inicio__exemplo" aria-label="Exemplo de pagamento acompanhado"
                 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={transicao}>
                 <p className="inicio__rotulo">Exemplo de pagamento</p>
-                <RotaLinha coleta={lugar('Jundiaí', 'SP')} entrega={lugar('Curitiba', 'PR')} distanciaKm={470} grande />
-                <MedidorGarantia pagamento={EXEMPLO.pagamento} />
                 <p className="inicio__nota">O saldo de R$&nbsp;3.060 sai quando o motorista registrar o canhoto no destino.</p>
+                <Estrada frete={NA_ESTRADA} eventos={[]} pagamento={EXEMPLO.pagamento} visao="contratante" embutida />
               </motion.article>
             )}
           </AnimatePresence>
         </section>
 
-        <section id="como-funciona" ref={estrada} className="inicio__secao estrada" aria-labelledby="estrada-titulo">
-          <h2 id="estrada-titulo" className="inicio__h2">Como o dinheiro anda</h2>
+        <section id="como-funciona" ref={paradas} className="inicio__secao paradas" aria-labelledby="paradas-titulo">
+          <h2 id="paradas-titulo" className="inicio__h2">Como o dinheiro anda</h2>
           <p className="inicio__sub">Três paradas, do aceite à entrega. Em cada uma você sabe onde está o dinheiro.</p>
-          <ol className="estrada__etapas">
+          <ol className="paradas__etapas">
             {ETAPAS.map((e) => (
-              <li key={e.marco} className="estrada__etapa">
-                <span className="estrada__marco">{e.marco}</span>
-                <h3 className="estrada__titulo">{e.titulo}</h3>
+              <li key={e.marco} className="paradas__etapa">
+                <span className="paradas__marco">{e.marco}</span>
+                <h3 className="paradas__titulo">{e.titulo}</h3>
                 <p>{e.texto}</p>
               </li>
             ))}
