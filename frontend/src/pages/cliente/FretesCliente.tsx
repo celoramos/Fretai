@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../../api/cliente'
 import type { Avaliacao, Eu, Frete, Pagamento, Pagina, Proposta, TipoCarga } from '../../api/tipos'
 import { ouNulo, type Recurso, useRecurso } from '../../api/useRecurso'
+import { CenaVazia } from '../../components/Estrada'
 import { RotaLinha } from '../../components/RotaLinha'
 import { nomeDaPonta } from '../../ponta'
 import { ErroCarga, Esqueleto, Vazio } from '../../components/ui'
@@ -112,7 +113,7 @@ export function FretesCliente() {
       </div>
 
       {estado.fase === 'pronto' && linhas.length === 0 && (
-        <Vazio titulo="Você ainda não pediu nenhum frete." acao={<Link to="/cliente/fretes/novo" className="botao botao--primario">Pedir frete</Link>}>
+        <Vazio titulo="Você ainda não pediu nenhum frete." cena={<CenaVazia coleta="casa" entrega="casa" />} acao={<Link to="/cliente/fretes/novo" className="botao botao--primario">Pedir frete</Link>}>
           Você diz de onde, para onde e o que vai. Motoristas perto da coleta recebem o aviso, e você escolhe com quem fechar.
         </Vazio>
       )}

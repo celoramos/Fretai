@@ -68,9 +68,11 @@ export function Cartao({ id, titulo, children }: { id: string; titulo: string; c
   )
 }
 
-export function Vazio({ titulo, children, acao }: { titulo: string; children?: ReactNode; acao?: ReactNode }) {
+/** cena: um desenho que mostra o que falta (CenaVazia). Só nas telas principais; fila do administrador vazia é boa notícia, sem desenho. */
+export function Vazio({ titulo, children, acao, cena }: { titulo: string; children?: ReactNode; acao?: ReactNode; cena?: ReactNode }) {
   return (
     <div className="vazio">
+      {cena}
       <p className="vazio__titulo">{titulo}</p>
       {children && <p className="vazio__texto">{children}</p>}
       {acao}

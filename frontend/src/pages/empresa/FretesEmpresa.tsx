@@ -4,6 +4,7 @@ import { api } from '../../api/cliente'
 import type { Frete, Pagamento, Pagina, StatusFrete } from '../../api/tipos'
 import { useRecurso, type Recurso } from '../../api/useRecurso'
 import { useTitulo } from '../../useTitulo'
+import { CenaVazia } from '../../components/Estrada'
 import { ErroCarga, Esqueleto, Indicador, Km, Placa, StatusFreteEtiqueta, Vazio } from '../../components/ui'
 import { dataCurta, reais } from '../../formato'
 import { useComputador } from '../../largura'
@@ -137,7 +138,7 @@ function SituacaoDaLista({ estado, recarregar, total, visiveis, rotulo, verTodos
       {estado.fase === 'carregando' && (estado.mostrarEsqueleto ? <Esqueleto linhas={6} /> : <div className="reserva-tabela" />)}
       {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
       {estado.fase === 'pronto' && total === 0 && (
-        <Vazio titulo="Nenhum frete publicado ainda." acao={<Link to="/empresa/fretes/novo" className="botao botao--primario">Publicar o primeiro frete</Link>}>
+        <Vazio titulo="Nenhum frete publicado ainda." cena={<CenaVazia coleta="doca" entrega="doca" />} acao={<Link to="/empresa/fretes/novo" className="botao botao--primario">Publicar o primeiro frete</Link>}>
           Os fretes que a empresa publicar aparecem aqui, com as propostas dos motoristas.
         </Vazio>
       )}
