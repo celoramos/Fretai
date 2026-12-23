@@ -376,6 +376,20 @@
 .fretes-e__quem { grid-column: 1 / -1; color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 .reserva-tabela { min-height: 50dvh; }
 
+/* A lista de fretes ao lado do detalhe (FretesAoLado). Ela rola sozinha e fica à vista enquanto o detalhe anda. */
+.ao-lado { display: grid; grid-template-columns: var(--largura-lista-lado) minmax(0, 1fr); align-items: start; gap: var(--esp-6); }
+.ao-lado__detalhe > .detalhe-e > .voltar { display: none; }
+.ao-lado__lista { position: sticky; top: var(--esp-6); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--esp-2); max-height: calc(100dvh - 2 * var(--esp-6)); }
+.ao-lado__rolagem { overflow-y: auto; display: grid; align-content: start; gap: var(--esp-6); padding: var(--esp-1); margin: calc(var(--esp-1) * -1); scrollbar-width: thin; }
+.ao-lado__grupo { padding-inline: var(--esp-3); margin-bottom: var(--esp-1); color: var(--cor-texto-secundario); font-family: var(--fonte-texto); font-size: var(--tam-detalhe); font-weight: var(--peso-medio); }
+.ao-lado__n { font-variant-numeric: tabular-nums; }
+.ao-lado__frete { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--esp-2); padding: var(--esp-2) var(--esp-3); border-radius: var(--raio-controle); color: var(--cor-texto); font-size: var(--tam-detalhe); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .ao-lado__frete:hover .ao-lado__rota { text-decoration: underline; } }
+.ao-lado__frete[aria-current="page"] { background: var(--cor-linha); }
+.ao-lado__rota { grid-column: 1 / -1; font-family: var(--fonte-placa); font-size: var(--tam-corpo); font-weight: var(--peso-placa); text-wrap: balance; }
+.ao-lado__acao { font-weight: var(--peso-forte); }
+.ao-lado__data { color: var(--cor-texto-secundario); }
+
 .detalhe-e { display: grid; gap: var(--esp-6); }
 .detalhe-e__cabeca { display: grid; gap: var(--esp-4); }
 .detalhe-e__linha-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3); }

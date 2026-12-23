@@ -10,11 +10,14 @@ import { Indicador } from './ui'
 import { Marca } from './Marca'
 import { MenuConta } from './MenuConta'
 
+/** Trocar de frete com a lista ao lado não é trocar de tela: a lista fica, e só o detalhe muda (FretesAoLado). */
+const FRETE_DA_EMPRESA = /^\/empresa\/fretes\/(?!novo$)[^/]+$/
+
 /** Troca de tela: a página nova sobe 4 px e aparece. Sem saída animada, para não atrasar a navegação. */
 function Pagina() {
   const { pathname } = useLocation()
   return (
-    <motion.div key={pathname} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+    <motion.div key={FRETE_DA_EMPRESA.test(pathname) ? 'frete-da-empresa' : pathname} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
       <Outlet />
     </motion.div>
   )

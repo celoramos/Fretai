@@ -14,6 +14,7 @@ import { Estrada } from '../../components/Estrada'
 import { Aviso, ErroCarga, Esqueleto, Indicador, StatusFreteEtiqueta, Vazio } from '../../components/ui'
 import { dataHora, PAPEL, reais, reaisCentavos, STATUS_FRETE, telefone } from '../../formato'
 import { useTitulo } from '../../useTitulo'
+import { useListaAoLado } from '../empresa/listaAoLado'
 import { Comparador } from './Comparador'
 import { PainelEntrega } from './PainelEntrega'
 
@@ -37,8 +38,9 @@ export function DetalheFrete() {
   const aba = (params.get('aba') as Aba | null) ?? 'propostas'
   // Vindo de "Publicar frete" ou de "Editar frete": a confirmação aparece uma vez, no lugar onde o frete já está.
   const vindo = useLocation().state as Vindo | null
+  const { aoMudarFrete } = useListaAoLado()
 
-  const [estado, recarregar] = useRecurso(async () => {
+  const [estado, carregarDeNovo] = useRecurso(async () => {
     const [frete, eventos, propostas, pagamento] = await Promise.all([
       api<Frete>('GET', `/api/fretes/${id}`),
       api<EventoFrete[]>('GET', `/api/fretes/${id}/eventos`),
@@ -47,6 +49,10 @@ export function DetalheFrete() {
     ])
     return { frete, eventos, propostas, pagamento }
   }, [id])
+  const recarregar = () => {
+    carregarDeNovo()
+    aoMudarFrete()
+  }
 
   useTitulo(estado.fase === 'pronto' ? `${estado.dados.frete.coleta.cidade} para ${estado.dados.frete.entrega.cidade}` : 'Frete')
 

@@ -175,9 +175,10 @@
   --largura-assunto: 108px;
   --largura-proposta-min: 208px;
   --largura-proposta-max: 320px;
+  --largura-lista-lado: 264px;   /* fretes ao lado do detalhe: "Responder propostas" e a data numa linha */
   --largura-pagamento: 720px;
   /* Quebras de layout: media query não lê var(), então os números se repetem lá: 900px (duas colunas)
-     e 1024px (escala de desktop). Mudar aqui exige mudar lá. */
+     e 1024px (escala de desktop). A lista ao lado do detalhe começa em 1200px, em largura.ts. Mudar aqui exige mudar lá. */
   --largura-coluna-celular: 560px;
   /* Campos curtos medem o que cabe neles, em caracteres da fonte do campo, não em px. */
   /* Quadro da assinatura: a altura de um nome escrito com o dedo, com o celular em pé. */

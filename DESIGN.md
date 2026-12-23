@@ -318,6 +318,13 @@ No computador, uma tabela com um assunto por linha e um motorista por coluna (`.
 - **"Menor valor" e "Melhor nota"** só aparecem com duas propostas que podem fechar, e sem empate.
 - Documento conferido é texto comum; só o que falta ganha a cor de alerta.
 
+### A lista ao lado do detalhe
+A partir de 1200px, o frete da empresa abre com os outros fretes à esquerda (`.ao-lado`), para trocar de um a outro sem voltar. Abaixo disso fica só o detalhe, e a lista nem é buscada.
+- **Mesmos grupos dos filtros** da tela Fretes (`src/fretesDaEmpresa.ts`, com teste), um embaixo do outro, com a contagem.
+- **O que espera a empresa vem escrito como ação** ("Responder propostas", "Pagar o Pix") e o link já abre a aba que resolve. O resto mostra o estado.
+- **Trocar de frete não recarrega a lista** nem perde a rolagem dela. Aceitar, recusar ou cancelar atualiza.
+- O frete aberto tem o fundo da linha, sem barra colorida do lado.
+
 ## Do's and Don'ts
 
 ### Do:
