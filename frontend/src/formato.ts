@@ -1,4 +1,4 @@
-import type { CategoriaVeiculo, Frete, Papel, StatusFrete, StatusPagamento, StatusProposta, TipoCarga, TipoEmpresa } from './api/tipos'
+import type { CategoriaVeiculo, Frete, Papel, StatusFrete, StatusProposta, TipoCarga, TipoEmpresa } from './api/tipos'
 
 const brl = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 const brlCentavos = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -91,16 +91,6 @@ export const STATUS_FRETE: Record<StatusFrete, { motorista: string; contratante:
 }
 
 /** Ordem dos marcos na estrada; CANCELADO sai da estrada e não é marco. */
-export const MARCOS: StatusFrete[] = ['PUBLICADO', 'PROPOSTA_ENVIADA', 'ACEITO', 'EM_TRANSITO', 'ENTREGUE', 'PAGO']
-
-export const STATUS_PAGAMENTO: Record<StatusPagamento, string> = {
-  PENDENTE: 'Aguardando o Pix da empresa',
-  RETIDO: 'Pagamento garantido',
-  ADIANTAMENTO_LIBERADO: 'Adiantamento pago',
-  LIBERADO: 'Saldo pago',
-  ESTORNADO: 'Devolvido à empresa',
-}
-
 export const STATUS_PROPOSTA: Record<StatusProposta, { rotulo: string; tom: Tom }> = {
   ENVIADA: { rotulo: 'Aguardando resposta', tom: 'faixa' },
   ACEITA: { rotulo: 'Aceita', tom: 'garantido' },

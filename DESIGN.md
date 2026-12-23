@@ -137,7 +137,7 @@ components:
 
 **Creative North Star: "Rodovia + cofre"**
 
-A interface empresta a linguagem da sinalização rodoviária brasileira (asfalto, faixa tracejada, marco de quilômetro, placa) e a junta com a solidez de um app de banco quando o assunto é dinheiro. A estrada é a moldura: a rota de cada frete é desenhada como uma faixa de asfalto com tracejado amarelo e o km no meio. O cofre é a regra: o verde só aparece quando há dinheiro guardado ou liberado, e por isso vira um sinal em que se confia.
+A interface empresta a linguagem da sinalização rodoviária brasileira (asfalto, faixa tracejada, marco de quilômetro, placa) e a junta com a solidez de um app de banco quando o assunto é dinheiro. A estrada é a assinatura: no detalhe de cada frete ela mostra a rota, o caminhão que leva a carga e onde está o dinheiro. Nas listas ela encolhe para uma faixa de asfalto com tracejado amarelo e o km no meio. O cofre é a regra: o verde só aparece quando há dinheiro guardado ou liberado, e por isso vira um sinal em que se confia.
 
 Fora dessas duas assinaturas, o sistema é sóbrio. Tinta sobre fundo, conteúdo em cartões arredondados, ações em pílula, uma cor de estado por vez e sempre no texto, nunca como fundo tingido. A temperatura é minimalista por decisão do dono do produto. A referência de forma (cartão e pílula) vem dos apps de entrega e corrida, para o motorista reconhecer o gesto. A cara vem da estrada.
 
@@ -161,7 +161,7 @@ A paleta é neutra e quente, com uma única cor de assinatura (a faixa amarela) 
 - **Asfalto** (#2A2F38; no escuro, #0A0C0F, com o acostamento #4A5160 marcando a borda): a pista da linha de rota e o fundo do marco de km. No claro, também é o corpo da carreta do logo.
 
 ### Secondary
-- **Verde Garantido** (#007A51; no escuro, #2FBF84): exclusivo do dinheiro guardado ou liberado, como o selo "Pagamento garantido", o enchimento do medidor e o valor recebido.
+- **Verde Garantido** (#007A51; no escuro, #2FBF84): exclusivo do dinheiro guardado ou liberado, como o selo "Pagamento garantido", a situação das parcelas embaixo da estrada e o valor recebido.
 - **Laranja de Alerta** (#C2410C; no escuro, #FB8C4B): oferta abaixo do piso ANTT, "fretão", saldo bloqueado por contestação, Pix pendente.
 - **Vermelho de Perigo** (#C92A2A; no escuro, #FF6B6B): erro de campo e ação sem volta (cancelar, recusar).
 - **Azul de Placa** (#1F5FAD; no escuro, #6EA8F0): link e informação, como a placa azul de serviço da rodovia. No claro, também o anel de foco.
@@ -170,7 +170,7 @@ A paleta é neutra e quente, com uma única cor de assinatura (a faixa amarela) 
 - **Papel de Canhoto** (#FAFAF8; no escuro, #14171C): fundo da página. Quase neutro, porque o creme de antes lia como papel velho.
 - **Superfície** (#FFFFFF; no escuro, #1E222A): cartão, campo e folha de negociação.
 - **Tinta Secundária** (#5B6270; no escuro, #A3A9B5): rótulos, legendas, a unidade "R$" e o estado neutro.
-- **Linha Divisória** (#E6E4DF; no escuro, #2A2F3A): só divisória decorativa, trilho do medidor e hover de controle discreto.
+- **Linha Divisória** (#E6E4DF; no escuro, #2A2F3A): só divisória decorativa e hover de controle discreto.
 - **Borda de Campo** (#8A8F98; no escuro, #6B7280): contorno de campo e de botão secundário (3,25 sobre a superfície).
 - **Branco de QR** (#FFFFFF em qualquer tema): fundo do QR do Pix e da assinatura do canhoto, porque leitor de câmera e impressão pedem branco.
 
@@ -192,11 +192,11 @@ A paleta é neutra e quente, com uma única cor de assinatura (a faixa amarela) 
 ### Hierarchy
 - **Display** (700, 2.5rem → 3.5rem a partir de 1024 px, 1.1): título da página pública e o número principal de uma tela.
 - **Headline** (700, 1.75rem → 2.25rem, 1.1): H1 de tela e valor grande (`valor--grande`).
-- **Title** (700, 1.375rem → 1.75rem, 1.1): H2 de seção e cidade da rota grande.
-- **Title small** (700, 1.125rem → 1.375rem, 1.1): H3, cidade da rota no cartão e número de campo de valor.
+- **Title** (700, 1.375rem → 1.75rem, 1.1): H2 de seção.
+- **Title small** (700, 1.125rem → 1.375rem, 1.1): H3, cidade da rota no cartão e número de campo de valor. No celular, também a cidade e o valor da estrada, que sobem para Headline a partir de 900 px.
 - **Body** (400, 1rem, 1.45): todo texto corrido.
 - **Label** (500, 0.875rem): rótulo de campo, detalhe, chip de piso, selo.
-- **Caption** (400, 0.75rem): legenda do medidor, data do marco, km em miniatura.
+- **Caption** (400, 0.75rem): nota de apoio e km em miniatura.
 
 ### Named Rules
 **The Placa Rule.** Cidade, valor e título usam Barlow Semi Condensed em 700. Valor em dinheiro usa sempre `tabular-nums`, e o "R$" fica em 55% do tamanho do número, na tinta secundária, para ler como unidade.
@@ -228,7 +228,7 @@ Híbrido por tema. No claro, o cartão sai do fundo com uma sombra curta e outra
 ## Shapes
 
 Três famílias de canto, cada uma com motivo:
-- **Sinalização** (4 px): o que imita placa ou pista, como a faixa de rota, o marco de km, a placa do veículo, o código Pix e a barra do medidor. Placa de rodovia tem canto quase vivo.
+- **Sinalização** (4 px): o que imita placa ou pista, como a faixa de rota, o marco de km, a placa do veículo e o código Pix. Placa de rodovia tem canto quase vivo.
 - **Controle** (12 px): campo de texto e select, a 3/4 do cartão, para o campo dentro do cartão ler como da mesma família.
 - **Cartão e pílula** (16 px e 999 px): cartão, e todo botão, filtro e seletor.
 
@@ -271,19 +271,30 @@ Firmes e ao alcance do polegar: pílula de 48 px em tinta cheia, cartão com som
 - **Abas:** texto na tinta secundária sobre uma linha de baixo. A aba ativa vai para a tinta.
 - **Segmentado:** o indicador da escolha desliza (Motion) e o texto da opção ativa inverte para a cor do fundo.
 
-### Linha de rota (signature)
-A assinatura do sistema. Origem e destino nas pontas, em Barlow Semi Condensed 700, com a UF embaixo na tinta secundária. No meio, a pista de asfalto (raio de 4) com tracejado amarelo de 3 px (traço e vão de 14 px) e o marco de km centralizado, em asfalto com número amarelo. A pista nunca fica menor que duas vezes 48 px. Variantes:
-- **Grande:** pista de 32 px, cidade em title. Usada no detalhe do frete.
+### A estrada (signature)
+A assinatura do sistema (`components/Estrada.tsx`). Aparece no detalhe do frete dos três papéis e nos exemplos da página inicial, uma por tela. De cima para baixo:
+- **As cidades,** uma em cada ponta, em Barlow Semi Condensed 700, com a UF ao lado na tinta secundária. No frete de pessoa física o nome grande é o bairro e a cidade fica ao lado. O km vai no meio. Embaixo de cada nome, o combinado (dia da coleta, prazo) vira o acontecido (hora da saída, hora da chegada).
+- **A cena:** a doca (empresa) ou a casa (pessoa física) nas duas pontas, e o veículo que leva a carga. Ele tem três lugares: coleta, estrada e entrega. A API não informa a posição, então a tela não finge rastrear.
+- **O asfalto,** com a faixa acesa no trecho andado e apagada (opacidade de 0,32) no que falta, e o dinheiro: "Na saída" e "Na entrega", cada um com o valor, um ícone e uma frase que diz onde ele está. As partes sempre somam o total do frete.
+
+A cena fala antes do texto. Sem o Pix, o caminhão fica fora do quadro. Com o Pix guardado, está na doca com a lona aberta e a carga entrando. Na estrada, lona fechada. Entregue, aberta e vazia.
+
+O asfalto é escuro nos dois temas, então o texto sobre ele usa sempre as cores do tema escuro (`--asfalto-*`), com contraste de no mínimo 5,70.
+
+Animação: quando a etapa muda, o caminhão anda até o lugar novo em 600 ms, as rodas giram e a faixa acende junto. Uma vez, e só quando muda.
+
+### A frota
+Doze veículos (de utilitário a rodotrem) e nove carrocerias, em perfil técnico (`src/frota`): medidas em decímetros, na mesma escala entre si, eixos e proporção do veículo real, frente para a direita. É dado puro, com teste para cada combinação. As cores são da paleta (`--frota-*`) e mudam com o tema. O desenho nunca é a única fonte: o nome do veículo está sempre escrito.
+- **Miniatura:** nas listas, some o detalhe fino e o contorno engrossa.
+- **Carga, lugar e guia de foto** seguem o mesmo traço. O guia de foto tem visor escuro nos dois temas, como a câmera que abre em seguida.
+- **Tela vazia:** um pedaço da mesma estrada mostra o que falta. Só nas telas principais; fila vazia do administrador é boa notícia e fica sem desenho.
+
+### Linha de rota
+A estrada em uma linha, para listas e resumos. Origem e destino nas pontas e, no meio, a pista de asfalto (raio de 4) com tracejado amarelo de 3 px (traço e vão de 14 px) e o marco de km centralizado, em asfalto com número amarelo. A pista nunca fica menor que duas vezes 48 px. Variantes:
 - **Empilhada:** os dois nomes numa linha e a pista inteira embaixo, para cartões estreitos.
 - **Km em miniatura:** só o marco, nas listas onde a linha inteira não cabe.
 
 Animação: a pista abre da origem ao destino em 600 ms e o km aparece no meio do caminho, uma vez só.
-
-### Medidor de garantia (signature)
-Três trechos (Retido · Adiantamento · Saldo) em trilho de 4 px na cor neutra. Cada trecho enche da esquerda em verde garantido (scaleX, 250 ms), na ordem do dinheiro. Um trecho bloqueado por contestação enche em laranja. Embaixo de cada trecho vêm o nome em caption e o valor em reais em `tabular-nums`.
-
-### Marcos de quilômetro
-A linha do tempo do frete, como placas pequenas ao longo de uma estrada, vertical no celular e horizontal no desktop. Marco passado vem preenchido em tinta. O atual vem preenchido e com um anel duplo (fundo e tinta). O futuro vem vazado, com o rótulo na tinta secundária.
 
 ## Do's and Don'ts
 
@@ -292,7 +303,7 @@ A linha do tempo do frete, como placas pequenas ao longo de uma estrada, vertica
 - **Do** calcular e anotar o contraste de todo par novo de texto e fundo, nos dois temas.
 - **Do** usar o tema escuro como padrão do motorista e o claro como padrão da empresa.
 - **Do** dar contexto a todo valor em dinheiro (piso, média, parte de quê) e mostrar "R$" a 55% do número, na tinta secundária.
-- **Do** manter o movimento só onde ele conta algo: a pista abrindo, o medidor enchendo na ordem do dinheiro, o indicador deslizando, a lista chegando em cascata. Com movimento reduzido no sistema, tudo aparece pronto.
+- **Do** manter o movimento só onde ele conta algo: o caminhão andando quando o frete muda de etapa, a pista abrindo, o indicador deslizando, a lista chegando em cascata. Com movimento reduzido no sistema, tudo aparece pronto.
 - **Do** escrever em estado vazio e de erro o próximo passo.
 
 ### Don't:
@@ -300,6 +311,6 @@ A linha do tempo do frete, como placas pequenas ao longo de uma estrada, vertica
 - **Don't** usar verde para nada que não seja dinheiro garantido ou liberado.
 - **Don't** pintar fundo de estado (etiqueta, faixa ou aviso colorido). Estado é a cor do texto.
 - **Don't** desenhar a placa Mercosul, os marcos em asfalto como moldura ou os avisos com fundo colorido da rota "Placa", que o dono do produto descartou por ser carregada.
-- **Don't** usar gradiente roxo ou azul, ilustração 3D de bonequinho, caminhão de desenho animado ou glassmorphism.
+- **Don't** usar gradiente roxo ou azul, ilustração 3D de bonequinho, caminhão de desenho animado (com rosto, fumaça, contorno grosso ou proporção de brinquedo) ou glassmorphism. O caminhão do Fretaí é o perfil técnico da frota (ver A frota).
 - **Don't** pôr números de tração, depoimentos ou logos de cliente: nenhum existe.
 - **Don't** animar em loop nem fazer número "contar".

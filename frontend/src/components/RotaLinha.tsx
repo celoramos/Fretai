@@ -23,8 +23,8 @@ const destino: Variants = {
 }
 
 /**
- * A assinatura do Fretaí: origem e destino ligados por uma faixa de asfalto com tracejado amarelo,
- * a distância pintada no meio como num marco. Aparece em todo frete, e em nenhum outro lugar.
+ * A rota numa linha, para listas e resumos: origem e destino ligados por uma faixa de asfalto com tracejado
+ * amarelo, a distância pintada no meio como num marco. No detalhe do frete quem aparece é a Estrada.
  * empilhada: os nomes numa linha e a pista inteira embaixo, como nos cartões do canvas.
  */
 export function RotaLinha({
@@ -32,7 +32,6 @@ export function RotaLinha({
   entrega,
   distanciaKm,
   estimada,
-  grande = false,
   pontas = 'cidade',
   empilhada = false,
 }: {
@@ -40,12 +39,11 @@ export function RotaLinha({
   entrega: Endereco
   distanciaKm: number | null
   estimada?: boolean | null
-  grande?: boolean
   pontas?: Pontas
   empilhada?: boolean
 }) {
   const reduzido = useReducedMotion()
-  const classe = classeDaRota(grande, empilhada, pontas)
+  const classe = classeDaRota(empilhada, pontas)
   return (
     <motion.div className={classe} initial={reduzido ? false : 'fechada'} whileInView="aberta" viewport={{ once: true, amount: 0.8 }}>
       <div className="rota__ponta rota__ponta--origem" aria-hidden="true">
@@ -67,8 +65,8 @@ export function RotaLinha({
   )
 }
 
-const classeDaRota = (grande: boolean, empilhada: boolean, pontas: Pontas) =>
-  ['rota', grande && 'rota--grande', empilhada && 'rota--empilhada', pontas !== 'cidade' && 'rota--leve'].filter(Boolean).join(' ')
+const classeDaRota = (empilhada: boolean, pontas: Pontas) =>
+  ['rota', empilhada && 'rota--empilhada', pontas !== 'cidade' && 'rota--leve'].filter(Boolean).join(' ')
 
 /** A rota por extenso, para o leitor de tela: a pista desenhada fica escondida dele. */
 function RotaLida({ coleta, entrega, distanciaKm, estimada, pontas }: {

@@ -177,9 +177,6 @@
   line-height: var(--altura-texto);
   white-space: nowrap;
 }
-.rota--grande .rota__cidade { font-size: var(--tam-secao); }
-.rota--grande .rota__pista { height: var(--esp-8); }
-.rota--grande .rota__marco { font-size: var(--tam-corpo); }
 /* Bairro (frete de pessoa física): o lugar em texto corrido, sem a UF embaixo. */
 .rota__lugar { font-size: var(--tam-detalhe); overflow-wrap: break-word; }
 /* Empilhada: os dois nomes numa linha e a pista inteira embaixo, como nos cartões do canvas. */
@@ -223,74 +220,6 @@
 .chip-piso__valor { color: var(--cor-texto); font-weight: var(--peso-forte); font-variant-numeric: tabular-nums; }
 .chip-piso__exemplo { color: var(--cor-texto-secundario); font-size: var(--tam-legenda); }
 .chip-piso--abaixo, .chip-piso--abaixo .chip-piso__valor { color: var(--cor-alerta); }
-
-/* ---------- medidor de garantia ---------- */
-.medidor { display: grid; gap: var(--esp-2); }
-.medidor__legenda { font-weight: var(--peso-forte); }
-.medidor__legenda--garantido { color: var(--cor-garantido); }
-.medidor__legenda--pendente { color: var(--cor-alerta); }
-.medidor__legenda--neutro { color: var(--cor-texto-secundario); }
-.medidor__trechos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-1); }
-.medidor__trecho { display: grid; gap: var(--esp-1); }
-.medidor__barra {
-  height: var(--esp-1);
-  border-radius: var(--raio-campo);
-  background: var(--cor-neutro-medidor);
-  transition: background-color var(--dur-media) var(--curva);
-}
-/* O enchimento é um filho que cresce da esquerda (scaleX, no Motion); a barra fica como trilho. */
-.medidor__barra { overflow: hidden; }
-.medidor__enchimento { display: block; height: 100%; transform-origin: left center; background: var(--cor-garantido); }
-.medidor__trecho--bloqueado .medidor__enchimento { background: var(--cor-alerta); }
-.medidor__nome { font-size: var(--tam-legenda); color: var(--cor-texto-secundario); }
-.medidor__valor { font-variant-numeric: tabular-nums; font-weight: var(--peso-forte); }
-
-/* ---------- marcos de quilômetro ---------- */
-.marcos { display: grid; position: relative; }
-.marco { display: flex; gap: var(--esp-3); align-items: flex-start; position: relative; }
-/* Marco: um ponto na linha. Passado cheio, atual cheio com anel, futuro só contorno. */
-.marco__placa {
-  flex: none;
-  width: var(--esp-3);
-  height: var(--esp-3);
-  margin-top: var(--esp-1);
-  border: var(--borda-forte) solid var(--cor-borda-campo);
-  border-radius: 50%;
-  background: var(--cor-fundo);
-  position: relative;
-  z-index: 1;
-}
-.marco--passado .marco__placa { background: var(--cor-texto); border-color: var(--cor-texto); }
-.marco--atual .marco__placa { background: var(--cor-texto); border-color: var(--cor-texto); box-shadow: 0 0 0 var(--borda-forte) var(--cor-fundo), 0 0 0 var(--foco-largura) var(--cor-texto); }
-.marco__texto { display: grid; min-width: 0; }
-.marco__rotulo { font-weight: var(--peso-medio); }
-.marco--futuro .marco__rotulo { color: var(--cor-texto-secundario); font-weight: var(--peso-normal); }
-.marco__quando { font-size: var(--tam-legenda); color: var(--cor-texto-secundario); font-variant-numeric: tabular-nums; }
-
-/* Vertical: uma linha fina desce pela esquerda, os pontos ficam sobre ela. O horizontal também começa
-   assim: seis marcos lado a lado não cabem numa coluna de celular, e os rótulos se atropelavam. */
-.marcos--vertical, .marcos--horizontal { gap: var(--esp-4); }
-.marcos--vertical::before, .marcos--horizontal::before {
-  content: "";
-  position: absolute;
-  left: calc(var(--esp-3) / 2 - var(--borda));
-  top: var(--esp-2);
-  bottom: var(--esp-2);
-  width: var(--borda-forte);
-  background: var(--cor-linha);
-}
-/* Horizontal, a partir de 900px (a quebra de duas colunas, tokens.css): a estrada corre sob os marcos. */
-@media (min-width: 900px) {
-  .marcos--horizontal { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--esp-2); }
-  .marcos--horizontal::before {
-    left: 0; right: 0;
-    top: calc(var(--esp-1) + var(--esp-3) / 2 - var(--borda));
-    bottom: auto;
-    width: auto;
-    height: var(--borda-forte);
-  }
-  .marcos--horizontal .marco { flex-direction: column; gap: var(--esp-2); }
-}
 
 /* ---------- placa ----------
    Só os caracteres em mono, num contorno fino: lê como placa sem desenhar a placa. */
