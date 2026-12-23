@@ -7,6 +7,7 @@ import '@fontsource/jetbrains-mono/500.css'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/componentes.css'
+import './styles/frota.css'
 import './styles/telas.css'
 
 import { StrictMode } from 'react'
