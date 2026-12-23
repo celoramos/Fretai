@@ -296,6 +296,20 @@ A estrada em uma linha, para listas e resumos. Origem e destino nas pontas e, no
 
 Animação: a pista abre da origem ao destino em 600 ms e o km aparece no meio do caminho, uma vez só.
 
+### O frete na lista do motorista
+Uma linha por frete, sem cartão, separada por fio (`components/CardFrete.tsx`, `.frete-l`). A ordem de leitura é a da decisão: valor e R$ por km na primeira linha, a rota, o veículo sobre um trecho de estrada, e embaixo o dia, a carga e quem contrata. O trecho de estrada tem o comprimento da viagem em relação à mais longa da lista, com a distância escrita ao lado. Em 390 px cabem quatro fretes inteiros na primeira tela.
+- **Alerta** (abaixo do piso, valor suspeito) é uma linha de texto laranja no fim.
+- **Frete que o motorista não leva** vai para o fim da lista, apagado, com o motivo legível.
+
+### Uma ação por vez
+No frete do motorista, o painel preso embaixo (`.frete-m__acoes`; ao lado, no computador) tem um botão, o próximo passo, e uma linha de ajuda. Passa de 130 px de altura só se houver erro longo. A regra de qual é o passo fica em `src/passo.ts`, com teste.
+- **O que está acontecendo** é dito no corpo, logo abaixo da estrada: uma frase em title small, os detalhes dela e as linhas de lugar e de contato, cada uma com o seu botão ("Mapa", "Conversar").
+- **Duas saídas de mesmo peso** ("Aceitar" e "Propor outro") dividem a linha do botão. Uma saída que desfaz ("Desistir do frete") fica no fim da página, longe do polegar.
+- **O passo nunca prende.** Se o GPS falha, o botão vira "Tentar de novo" com "Seguir sem marcar" ao lado.
+- **Formulário abre numa folha,** e o painel continua com um botão.
+- **Escolha de número com poucos valores comuns** (o adiantamento) é uma fila de pílulas, não controle deslizante: no caminhão, o polegar não acerta 40%.
+- **Foto de documento** mostra o guia antes da câmera, com uma frase sobre o erro mais comum.
+
 ## Do's and Don'ts
 
 ### Do:
