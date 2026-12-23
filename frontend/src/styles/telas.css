@@ -1088,6 +1088,8 @@ ol.legal__itens { list-style: decimal; }
 .selfie__video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 .selfie__guia { position: absolute; inset: 12% 18% 18%; border: var(--borda-forte) solid var(--cor-papel); border-radius: var(--raio-oval); box-shadow: 0 0 0 var(--borda) var(--cor-tinta), inset 0 0 0 var(--borda) var(--cor-tinta); }
 .rosto__passo { font-size: var(--tam-bloco); }
+.rosto__guias { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-3); }
+.rosto__guias li { display: grid; gap: var(--esp-1); color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 
 /* Liberar a saída: o contratante decide no pátio. É uma pergunta, não um aviso: o título diz o que aconteceu,
    e as duas ações (ver a CNH, liberar) ficam no fluxo do texto, sem esticar. */

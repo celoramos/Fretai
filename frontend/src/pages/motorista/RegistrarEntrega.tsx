@@ -6,6 +6,7 @@ import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { Assinatura } from '../../components/Assinatura'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { FretesDeVolta } from '../../components/FretesDeVolta'
+import { GuiaDeFoto } from '../../components/Frota'
 import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
 import { contratante, dataHora, reais } from '../../formato'
 import { useComputador } from '../../largura'
@@ -147,7 +148,7 @@ function ParteFoto({ foto, preparandoFoto, escolherFoto }: { foto: Blob | null; 
   return (
     <section className="entrega-m__parte" aria-labelledby="t-foto">
       <h2 id="t-foto">1. Foto da entrega</h2>
-      {foto && <Previa foto={foto} />}
+      {foto ? <Previa foto={foto} /> : <div className="guia-foto"><GuiaDeFoto guia="CANHOTO" /><p>A carga entregue. Se tiver nota, com o canhoto assinado inteiro na foto.</p></div>}
       <label className={`botao ${foto ? 'botao--secundario' : 'botao--primario'} botao--largo entrega-m__camera`}>
         <input type="file" accept="image/*" capture="environment" className="visualmente-oculto" onChange={(e) => { escolherFoto(e.target.files?.[0]); e.target.value = '' }} />
         {preparandoFoto ? 'Preparando a foto…' : foto ? 'Tirar outra' : 'Tirar foto'}

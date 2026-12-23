@@ -5,6 +5,8 @@
  */
 .desenho { display: block; width: calc(var(--comprimento) * var(--escala, 1px)); height: auto; overflow: visible; flex: none; }
 .desenho--carga, .desenho--guia { width: 100%; }
+/* O guia ao lado de uma frase: diz o que enquadrar sem empurrar o botão da câmera para fora da tela. */
+.guia-foto { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: var(--esp-3); color: var(--cor-texto-secundario); text-wrap: pretty; }
 
 /* Peças cheias */
 .d-cabine, .d-pessoa { fill: var(--frota-cabine); }

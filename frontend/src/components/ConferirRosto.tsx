@@ -7,6 +7,7 @@ import { prepararFoto } from '../foto'
 import { textoSituacao } from '../rosto'
 import { CameraSelfie } from './CameraSelfie'
 import { FecharFolha, Folha } from './Folha'
+import { GuiaDeFoto } from './Frota'
 import { Aviso, ErroCarga, Esqueleto } from './ui'
 
 type Passo = 'aviso' | 'cnh' | 'selfie' | 'resultado'
@@ -121,6 +122,10 @@ function PassoDaFolha({ passo, preparando, enviando, resultado, comecar, escolhe
   if (passo === 'aviso') {
     return (
       <>
+        <ul className="rosto__guias">
+          <li><GuiaDeFoto guia="CNH" />1. CNH aberta</li>
+          <li><GuiaDeFoto guia="ROSTO" />2. Selfie de frente</li>
+        </ul>
         <p className="folha__texto">Você manda a foto da CNH e uma selfie, e um administrador confere se as duas são suas. É assim que as empresas sabem que quem dirige é você.</p>
         <p className="folha__aviso">
           A selfie é apagada depois dessa conferência. Fica o resultado e o desenho do seu rosto, cifrado, para conferir
@@ -134,7 +139,7 @@ function PassoDaFolha({ passo, preparando, enviando, resultado, comecar, escolhe
     return (
       <>
         <h3 className="rosto__passo">1. Foto da CNH</h3>
-        <p className="folha__texto">A CNH aberta, com a sua foto aparecendo inteira.</p>
+        <div className="guia-foto"><GuiaDeFoto guia="CNH" /><p>Aberta e fora do plástico, com a sua foto aparecendo inteira.</p></div>
         <label className="botao botao--primario botao--largo">
           <input type="file" accept="image/*" capture="environment" className="visualmente-oculto" disabled={preparando}
             onChange={(e) => { escolherCnh(e.target.files?.[0]); e.target.value = '' }} />
