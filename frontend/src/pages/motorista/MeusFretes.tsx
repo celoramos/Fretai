@@ -8,10 +8,11 @@ import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { Valor } from '../../components/Dinheiro'
 import { ErroCarga, Esqueleto, Vazio } from '../../components/ui'
 import { tituloDoFrete } from '../../compatibilidade'
-import { STATUS_FRETE, contratante, diaDaSemana, diaMes, quilometros, reais } from '../../formato'
+import { contratante, diaDaSemana, diaMes, quilometros, reais } from '../../formato'
 import { useComputador } from '../../largura'
 import { item, lista } from '../../movimento'
 import { recebidoNoMes } from '../../recebimentos'
+import { pixGarantido, situacaoParaMotorista } from '../../situacao'
 import { useTitulo } from '../../useTitulo'
 
 const ABAS = [
@@ -75,7 +76,7 @@ export function MeusFretes() {
       </div>
       {estado.fase === 'carregando' && estado.mostrarEsqueleto && <><Esqueleto linhas={2} /><Esqueleto linhas={2} /></>}
       {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
-      {dados && <Lista itens={dados.propostas.filter((p) => abaDe(p, dados.fretes[p.freteId]) === aba)} fretes={dados.fretes} aba={aba} aoMudar={recarregar} />}
+      {dados && <Lista itens={dados.propostas.filter((p) => abaDe(p, dados.fretes[p.freteId]) === aba)} dados={dados} aba={aba} aoMudar={recarregar} />}
     </div>
   )
 }
@@ -117,7 +118,8 @@ function SeuDinheiro({ dados }: { dados: Dados }) {
   )
 }
 
-function Lista({ itens, fretes, aba, aoMudar }: { itens: Proposta[]; fretes: Record<string, Frete>; aba: Aba; aoMudar: () => void }) {
+function Lista({ itens, dados, aba, aoMudar }: { itens: Proposta[]; dados: Dados; aba: Aba; aoMudar: () => void }) {
+  const { fretes } = dados
   if (itens.length === 0) {
     const textos: Record<Aba, string> = {
       andamento: 'Nenhuma viagem fechada agora.',
@@ -134,12 +136,14 @@ function Lista({ itens, fretes, aba, aoMudar }: { itens: Proposta[]; fretes: Rec
         if (!f) return null
         const [origem, destino] = pontas(f)
         if (aba === 'propostas') return <PropostaAberta key={p.id} proposta={p} frete={f} aoMudar={aoMudar} />
+        const pagamento = dados.pagamentos.find((x) => x.freteId === f.id)
+        const guardado = f.status === 'ACEITO' && pixGarantido(pagamento)
         return (
           <motion.li key={p.id} variants={item}>
             <Link to={`/motorista/fretes/${f.id}`} className="meus-m__cartao">
               <span className="card-m__topo"><strong className="card-m__titulo">{tituloDoFrete(f)}</strong><Valor valor={p.valor} tamanho="grande" /></span>
               <span className="card-m__rota"><span>{origem}</span>{f.distanciaKm != null && <span className="km">{quilometros(f.distanciaKm)}</span>}<span>{destino}</span></span>
-              <span className="card-m__fim"><span className="meus-m__situacao">{STATUS_FRETE[f.status].motorista}</span><span>{diaDaSemana(f.dataColeta)}</span></span>
+              <span className="card-m__fim"><span className={guardado ? 'meus-m__situacao meus-m__situacao--garantido' : 'meus-m__situacao'}>{situacaoParaMotorista(f.status, pagamento)}</span><span>{diaDaSemana(f.dataColeta)}</span></span>
             </Link>
           </motion.li>
         )

@@ -6,12 +6,12 @@ import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
 import { Aviso } from '../../../components/ui'
 import { dataHora, diaMes, horaMinuto, reais, reaisCentavos } from '../../../formato'
 import { recebimentos } from '../../../recebimentos'
+import { pixGarantido } from '../../../situacao'
 import { MinhaProposta, Negociar } from './Negociar'
 import { Chegada } from './Chegada'
 import { SaidaComRosto } from './SaidaComRosto'
 import { type Dados, nomeCurto, talvez } from './dados'
 
-const garantido = (p: Pagamento | null) => p != null && ['RETIDO', 'ADIANTAMENTO_LIBERADO', 'LIBERADO'].includes(p.status)
 const MOTIVOS = ['Problema com o veículo', 'Não vou conseguir no dia', 'A carga é diferente do anunciado']
 const CONSULTA_PIX_MS = 4000
 const brl = (v: number) => `R$ ${reais(v)}`
@@ -20,7 +20,7 @@ const brl = (v: number) => `R$ ${reais(v)}`
 export function Acoes({ dados, meu, aberto, aoMudar }: { dados: Dados; meu: boolean; aberto: boolean; aoMudar: () => void }) {
   const { frete, eventos } = dados
   const [pagamento, setPagamento] = useState(dados.pagamento)
-  const pago = garantido(pagamento)
+  const pago = pixGarantido(pagamento)
   const desistencia = useDesistencia(frete.id, pago)
   const { desistiu } = desistencia
   const inicio = useInicio(frete.id, aoMudar)

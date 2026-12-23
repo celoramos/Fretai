@@ -910,6 +910,7 @@ ol.legal__itens { list-style: decimal; }
 @media (hover: hover) and (pointer: fine) { a.meus-m__cartao:hover .card-m__titulo, .meus-m__cartao a.card-m__titulo:hover { text-decoration: underline; } }
 .meus-m__cartao a.card-m__titulo { color: var(--cor-texto); text-decoration: none; }
 .meus-m__situacao { color: var(--cor-info); font-weight: var(--peso-forte); }
+.meus-m__situacao--garantido { color: var(--cor-garantido); }
 .meus-m__propos { color: var(--cor-info); font-weight: var(--peso-forte); }
 /* Concluídos. No celular, uma linha por frete: o que foi e a rota de um lado, o valor e o desfecho do outro.
    No computador vira a tabela do canvas (Motorista-Fretes-PC), com a mesma grade no cabeçalho e nas linhas;
