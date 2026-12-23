@@ -165,6 +165,7 @@
      caminhão na frente delas; no máximo, a cena não passa de 135 px de altura no computador. */
   --estrada-escala-min: 0.8px;
   --estrada-escala-max: 1.6px;
+  --estrada-escala-lista: 0.6px;   /* a carreta (18 m) fica com 110px: sobra pista para a viagem longa parecer longa */
   --recuo-cartao: var(--esp-4);   /* o padding do .cartao, para o que encosta na borda dele */
   --largura-conteudo: 1120px;
   --largura-formulario: 380px;

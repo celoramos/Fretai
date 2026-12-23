@@ -1,5 +1,5 @@
 import type { CategoriaVeiculo, Frete, Veiculo } from './api/tipos'
-import { CAPACIDADE_KG, CATEGORIAS, TIPOS_CARGA, levaCategoria, suportaPeso, veiculo } from './formato'
+import { CAPACIDADE_KG, CATEGORIAS, TIPOS_CARGA, levaCategoria, suportaPeso, veiculo } from './formato.ts'
 
 /** O tamanho que o frete de pessoa física pede, como o canvas escreve no cartão. */
 export const EXIGE: Record<CategoriaVeiculo, string> = {
@@ -31,6 +31,9 @@ export function motivoDeNenhumLevar(frete: Frete, veiculos: Veiculo[] | null): s
   const motivos = veiculos.map((v) => porQueNaoLeva(frete, v))
   return motivos.includes(null) ? null : motivos[0]
 }
+
+/** O veículo dele que leva o frete, para desenhar; null quando nenhum serve ou ainda não se sabe quais ele tem. */
+export const veiculoQueLeva = (frete: Frete, veiculos: Veiculo[] | null) => veiculos?.find((v) => porQueNaoLeva(frete, v) === null) ?? null
 
 /** O nome do frete no cartão: o começo da descrição ("Mudança de 1 quarto"); sem ela, o tipo de carga. */
 export function tituloDoFrete(f: Frete) {

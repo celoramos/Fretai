@@ -325,7 +325,7 @@
 .abas__aba:active { color: var(--cor-texto); border-bottom-color: var(--cor-borda-campo); }
 /* A barra rola na horizontal e corta o que passa da borda: o anel entra no botão. */
 .abas__aba:focus-visible { outline-offset: calc(var(--foco-largura) * -1); }
-.abas__aba[aria-selected="true"] { color: var(--cor-texto); }
+.abas__aba[aria-selected="true"], .abas__aba[aria-pressed="true"] { color: var(--cor-texto); }
 
 /* Indicador do escolhido (Indicador, em components/ui.tsx): um só elemento por grupo, que o Motion leva de uma opção
    à outra. Fica atrás do texto (z-index -1 dentro de um pai com isolation). */
@@ -387,7 +387,6 @@
 .card-frete__dinheiro { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--esp-2) var(--esp-3); }
 .card-frete__porkm { color: var(--cor-texto-secundario); font-variant-numeric: tabular-nums; font-weight: var(--peso-medio); }
 .card-frete__combinar { font-family: var(--fonte-placa); font-weight: var(--peso-placa); font-size: var(--tam-secao); }
-.card-frete__fretao { color: var(--cor-alerta); font-weight: var(--peso-forte); font-size: var(--tam-detalhe); }
 /* Separados por vão, não por "·": ao quebrar linha, um ponto solto no começo vira ruído. */
 .card-frete__requisitos { display: flex; flex-wrap: wrap; gap: var(--esp-1) var(--esp-4); font-size: var(--tam-detalhe); color: var(--cor-texto-secundario); }
 .card-frete__agenciador { color: var(--cor-alerta); font-weight: var(--peso-forte); }

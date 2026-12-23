@@ -44,9 +44,9 @@ export function FretesDeVolta({ frete }: { frete: Frete }) {
         </div>
       )}
       {estado.fase === 'pronto' && estado.dados.content.length > 0 && (
-        <motion.div className="lista-cards" variants={lista} initial="oculta" animate="visivel">
-          {estado.dados.content.slice(0, QUANTOS).map((a) => (
-            <CardFrete key={a.frete.id} frete={a.frete} distanciaOrigemKm={a.distanciaOrigemKm} referencia={frete.entrega.cidade} />
+        <motion.div className="busca-m__lista" variants={lista} initial="oculta" animate="visivel">
+          {estado.dados.content.slice(0, QUANTOS).map((a, _i, todos) => (
+            <CardFrete key={a.frete.id} achado={a} referencia={frete.entrega.cidade} maiorKm={Math.max(...todos.map((t) => t.frete.distanciaKm ?? 0))} />
           ))}
         </motion.div>
       )}

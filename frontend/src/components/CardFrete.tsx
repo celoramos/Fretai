@@ -1,79 +1,93 @@
+import { type CSSProperties } from 'react'
 import { motion } from 'motion/react'
 import { Link } from 'react-router-dom'
-import type { Frete, PerfilEmpresa } from '../api/tipos'
+import type { Frete, FreteEncontrado, PerfilEmpresa, Veiculo } from '../api/tipos'
+import { fatiaDaEstrada, faltaParaOPiso, reaisPorKm, rotaCurta, valorDoFrete } from '../busca'
 import { exigenciaDoFrete, tituloDoFrete } from '../compatibilidade'
-import { contratante, diaDaSemana, faixaDoPeso, quilometros } from '../formato'
-import { item } from '../movimento'
-import { ChipPiso, Valor } from './Dinheiro'
-import { SeloRostoNaSaida } from './RostoNaSaida'
+import { contratante, diaDaSemana, faixaDoPeso, quilometros, reais } from '../formato'
+import { modeloDe, veiculoDoFrete } from '../frota/veiculos'
+import { item, transicao } from '../movimento'
+import { Valor } from './Dinheiro'
+import { Veiculo as Desenho } from './Frota'
 import { SobraDaViagem } from './SobraDaViagem'
-import { nomeDaPonta } from '../ponta'
 
 /**
- * O frete na busca do motorista, como no canvas: o que é e quanto paga em cima, a rota com o km no meio,
- * o dia e o peso, e embaixo a distância até ele e o veículo que o frete pede. naoLeva: o motivo de nenhum
- * veículo dele levar este frete; o cartão aparece apagado, sem link. referencia: de onde a distância é
- * medida quando não é de onde o motorista está (ex.: o destino de um frete, nas sugestões de volta).
+ * O frete na lista do motorista: quanto paga e quanto dá por km, a rota, a estrada no tamanho da viagem (maiorKm é
+ * o mais longo da lista) e o que decide se vale. meuVeiculo: o dele, quando leva: aparece no frete de empresa; o de
+ * pessoa física pede um tamanho mínimo, e o desenho é esse tamanho. naoLeva: o motivo de nenhum veículo dele levar; a linha aparece apagada, sem link. referencia: de onde a
+ * distância é medida quando não é de onde o motorista está (ex.: o destino de um frete, nas sugestões de volta).
  */
-export function CardFrete({ frete, distanciaOrigemKm, perfil, referencia, naoLeva }: {
-  frete: Frete; distanciaOrigemKm: number; perfil?: PerfilEmpresa; referencia?: string; naoLeva?: string | null
+export function CardFrete({ achado, maiorKm, perfil, referencia, naoLeva, meuVeiculo }: {
+  achado: FreteEncontrado; maiorKm: number; perfil?: PerfilEmpresa; referencia?: string; naoLeva?: string | null; meuVeiculo?: Veiculo | null
 }) {
-  const valor = frete.valorTotal ?? frete.valor
-  const pontas = frete.cliente ? 'bairro' : 'cidade'
-  const origem = nomeDaPonta(frete.coleta, pontas)
-  const destino = nomeDaPonta(frete.entrega, pontas)
-  const meta = [diaDaSemana(frete.dataColeta), frete.pesoKg ? faixaDoPeso(frete.pesoKg) : null].filter(Boolean).join(' · ')
+  const { frete, distanciaOrigemKm } = achado
+  const dia = diaDaSemana(frete.dataColeta)
+  const quando = `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${perto(distanciaOrigemKm, referencia)}`
   const conteudo = (
     <>
-      <div className="card-m__topo">
-        <strong className="card-m__titulo">{tituloDoFrete(frete)}</strong>
-        {frete.valorACombinar || valor == null ? <span className="card-frete__combinar">A combinar</span> : <Valor valor={valor} tamanho="grande" />}
-      </div>
-      <RotaDoCard frete={frete} origem={origem} destino={destino} meta={meta} naoLeva={naoLeva} />
-      {!naoLeva && !frete.valorACombinar && <SobraDaViagem valor={valor} distanciaKm={frete.distanciaKm} compacto />}
-      {!frete.cliente && <EmpresaDoCard frete={frete} valor={valor} perfil={perfil} />}
-      {naoLeva ? (
-        <span className="card-m__nao-leva">{exigenciaDoFrete(frete)}: {naoLeva}</span>
-      ) : (
-        <span className="card-m__fim"><span>{perto(distanciaOrigemKm, referencia)}</span><span>{exigenciaDoFrete(frete)}</span></span>
-      )}
+      <QuantoPaga frete={frete} />
+      <span className="frete-l__rota">{rotaCurta(frete)}</span>
+      <EstradaCurta frete={frete} maiorKm={maiorKm} meuVeiculo={meuVeiculo} />
+      <span className="frete-l__detalhes">
+        <span>{quando}. {tituloDoFrete(frete)}</span>
+        {naoLeva ? <span className="frete-l__alerta">{exigenciaDoFrete(frete)}: {naoLeva}</span> : <OQueDecide frete={frete} perfil={perfil} />}
+      </span>
     </>
   )
   if (naoLeva) {
-    return <motion.article className="card-m card-m--apagado" variants={item} aria-label={`${tituloDoFrete(frete)}. Seu veículo não leva este frete.`}>{conteudo}</motion.article>
+    return <motion.article layout="position" transition={transicao} className="frete-l frete-l--apagado" variants={item} aria-label={`${tituloDoFrete(frete)}. Seu veículo não leva este frete.`}>{conteudo}</motion.article>
   }
   return (
-    <motion.article className="card-m" variants={item}>
-      <Link to={`/motorista/fretes/${frete.id}`} className="card-m__link">{conteudo}</Link>
+    <motion.article layout="position" transition={transicao} className="frete-l" variants={item}>
+      <Link to={`/motorista/fretes/${frete.id}`} className="frete-l__link">{conteudo}</Link>
     </motion.article>
   )
 }
 
-/** Apagado (o veículo não leva), rota e dia numa linha só; senão a rota com o km no meio, e o dia e o peso embaixo. */
-function RotaDoCard({ frete, origem, destino, meta, naoLeva }: { frete: Frete; origem: string; destino: string; meta: string; naoLeva?: string | null }) {
-  if (naoLeva) return <span className="card-m__meta">{origem} → {destino} · {meta}</span>
+function QuantoPaga({ frete }: { frete: Frete }) {
+  const valor = valorDoFrete(frete)
+  const porKm = reaisPorKm(frete)
+  return (
+    <span className="frete-l__dinheiro">
+      {valor == null ? <span className="card-frete__combinar">A combinar</span> : <Valor valor={valor} tamanho="grande" />}
+      {porKm != null && <span className="frete-l__porkm"><Valor valor={porKm} centavos /><span className="valor__moeda">/km</span></span>}
+    </span>
+  )
+}
+
+/** Todas na mesma escala: o dobro do comprimento é o dobro da viagem. */
+function EstradaCurta({ frete, maiorKm, meuVeiculo }: { frete: Frete; maiorKm: number; meuVeiculo?: Veiculo | null }) {
+  const km = frete.distanciaKm
+  const medida = [km != null && `${frete.distanciaEstimada ? '≈ ' : ''}${quilometros(km)}`, frete.pesoKg && faixaDoPeso(frete.pesoKg).toLowerCase()].filter(Boolean).join(', ')
+  return (
+    <span className="frete-l__viagem">
+      <span className="frete-l__estrada" style={{ '--fatia': fatiaDaEstrada(km, maiorKm) } as CSSProperties}>
+        <Desenho modelo={meuVeiculo && !frete.cliente ? modeloDe(meuVeiculo) : veiculoDoFrete(frete)} mini nomeado />
+      </span>
+      <span>{medida}</span>
+    </span>
+  )
+}
+
+/** Quem publicou e se paga em dia; o que falta para o piso; valor fora da curva; o que sobra depois do diesel. */
+function OQueDecide({ frete, perfil }: { frete: Frete; perfil?: PerfilEmpresa }) {
+  const valor = valorDoFrete(frete)
+  const falta = faltaParaOPiso(frete.preco, valor)
   return (
     <>
-      <span className="card-m__rota">
-        <span>{origem}</span>
-        {frete.distanciaKm != null && <span className="km">{frete.distanciaEstimada ? '≈ ' : ''}{quilometros(frete.distanciaKm)}</span>}
-        <span>{destino}</span>
-      </span>
-      <span className="card-m__meta">{meta}</span>
-      {frete.exigirRostoNaSaida && <SeloRostoNaSaida />}
+      {!frete.cliente && <span>{contratante(frete).nome}{perfil && <>, <EmDia perfil={perfil} /></>}</span>}
+      {falta != null && <span className="frete-l__alerta">R$&nbsp;{reais(falta)} abaixo do piso ANTT{frete.preco?.coeficientesDeExemplo && <span className="frete-l__exemplo"> (piso de exemplo)</span>}</span>}
+      {frete.preco?.acimaDaMedia && <span className="frete-l__alerta">Muito acima da média desta rota. Confira {contratante(frete).quem}.</span>}
+      {frete.exigirRostoNaSaida && <span>Pede o rosto na saída</span>}
+      <SobraDaViagem valor={valor} distanciaKm={frete.distanciaKm} compacto />
     </>
   )
 }
 
-/** Frete de empresa: o piso, o alerta de valor fora da curva e a reputação de quem publicou. */
-function EmpresaDoCard({ frete, valor, perfil }: { frete: Frete; valor: number | null; perfil?: PerfilEmpresa }) {
-  return (
-    <>
-      <ChipPiso preco={frete.preco} valor={valor} />
-      {frete.preco?.acimaDaMedia && <p className="card-frete__fretao">Valor muito acima da média desta rota. Confira {contratante(frete).quem}.</p>}
-      <Reputacao nome={contratante(frete).nome} perfil={perfil} />
-    </>
-  )
+function EmDia({ perfil }: { perfil: PerfilEmpresa }) {
+  const emDia = perfil.percentualSaldosPagosEmDia
+  if (emDia == null) return <>sem histórico de pagamento</>
+  return <span className={emDia < 85 ? 'frete-l__alerta' : undefined}>{Math.round(emDia)}% dos saldos em dia</span>
 }
 
 /** Menos de 1 km vira "em Santos" ou "a menos de 1 km de você": "a 0 km" não diz nada. */
