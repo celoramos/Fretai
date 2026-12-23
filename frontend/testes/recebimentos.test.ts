@@ -7,12 +7,13 @@ import { recebidoNoMes, recebimentos } from '../src/recebimentos.ts'
 const dia = (ano: number, mes: number, d: number) => new Date(ano, mes - 1, d, 12).toISOString()
 
 function pagamento(status: StatusPagamento, total: number, adiantamento: number,
-  datas: { adiantamento?: string; saldo?: string } = {}, freteId = 'f1'): Pagamento {
+  datas: { adiantamento?: string; saldo?: string } = {}, freteId = 'f1', devolucao = 0): Pagamento {
   return {
-    id: `pg-${freteId}`, freteId, status, valorTotal: total, valorAdiantamento: adiantamento, valorSaldo: total - adiantamento,
+    id: `pg-${freteId}`, freteId, status, valorTotal: total, valorAdiantamento: adiantamento, valorSaldo: total - adiantamento - devolucao,
+    valorDevolucao: devolucao,
     gateway: 'FAKE', cobrancaId: `cob_${freteId}`, pixCopiaECola: null, pixQrCodeBase64: null, vencimento: dia(2026, 12, 1),
     pagoEm: status === 'PENDENTE' ? null : dia(2026, 10, 20), adiantamentoLiberadoEm: datas.adiantamento ?? null,
-    saldoLiberavelApos: null, saldoBloqueado: false, saldoLiberadoEm: datas.saldo ?? null, estornadoEm: null,
+    saldoLiberavelApos: null, saldoBloqueado: false, saldoLiberadoEm: datas.saldo ?? null, devolvidoEm: null, estornadoEm: null,
   }
 }
 
@@ -38,6 +39,16 @@ describe('o que já saiu para o motorista em um pagamento', () => {
       { parcela: 'Adiantamento', valor: 300, quando: dia(2026, 10, 28) },
       { parcela: 'Saldo', valor: 700, quando: dia(2026, 11, 3) },
     ])
+  })
+
+  it('contestação procedente: o saldo é só a parte que ficou com o motorista', () => {
+    const p = pagamento('LIBERADO', 1000, 300, { adiantamento: dia(2026, 10, 28), saldo: dia(2026, 11, 3) }, 'f1', 200)
+    assert.deepEqual(recebimentos(p).map((r) => r.valor), [300, 500])
+  })
+
+  it('contestação que devolveu o saldo inteiro: só o adiantamento, sem linha de zero reais', () => {
+    const p = pagamento('LIBERADO', 1000, 300, { adiantamento: dia(2026, 10, 28), saldo: dia(2026, 11, 3) }, 'f1', 700)
+    assert.deepEqual(recebimentos(p), [{ parcela: 'Adiantamento', valor: 300, quando: dia(2026, 10, 28) }])
   })
 
   it('frete sem adiantamento que terminou: só o saldo, que é o frete inteiro', () => {

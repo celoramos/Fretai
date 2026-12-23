@@ -36,9 +36,9 @@ const EXEMPLO = {
     percentualSaldosPagosEmDia: 96,
   } as PerfilEmpresa,
   pagamento: {
-    id: 'exemplo', freteId: 'exemplo', status: 'ADIANTAMENTO_LIBERADO', valorTotal: 5100, valorAdiantamento: 2040, valorSaldo: 3060,
+    id: 'exemplo', freteId: 'exemplo', status: 'ADIANTAMENTO_LIBERADO', valorTotal: 5100, valorAdiantamento: 2040, valorSaldo: 3060, valorDevolucao: 0,
     gateway: '', cobrancaId: null, pixCopiaECola: null, pixQrCodeBase64: null, vencimento: null, pagoEm: null,
-    adiantamentoLiberadoEm: null, saldoLiberavelApos: null, saldoBloqueado: false, saldoLiberadoEm: null,
+    adiantamentoLiberadoEm: null, saldoLiberavelApos: null, saldoBloqueado: false, saldoLiberadoEm: null, devolvidoEm: null, estornadoEm: null,
   } as Pagamento,
 }
 

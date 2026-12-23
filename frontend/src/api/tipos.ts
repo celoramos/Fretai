@@ -165,7 +165,10 @@ export interface Pagamento {
   status: StatusPagamento
   valorTotal: number
   valorAdiantamento: number
+  /** O que ainda vai (ou foi) para o motorista: diminui se uma contestação procedente dividir o saldo. */
   valorSaldo: number
+  /** A parte do saldo que volta para quem pagou. Total = adiantamento + saldo + devolução. */
+  valorDevolucao: number
   gateway: string
   cobrancaId: string | null
   pixCopiaECola: string | null
@@ -176,6 +179,7 @@ export interface Pagamento {
   saldoLiberavelApos: string | null
   saldoBloqueado: boolean
   saldoLiberadoEm: string | null
+  devolvidoEm: string | null
   estornadoEm: string | null
 }
 
@@ -210,7 +214,7 @@ export interface PerfilMotorista {
   quantidadeAvaliacoes: number
   fretesConcluidos: number
   documentosVerificados: string[]
-  /** Selfie do cadastro conferida com a CNH (na hora ou pela revisão do admin). */
+  /** Selfie do cadastro conferida com a CNH por um administrador. */
   rostoConferido: boolean
   rostoConferidoEm: string | null
   /** Checklist da ANTT completo: pode fechar frete de empresa. */
@@ -596,6 +600,31 @@ export interface Coeficiente {
   atualizadoEm: string
 }
 
+/** Um Pix que falhou três vezes seguidas e só sai se o admin mandar. A chave Pix não vem. */
+export interface RepasseParado {
+  id: string
+  freteId: string
+  coleta: string
+  entrega: string
+  /** O motorista; na devolução, quem contratou o frete. */
+  destinatario: string
+  telefone: string | null
+  parcela: 'ADIANTAMENTO' | 'SALDO' | 'DEVOLUCAO'
+  valor: number
+  tentativas: number
+  /** O que o provedor de pagamento disse na última falha. */
+  motivo: string | null
+  ultimaTentativaEm: string
+  /** A chave do motorista hoje é outra, diferente da que falhou. */
+  chaveTrocada: boolean
+}
+
+/** Como ficou o Pix reenviado. EM_ENVIO: o provedor não respondeu, e a API tenta de novo sozinha. */
+export interface Reenvio {
+  status: 'EM_ENVIO' | 'ENVIADO' | 'CONCLUIDO' | 'FALHOU'
+  motivo: string | null
+}
+
 /** Cadastro facial do motorista (NENHUMA = ainda não enviou). */
 export type StatusIdentidade = 'NENHUMA' | 'APROVADA' | 'EM_REVISAO' | 'RECUSADA'
 
@@ -622,11 +651,14 @@ export interface SituacaoSaida {
   tentativasRestantes: number
 }
 
-/** Cadastro facial na fila do admin. similaridade nula: não achamos rosto na foto da CNH. */
+/** Cadastro facial na fila do admin. Nome e CPF são os da conta. similaridade nula: não achamos rosto na foto da CNH. */
 export interface IdentidadePendente {
   id: string
   motoristaId: string
   nomeMotorista: string
+  cpfMascarado: string
+  /** A selfie bateu com a CNH e passou na prova de vida. Não diz de quem é a CNH. */
+  rostoBateu: boolean
   similaridade: number | null
   confiancaVida: number
   enviadaEm: string

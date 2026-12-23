@@ -1,9 +1,11 @@
 package br.com.fretai.pagamento.domain;
 
-/** As duas partes do dinheiro que vão para o motorista. */
+/** As partes em que o dinheiro do frete se divide na hora de sair. */
 public enum Parcela {
     /** Na saída da carga. */
     ADIANTAMENTO,
     /** Depois do canhoto, com a janela de contestação vencida. */
-    SALDO
+    SALDO,
+    /** A parte do saldo que volta para quem pagou, quando a contestação procede. */
+    DEVOLUCAO
 }

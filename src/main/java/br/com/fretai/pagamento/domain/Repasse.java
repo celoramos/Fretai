@@ -21,6 +21,9 @@ import java.util.UUID;
 @Entity
 public class Repasse {
 
+    /** Pix que falha três vezes não é azar: a chave não existe mais, a conta foi encerrada. */
+    public static final int TENTATIVAS_POR_RODADA = 3;
+
     private static final int MAXIMO_DO_MOTIVO = 500;
 
     @Id
@@ -86,11 +89,15 @@ public class Repasse {
         return status == StatusRepasse.EM_ENVIO && tentadoEm.equals(quando);
     }
 
+    /** @param transferenciaId nulo só na devolução: o PSP não dá um id a ela */
     public void registrarEnvio(String transferenciaId) {
         if (status != StatusRepasse.EM_ENVIO) {
             throw new IllegalStateException("Repasse já enviado. (status atual: " + status + ")");
         }
-        this.transferenciaId = Objects.requireNonNull(transferenciaId, "O PSP não devolveu o id da transferência.");
+        if (transferenciaId == null && parcela != Parcela.DEVOLUCAO) {
+            throw new IllegalStateException("O PSP não devolveu o id da transferência.");
+        }
+        this.transferenciaId = transferenciaId;
         this.status = StatusRepasse.ENVIADO;
     }
 
@@ -102,7 +109,10 @@ public class Repasse {
         this.status = StatusRepasse.CONCLUIDO;
     }
 
-    /** @param motivo o que o PSP disse; pode vir nulo, e pode ter dado pessoal: não vai para tela nenhuma */
+    /**
+     * @param transferenciaId nulo se o PSP recusou o pedido na hora
+     * @param motivo          o que o PSP disse; pode vir nulo, e pode ter dado pessoal: não vai para a trilha do frete
+     */
     public void registrarFalha(String transferenciaId, String motivo) {
         if (status != StatusRepasse.EM_ENVIO && status != StatusRepasse.ENVIADO) {
             throw new IllegalStateException("Este repasse já terminou. (status atual: " + status + ")");
@@ -111,6 +121,11 @@ public class Repasse {
         this.motivoFalha = motivo == null || motivo.length() <= MAXIMO_DO_MOTIVO ? motivo
                 : motivo.substring(0, MAXIMO_DO_MOTIVO);
         this.status = StatusRepasse.FALHOU;
+    }
+
+    /** Falhou pela última vez da rodada: o próximo só vai se um administrador mandar. */
+    public boolean esgotouARodada() {
+        return status == StatusRepasse.FALHOU && tentativa % TENTATIVAS_POR_RODADA == 0;
     }
 
     /** O banco guarda microssegundos: sem cortar aqui, a data lida de volta seria diferente da gravada. */

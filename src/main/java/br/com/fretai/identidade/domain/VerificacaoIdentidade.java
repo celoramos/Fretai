@@ -74,14 +74,10 @@ public class VerificacaoIdentidade {
         this.criadoEm = Instant.now();
     }
 
-    /** O rosto bateu: aprovada na hora, sem guardar a selfie. */
-    public static VerificacaoIdentidade aprovada(UUID motoristaId, Double similaridade, double confiancaVida,
-                                                 String provedor, String chaveCnh, String embeddingCifrado) {
-        return new VerificacaoIdentidade(motoristaId, StatusIdentidade.APROVADA, similaridade, confiancaVida, provedor,
-                chaveCnh, null, embeddingCifrado);
-    }
-
-    /** Não bateu: fica para um administrador, que precisa ver a selfie ao lado da CNH. */
+    /**
+     * Todo cadastro começa aqui, inclusive o do rosto que bateu: a comparação diz que a selfie e a CNH são da
+     * mesma pessoa, e só alguém lendo a CNH diz que ela é do dono da conta.
+     */
     public static VerificacaoIdentidade emRevisao(UUID motoristaId, Double similaridade, double confiancaVida,
                                                   String provedor, String chaveCnh, String chaveSelfie,
                                                   String embeddingCifrado) {

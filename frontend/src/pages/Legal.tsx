@@ -107,9 +107,9 @@ export function Privacidade() {
             <dt>Motorista: biometria do rosto (a selfie comparada com a foto da CNH)</dt>
             <dd>
               Para as empresas saberem que quem dirige é o dono da conta: no cadastro e, nos fretes que pedirem, na saída da carga.
-              A selfie não fica guardada. Ficam o resultado, a nota da comparação, a data e um desenho do seu rosto, cifrado,
-              usado só para conferir de novo na saída. Se a comparação não bater, a selfie fica guardada até um administrador
-              decidir, e depois é apagada. Quando você desativa a conta, o desenho do rosto e a selfie são apagados. A comparação
+              No cadastro, um administrador do Fretaí vê a CNH e a selfie para conferir se as duas são suas, e a selfie é
+              apagada assim que ele decide. Ficam o resultado, a nota da comparação, a data e um desenho do seu rosto,
+              cifrado, usado só para conferir de novo na saída. A selfie da saída não fica guardada. Quando você desativa a conta, o desenho do rosto e a selfie são apagados. A comparação
               roda no próprio Fretaí: a foto não vai para outra empresa. Base: prevenção à fraude na identificação
               (LGPD, art. 11, II, "g").
             </dd>

@@ -17,4 +17,12 @@ public final class EventosPagamento {
 
     public record SaldoLiberado(UUID freteId, BigDecimal valor) {
     }
+
+    /** Um administrador decidiu a contestação: quanto do saldo fica com cada parte. */
+    public record SaldoDecidido(UUID freteId, BigDecimal paraOMotorista, BigDecimal paraOContratante) {
+    }
+
+    /** O Pix desta parcela falhou de novo e de novo: não vai outro até um administrador mandar. */
+    public record RepasseParado(UUID freteId, Parcela parcela, BigDecimal valor) {
+    }
 }

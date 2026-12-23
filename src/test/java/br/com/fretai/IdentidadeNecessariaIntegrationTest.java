@@ -17,6 +17,7 @@ import br.com.fretai.endereco.domain.EnderecoGateway;
 import br.com.fretai.endereco.domain.GeocodificacaoGateway;
 import br.com.fretai.rota.domain.Rota;
 import br.com.fretai.rota.domain.RotaGateway;
+import br.com.fretai.support.CenarioSaida;
 import br.com.fretai.support.Login;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
@@ -74,7 +75,7 @@ class IdentidadeNecessariaIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(propostaDoMotorista(c.veiculoId)))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.codigo").value("IDENTIDADE_NECESSARIA"))
-                .andExpect(jsonPath("$.detail").value("Confira seu rosto no Perfil antes de negociar fretes."));
+                .andExpect(jsonPath("$.detail").value("Para negociar fretes, seu rosto e sua CNH precisam estar conferidos. Envie ou acompanhe pelo Perfil."));
     }
 
     @Test
@@ -105,14 +106,19 @@ class IdentidadeNecessariaIntegrationTest {
     }
 
     @Test
-    @DisplayName("Com o rosto conferido, a proposta passa")
+    @DisplayName("Enviar o rosto não basta: a proposta só passa depois de conferido")
     void comIdentidadeAprovadaPropostaPassa() throws Exception {
         Cenario c = cenario("94567890000161", "35592592663", "36358024760", "NEG4A23", "NEG4B23", "neg4");
         mvc.perform(multipart("/api/motoristas/{id}/identidade", c.motoristaId)
                         .file(new MockMultipartFile("cnh", "cnh.jpg", "image/jpeg", JPEG))
                         .file(quadro()).file(quadro()).file(quadro())
                         .with(c.motorista))
-                .andExpect(jsonPath("$.status").value("APROVADA"));
+                .andExpect(jsonPath("$.status").value("EM_REVISAO"));
+        mvc.perform(post("/api/fretes/{id}/propostas", c.freteId).with(c.motorista)
+                        .contentType(MediaType.APPLICATION_JSON).content(propostaDoMotorista(c.veiculoId)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.codigo").value("IDENTIDADE_NECESSARIA"));
+        CenarioSaida.aprovarRosto(mvc, c.motoristaId);
 
         mvc.perform(post("/api/fretes/{id}/propostas", c.freteId).with(c.motorista)
                         .contentType(MediaType.APPLICATION_JSON).content(propostaDoMotorista(c.veiculoId)))

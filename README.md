@@ -12,7 +12,7 @@ O Fretaí liga empresas que têm carga a caminhoneiros autônomos e tira a confi
 - **Preço justo e golpe à vista.** O piso mínimo da ANTT (Lei 13.703/2018) aparece em todo frete. A API avisa quando a oferta está abaixo dele ou muito acima da média de rotas parecidas, o golpe do "fretão".
 - **Reputação dos dois lados.** Notas depois da entrega, % de saldos pagos em dia da empresa e documentos verificados do motorista.
 - **Documentos sem WhatsApp.** CNH e CRLV ficam no sistema. A empresa só os vê depois de aceitar aquele motorista, por link que expira, e cada acesso fica registrado.
-- **Quem dirige é o dono da conta.** No cadastro, uma selfie com prova de vida é comparada com a foto da CNH, e sem isso o motorista não negocia. Nos fretes em que o contratante pede, a selfie se repete na saída da carga. Se não bater, o contratante confere a CNH ali mesmo e libera. A selfie não fica guardada.
+- **Quem dirige é o dono da conta.** No cadastro, uma selfie com prova de vida é comparada com a foto da CNH, e um administrador confere se a CNH é a da conta. Sem isso o motorista não negocia. Nos fretes em que o contratante pede, a selfie se repete na saída da carga. Se não bater, o contratante confere a CNH ali mesmo e libera. A selfie do cadastro é apagada depois da conferência, e a da saída não fica guardada.
 
 O Fretaí nunca guarda dinheiro: só orquestra o PSP.
 
@@ -279,11 +279,13 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 |---|---|---|
 | POST / GET | `/api/fretes/{id}/pagamento` | gera a cobrança Pix / consulta o pagamento |
 | POST | `/api/webhooks/pagamentos` | público; webhook do PSP (token no cabeçalho) |
+| GET | `/api/admin/repasses/parados` | fila do admin: Pix que falharam três vezes, do mais antigo |
+| POST | `/api/admin/repasses/{id}/reenvio` | admin manda sair de novo, para a chave Pix atual do motorista |
 | POST / GET | `/api/fretes/{id}/canhoto` | registra o canhoto (multipart) / consulta |
 | POST | `/api/fretes/{id}/canhoto/contestacao` | contratante contesta a entrega |
 | POST | `/api/canhotos/contestacao` | público; recebedor contesta com o código |
 | GET | `/api/canhotos/contestacoes` | fila do admin: contestações sem decisão, da mais antiga |
-| POST | `/api/fretes/{id}/canhoto/resolucao` | admin resolve a contestação |
+| POST | `/api/fretes/{id}/canhoto/resolucao` | admin resolve a contestação; se ela procede, diz quanto do saldo vai para o motorista (`valorMotorista`) e o resto volta para quem contratou |
 | POST / GET | `/api/fretes/{id}/documentos` | motorista envia (multipart) / lista o que cada um pode ver |
 | POST | `/api/documentos/{id}/link` | link temporário; registra o acesso |
 | GET | `/api/documentos/{id}/acessos` | quem abriu o documento (dono e admin) |
@@ -300,7 +302,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | POST | `/api/motoristas/{id}/identidade/cnh/link` | link temporário da CNH do cadastro facial: o próprio motorista, o admin e o contratante de um frete fechado com ele; registra o acesso |
 | POST / GET | `/api/fretes/{id}/conferencia-facial` | selfie da saída, só no frete marcado (três quadros; até 3 tentativas em 10 min) / situação para o motorista e o contratante |
 | POST | `/api/fretes/{id}/saida/liberacao` | o contratante libera a saída depois de uma selfie que não bateu; a viagem começa em nome dele |
-| GET | `/api/identidades/pendentes` | fila do admin: rostos que não bateram com a CNH, do mais antigo |
+| GET | `/api/identidades/pendentes` | fila do admin, do mais antigo: todo cadastro facial, com o nome e o CPF mascarado da conta e se o rosto bateu |
 | POST | `/api/identidades/{id}/aprovacao`, `/recusa`, `/selfie/link` | admin aprova, recusa com motivo ou abre a selfie em revisão |
 
 **Reputação e utilidades**
@@ -343,9 +345,11 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 **Cada Pix ao motorista sai uma vez.** O Pix pode sair e o Fretaí não ficar sabendo: a resposta se perde, o banco recusa a gravação, a aplicação cai. Por isso a intenção é gravada em `repasse` antes de chamar o PSP, e o id dela vai como referência da transferência. Quem retoma um envio espera 2 minutos, pergunta ao PSP se aquela referência já saiu e só então manda. A chamada ao PSP fica fora de transação.
 
-**Pix aceito não é Pix entregue.** O PSP aceita a transferência e só depois avisa, pelo webhook, se ela chegou. Se falhou, a parcela volta a ficar pendente, o frete que estava PAGO volta para ENTREGUE e o job manda outro Pix, com outra referência. Depois de três falhas ele para e o caso vai para o log, para alguém conferir. No painel do Asaas, o webhook precisa estar inscrito também em `TRANSFER_DONE`, `TRANSFER_FAILED` e `TRANSFER_CANCELLED`.
+**Pix aceito não é Pix entregue.** O PSP aceita a transferência e só depois avisa, pelo webhook, se ela chegou. Se falhou, a parcela volta a ficar pendente, o frete que estava PAGO volta para ENTREGUE e o job manda outro Pix, com outra referência. Depois de três falhas ele para: o Pix entra na fila do administrador, que reenvia, e o motorista é avisado para conferir a chave. No painel do Asaas, o webhook precisa estar inscrito também em `TRANSFER_DONE`, `TRANSFER_FAILED` e `TRANSFER_CANCELLED`.
 
-**Reações a eventos nunca derrubam quem as provocou.** Liberar adiantamento, agendar saldo e notificar rodam depois do commit, numa transação programática nova dentro de try/catch. Se o PSP cair na hora da saída, a saída vale e o job de liberação tenta o adiantamento de novo. Se cair na hora do cancelamento, o frete cancela e o mesmo job tenta o estorno até passar, inclusive quando o Pix é pago depois, com a cobrança ainda aberta no PSP. A exceção é a contestação da entrega: ela e o bloqueio do saldo valem juntos, na mesma transação, ou quem contestou recebe o erro.
+**Contestação procedente divide o saldo.** O administrador diz quanto vai para o motorista, e o resto volta para quem pagou por estorno parcial da cobrança. A devolução usa a mesma tabela `repasse`, com as mesmas tentativas e a mesma fila de Pix parados. O estorno do Asaas não tem campo de referência, então ela vai no fim da descrição, que volta nas consultas. O webhook precisa estar inscrito também em `PAYMENT_PARTIALLY_REFUNDED` e `PAYMENT_REFUND_DENIED`.
+
+**Reações a eventos nunca derrubam quem as provocou.** Liberar adiantamento, agendar saldo e notificar rodam depois do commit, numa transação programática nova dentro de try/catch. Se o PSP cair na hora da saída, a saída vale e o job de liberação tenta o adiantamento de novo. Se cair na hora do cancelamento, o frete cancela e o mesmo job tenta o estorno até passar, inclusive quando o Pix é pago depois, com a cobrança ainda aberta no PSP. A exceção é a contestação da entrega: ela e o bloqueio do saldo valem juntos, na mesma transação, ou quem contestou recebe o erro. A decisão do administrador e a divisão do saldo também.
 
 **JWT curto, refresh longo e rotativo.** O access token dura 15 min e não é guardado. O refresh token é opaco, guardado só como SHA-256 e trocado a cada uso; se um token já usado reaparecer, todas as sessões do usuário caem (sinal de roubo). Cada access token leva a versão da sessão, conferida a cada pedido: trocar a senha, desativar a conta ou reusar um refresh token muda a versão, e quem estava logado sai na hora, sem esperar os 15 min. Refresh tokens e links de senha vencidos saem do banco por um job (a cada 6 h, `FRETAI_INTERVALO_LIMPEZA_TOKENS`); o revogado que ainda não venceu fica, porque é ele que denuncia o reuso. O login roda BCrypt mesmo para e-mail inexistente, para o tempo de resposta não revelar quem tem conta.
 
@@ -353,7 +357,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 **Documentos e arquivos.** O formato é reconhecido pelos primeiros bytes, não pela extensão. A chave de armazenamento nunca vem do usuário. Fotos perdem os metadados (GPS, aparelho, hora) antes de ir para o armazenamento. Ninguém baixa direto: pede um link que expira em minutos, e cada link gerado vira um registro de acesso.
 
-**Conferência facial: o serviço mede, a API decide.** O serviço de rosto ([`servicos/rosto`](servicos/rosto/README.md)) roda o uniface no nosso servidor, sem estado: devolve se achou rosto, a prova de vida e o cosseno. Os limiares ficam em `fretai.rosto` (cadastro 0,40, saída 0,50, vida 0,70), e são valores de partida. Rosto que não bate não é recusado na hora: vai para a fila do admin, e só aí a selfie fica guardada, até a decisão. Fora disso fica o resultado e o embedding, cifrado com AES-GCM, que serve de referência para a selfie da saída e é apagado quando o motorista desativa a conta. Só modelos de uso comercial: RetinaFace, EdgeFace e MiniFASNet V2 (o BlazeFace não alinha o rosto para a comparação; ArcFace e SCRFD têm pesos de uso não comercial). A selfie da saída só existe no frete em que o contratante marcou "exigir rosto na saída", que trava depois da primeira proposta. Se ela falhar, ou o serviço estiver fora do ar, a saída trava, e quem libera é o contratante, que está no pátio. O frete pergunta pela porta `IdentidadeDoMotorista`, sem depender do módulo de identidade.
+**Conferência facial: o serviço mede, a API decide.** O serviço de rosto ([`servicos/rosto`](servicos/rosto/README.md)) roda o uniface no nosso servidor, sem estado: devolve se achou rosto, a prova de vida e o cosseno. Os limiares ficam em `fretai.rosto` (cadastro 0,40, saída 0,50, vida 0,70), e são valores de partida. Rosto que bate prova que a CNH é de quem tirou a selfie, mas não que ela é do dono da conta. Por isso todo cadastro vai para a fila do admin, que compara o nome e o CPF, e a selfie fica guardada só até a decisão. Depois fica o resultado e o embedding, cifrado com AES-GCM, que serve de referência para a selfie da saída e é apagado quando o motorista desativa a conta. Só modelos de uso comercial: RetinaFace, EdgeFace e MiniFASNet V2 (o BlazeFace não alinha o rosto para a comparação; ArcFace e SCRFD têm pesos de uso não comercial). A selfie da saída só existe no frete em que o contratante marcou "exigir rosto na saída", que trava depois da primeira proposta. Se ela falhar, ou o serviço estiver fora do ar, a saída trava, e quem libera é o contratante, que está no pátio. O frete pergunta pela porta `IdentidadeDoMotorista`, sem depender do módulo de identidade.
 
 **Piso ANTT configurável e marcado.** Os coeficientes ficam no banco, editáveis por administrador. O seed é de **exemplo** e a API diz isso (`coeficientesDeExemplo: true`) em todo frete até a tabela ser preenchida. Piso e alertas são gravados no frete como foto do momento e refeitos no aceite com os eixos reais do caminhão.
 
@@ -365,11 +369,21 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 .\mvnw.cmd verify
 ```
 
-São cerca de 380 testes no Java, mais os do serviço de rosto (`python -m pytest servicos/rosto/testes`, com um motor falso) e os do front (`npm test`). Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
+São cerca de 550 testes no Java, mais os do serviço de rosto (`python -m pytest servicos/rosto/testes`, com um motor falso) e os do front (`npm test`). Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
 
 Os testes que precisam de PostGIS de verdade (`PostgresSchemaTest`, `BuscaPorRaioPostgisTest`) usam Testcontainers com a imagem `postgis/postgis` e são pulados quando não há Docker.
 
 O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tudo isso em cada pull request e em cada push na `main`: o `mvn verify` (com Docker, então os testes do PostGIS rodam), o lint, os testes e o build do front, o `pytest` do serviço de rosto e o build da imagem dele, que baixa os pesos do uniface.
+
+### Conferir o Asaas no sandbox
+
+A conferência usa o sandbox de verdade: cobrança, Pix ao motorista, devolução de uma parte (a que chega e a que o banco recusa) e cancelamento. Ela não entra no `mvnw verify` nem no CI.
+
+1. Crie uma conta em [sandbox.asaas.com](https://sandbox.asaas.com) e gere uma chave de API em Integrações. É separada da conta de produção, e nenhum valor é real.
+2. Ponha a chave no arquivo `.env` da raiz, que o git ignora: `ASAAS_CHAVE=...`
+3. Rode `.\mvnw.cmd test "-Dtest=AsaasSandboxConferencia"`.
+
+A saída mostra a resposta do Asaas onde a documentação não é clara. Os webhooks ficam de fora, porque o Asaas precisa de um endereço público para chamar: confira o corpo de `PAYMENT_PARTIALLY_REFUNDED` e `PAYMENT_REFUND_DENIED` nos logs de webhook do painel quando houver um ambiente no ar.
 
 ## Convenções
 
@@ -383,15 +397,13 @@ O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tudo isso em 
 ## Pendente
 
 - **Tabela da ANTT:** substituir os coeficientes de exemplo pelos vigentes (`PUT /api/piso-antt/{tipoCarga}/{eixos}`, como administrador).
-- **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
+- **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. Para o Asaas, a conferência está pronta e falta rodar ([como](#conferir-o-asaas-no-sandbox)). A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
 - **Custódia real do pagamento** (split/escrow do PSP), como descrito acima.
-- **Contestação procedente:** o saldo fica bloqueado; o acerto (estorno parcial, etc.) ainda é manual.
 - Limites de tentativas (login e por IP) em memória: com mais de uma instância, trocar por Redis.
-- **Aviso de documento recusado:** o motorista vê a recusa e o motivo no app, mas o WhatsApp ainda não tem um modelo de mensagem para ela.
+- **Modelos de mensagem do WhatsApp:** os marcados como "template novo" em [`application-example.yml`](application-example.yml) ainda precisam ser criados e aprovados no WhatsApp Manager. Até lá, esses avisos não chegam.
 - **Conferência facial, antes de produção:**
   - checagem jurídica dos pesos: o EdgeFace foi treinado no WebFace260M e o RetinaFace no WIDER FACE, conjuntos com termos de pesquisa;
   - calibrar os limiares de `fretai.rosto` com fotos reais de CNH e selfies;
-  - aprovar no WhatsApp Manager o template `SAIDA_NAO_CONFERIDA` (o aviso ao contratante de que a selfie da saída não bateu);
   - o serviço de rosto passa no CI (testes com motor falso e build da imagem, que carrega os pesos), mas ainda não conferiu uma selfie de verdade;
   - próximo passo de segurança: conferir o cadastro contra a base oficial da CNH (Serpro Datavalid), no lugar da foto que o motorista envia. Ele compara pelo CPF, então a porta `VerificadorFacial` vai precisar receber o CPF no cadastro.
 - Interface web: o front em [`frontend/`](frontend/README.md) cobre os quatro papéis (motorista, empresa, cliente pessoa física e administrador) e roda sem a API no modo demo, onde as telas foram testadas.

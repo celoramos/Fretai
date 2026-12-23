@@ -23,18 +23,6 @@ class VerificacaoIdentidadeTest {
     }
 
     @Test
-    @DisplayName("Aprovada direto não guarda selfie")
-    void aprovadaNaoGuardaSelfie() {
-        VerificacaoIdentidade v = VerificacaoIdentidade.aprovada(MOTORISTA, 0.81, 0.97, "fake",
-                "identidade/x-cnh.jpg", "cifrado");
-
-        assertEquals(StatusIdentidade.APROVADA, v.getStatus());
-        assertNull(v.getChaveSelfie());
-        assertEquals("cifrado", v.getEmbeddingCifrado());
-        assertNotNull(v.getCriadoEm());
-    }
-
-    @Test
     @DisplayName("O admin aprova a revisão: a selfie sai, o rosto fica")
     void aprovarDevolveSelfieEGuardaRosto() {
         VerificacaoIdentidade v = emRevisao();
@@ -52,7 +40,8 @@ class VerificacaoIdentidadeTest {
     @Test
     @DisplayName("Só se aprova o que está em revisão")
     void aprovarSoEmRevisao() {
-        VerificacaoIdentidade v = VerificacaoIdentidade.aprovada(MOTORISTA, 0.81, 0.97, "fake", "c", "cifrado");
+        VerificacaoIdentidade v = emRevisao();
+        v.aprovar(ADMIN);
 
         assertThrows(IllegalStateException.class, () -> v.aprovar(ADMIN));
     }

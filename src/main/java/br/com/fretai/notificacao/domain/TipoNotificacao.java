@@ -5,11 +5,29 @@ public enum TipoNotificacao {
     FRETE_PERTO,
     PROPOSTA_RECEBIDA,
     FRETE_ACEITO,
+    /** Para o contratante: o motorista topou, falta o Pix. */
+    MOTORISTA_ACEITOU,
+    /** Para o contratante: o motorista do frete saiu dele. */
+    MOTORISTA_DESISTIU,
+    /** Para o motorista do frete e para quem tinha proposta em aberto. */
+    FRETE_CANCELADO,
     FRETES_DE_RETORNO,
     PAGAMENTO_RETIDO,
     SALDO_LIBERADO,
+    /** Para o motorista: conferir a chave Pix. */
+    PIX_NAO_CHEGOU,
+    /** Para o suporte: há um Pix parado na fila do painel. */
+    PIX_PARADO,
     ENTREGA_REGISTRADA,
+    /** Para o motorista: o saldo fica parado até a decisão. */
+    ENTREGA_CONTESTADA,
+    /** Para o motorista e para o contratante, com quanto do saldo ficou com cada um. */
+    CONTESTACAO_DECIDIDA,
     SAIDA_NAO_CONFERIDA,
+    /** Para o motorista: já pode negociar. */
+    ROSTO_CONFERIDO,
+    /** Para o motorista, com o motivo: pode mandar de novo. */
+    ROSTO_RECUSADO,
     DOCUMENTO_RECUSADO,
     DOCUMENTO_VENCENDO,
     OCORRENCIA_ABERTA,

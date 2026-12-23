@@ -12,7 +12,7 @@ import { DocumentosParaContratante } from '../../components/Documentos'
 import { LiberarSaida } from '../../components/LiberarSaida'
 import { RotaLinha } from '../../components/RotaLinha'
 import { Aviso, ErroCarga, Esqueleto, Indicador, Marcos, StatusFreteEtiqueta, Vazio } from '../../components/ui'
-import { dataCurta, dataHora, PAPEL, reais, STATUS_FRETE, telefone } from '../../formato'
+import { dataCurta, dataHora, PAPEL, reais, reaisCentavos, STATUS_FRETE, telefone } from '../../formato'
 import { useTitulo } from '../../useTitulo'
 import { Comparador } from './Comparador'
 import { PainelEntrega } from './PainelEntrega'
@@ -266,6 +266,12 @@ function DatasDoPagamento({ pagamento }: { pagamento: Pagamento }) {
       {pagamento.pagoEm && <div><dt>Pago em</dt><dd>{dataHora(pagamento.pagoEm)}</dd></div>}
       {pagamento.adiantamentoLiberadoEm && <div><dt>Adiantamento liberado</dt><dd>{dataHora(pagamento.adiantamentoLiberadoEm)}</dd></div>}
       {pagamento.saldoLiberadoEm && <div><dt>Saldo liberado</dt><dd>{dataHora(pagamento.saldoLiberadoEm)}</dd></div>}
+      {pagamento.valorDevolucao > 0 && pagamento.status !== 'ESTORNADO' && (
+        <div>
+          <dt>Volta para você</dt>
+          <dd>R$&nbsp;{reaisCentavos(pagamento.valorDevolucao)}{pagamento.devolvidoEm ? `, devolvidos em ${dataHora(pagamento.devolvidoEm)}` : ', a caminho'}</dd>
+        </div>
+      )}
       {pagamento.estornadoEm && <div><dt>Estornado</dt><dd>{dataHora(pagamento.estornadoEm)}</dd></div>}
     </dl>
   )

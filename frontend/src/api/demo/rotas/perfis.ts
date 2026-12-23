@@ -1,5 +1,5 @@
 /** Perfis e cadastros: calculadora, motorista, cliente, veículos, empresa e conferência facial. */
-import type { Documento, Empresa, Veiculo } from '../../tipos'
+import type { Documento, Empresa, SituacaoIdentidade, Veiculo } from '../../tipos'
 import { documentos, semRecusa, semUrl, semValidade, DOC_EXEMPLO, PLACA, TELEFONE, clienteDemo, dadosDoVeiculo, dadosEmpresa, identidadeDe, identidades, motoristaDemo, pendentesRosto } from '../cadastros'
 import { soAdmin } from '../contas'
 import { telefones } from '../entrega'
@@ -89,9 +89,11 @@ function enviarIdentidade(id: string) {
   const atual = identidadeDe(id)
   if (atual.status === 'APROVADA') return problema(409, 'Já conferido', 'Seu rosto já foi conferido.')
   if (atual.status === 'EM_REVISAO') return problema(409, 'Em revisão', 'Seu cadastro facial já está em revisão. Espere a resposta.')
-  // Na demonstração, o rosto sempre bate com a CNH.
-  identidades[id] = { status: 'APROVADA', motivoRecusa: null, enviadaEm: iso(0), decididaEm: null }
-  return json(identidades[id], 201)
+  const enviada: SituacaoIdentidade = { status: 'EM_REVISAO', motivoRecusa: null, enviadaEm: iso(0), decididaEm: null }
+  identidades[id] = enviada
+  // Na demonstração não há administrador de plantão: a resposta sai sozinha em alguns segundos.
+  setTimeout(() => { identidades[id] = { ...enviada, status: 'APROVADA', decididaEm: iso(0) } }, 8000)
+  return json(enviada, 201)
 }
 
 /** As escritas no cadastro do motorista da demonstração, por método e subcaminho. */

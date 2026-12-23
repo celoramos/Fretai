@@ -6,6 +6,7 @@
 import { problema } from './demo/resposta'
 import { despachar, type Contexto } from './demo/roteador'
 import { rotasDoAdmin } from './demo/rotas/admin'
+import { rotasDeRepasse } from './demo/rotas/repasses'
 import { rotasDaConta } from './demo/rotas/conta'
 import { rotaDoFrete } from './demo/rotas/frete'
 import { rotasDeFretes } from './demo/rotas/fretes'
@@ -16,7 +17,7 @@ import { rotasDeOcorrencia } from './demo/rotas/ocorrencias'
 import { rotaDeConferencia, rotasDeRenda } from './demo/rotas/renda'
 
 /** Depois do login, na mesma ordem em que a demonstração sempre conferiu as rotas. */
-const rotasAutenticadas = [...rotasDaConta, ...rotasDeFretes, ...rotasDeOcorrencia, rotaDoFrete, ...rotasDeNegociacao, ...rotasDoAdmin, ...rotasDePerfis, ...rotasDeRenda]
+const rotasAutenticadas = [...rotasDaConta, ...rotasDeFretes, ...rotasDeOcorrencia, rotaDoFrete, ...rotasDeNegociacao, ...rotasDoAdmin, ...rotasDeRepasse, ...rotasDePerfis, ...rotasDeRenda]
 
 const espera = () => new Promise((r) => setTimeout(r, 350 + Math.random() * 300))
 

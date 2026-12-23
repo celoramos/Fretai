@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import br.com.fretai.identidade.domain.ResultadoRosto;
 import br.com.fretai.identidade.domain.VerificadorFacial;
 import br.com.fretai.shared.exception.ServicoExternoIndisponivelException;
+import br.com.fretai.support.CenarioSaida;
 import br.com.fretai.support.Login;
 import com.jayway.jsonpath.JsonPath;
 import java.io.IOException;
@@ -55,21 +56,22 @@ class IdentidadeIntegrationTest {
     }
 
     @Test
-    @DisplayName("Rosto bate com a CNH: aprovada na hora, sem guardar a selfie")
-    void cadastroAprovadoNaoGuardaSelfie() throws Exception {
+    @DisplayName("Rosto bate com a CNH: mesmo assim espera alguém conferir de quem é a CNH")
+    void rostoQueBateTambemVaiParaRevisao() throws Exception {
         String id = cadastrarMotorista("73049586184", "rosto.aprovado@email.com", "IDE1A23");
         RequestPostProcessor motorista = Login.como(mvc, "rosto.aprovado@email.com");
 
         mvc.perform(enviar(id).with(motorista))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("APROVADA"))
+                .andExpect(jsonPath("$.status").value("EM_REVISAO"))
                 .andExpect(jsonPath("$.enviadaEm").exists());
         mvc.perform(get("/api/motoristas/{id}/identidade", id).with(motorista))
-                .andExpect(jsonPath("$.status").value("APROVADA"));
+                .andExpect(jsonPath("$.status").value("EM_REVISAO"));
 
         List<String> arquivos = arquivosDe(id);
-        assertEquals(1, arquivos.size());
-        assertTrue(arquivos.getFirst().endsWith("-cnh.jpg"));
+        assertEquals(2, arquivos.size());
+        assertTrue(arquivos.stream().anyMatch(a -> a.endsWith("-cnh.jpg")));
+        assertTrue(arquivos.stream().anyMatch(a -> a.endsWith("-selfie.jpg")));
     }
 
     @Test
@@ -127,8 +129,10 @@ class IdentidadeIntegrationTest {
         String id = cadastrarMotorista("38495031604", "rosto.duas@email.com", "IDE6F78");
         RequestPostProcessor motorista = Login.como(mvc, "rosto.duas@email.com");
         mvc.perform(enviar(id).with(motorista)).andExpect(status().isCreated());
+        CenarioSaida.aprovarRosto(mvc, id);
 
-        mvc.perform(enviar(id).with(motorista)).andExpect(status().isConflict());
+        mvc.perform(enviar(id).with(motorista)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Seu rosto já foi conferido."));
     }
 
     @Test

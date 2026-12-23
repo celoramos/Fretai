@@ -98,7 +98,7 @@ public class ComprovanteRendaService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Nenhum comprovante com este código. Confira as 12 letras e números do papel."));
         return new VerificacaoComprovanteResponse(c.getCodigoImpresso(), c.getMotorista().getNome(),
-                mascararCpf(c.getMotorista().getCpf()), c.getPeriodoInicio(), c.getPeriodoFim(), c.getTotal(),
+                c.getMotorista().getCpfMascarado(), c.getPeriodoInicio(), c.getPeriodoFim(), c.getTotal(),
                 c.getFretes(), c.getEmitidoEm());
     }
 
@@ -138,10 +138,5 @@ public class ComprovanteRendaService {
 
     static String formatarCpf(String cpf) {
         return cpf.substring(0, 3) + "." + cpf.substring(3, 6) + "." + cpf.substring(6, 9) + "-" + cpf.substring(9);
-    }
-
-    /** O padrão da LGPD na prática: os três primeiros e os dois últimos dígitos escondidos. */
-    static String mascararCpf(String cpf) {
-        return "***." + cpf.substring(3, 6) + "." + cpf.substring(6, 9) + "-**";
     }
 }

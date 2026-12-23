@@ -186,16 +186,65 @@ class PropostaIntegrationTest {
                 .andExpect(jsonPath("$.prazoEntrega").value("2099-03-15"));
     }
 
+    @Test
+    @DisplayName("Aceite pelo valor anunciado encerra as propostas que estavam em aberto")
+    void aceiteDiretoEncerraAsPropostas() throws Exception {
+        String empresaId = cadastrarEmpresa("08812345000151", "91234500108", "direto@empresa.com");
+        RequestPostProcessor empresa = Login.como(mvc, "direto@empresa.com");
+        String m1 = cadastrarMotorista("91234500884", "direto1@email.com", "DIR1A11");
+        String m2 = cadastrarMotorista("91234501503", "direto2@email.com", "DIR2A22");
+        RequestPostProcessor propos = Login.como(mvc, "direto1@email.com");
+        RequestPostProcessor aceitou = Login.como(mvc, "direto2@email.com");
+        String carreta1 = cadastrarVeiculo(m1, propos, "DIR3B33", "CARRETA", "SIDER");
+        String carreta2 = cadastrarVeiculo(m2, aceitou, "DIR4B44", "CARRETA", "SIDER");
+        String freteId = publicar(empresaId, empresa, "\"valor\": 9000.00");
+        String proposta = proporComoMotorista(freteId, propos, carreta1, "9500.00", "0");
+
+        mvc.perform(post("/api/fretes/{id}/aceite", freteId).with(aceitou).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motoristaId\": \"%s\", \"veiculoId\": \"%s\"}".formatted(m2, carreta2)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/propostas/minhas").with(propos))
+                .andExpect(jsonPath("$.content[0].id").value(proposta))
+                .andExpect(jsonPath("$.content[0].status").value("RECUSADA"));
+        // A do aceite direto continua aceita: é ela que conta a história do frete.
+        mvc.perform(get("/api/propostas/minhas").with(aceitou))
+                .andExpect(jsonPath("$.content[0].status").value("ACEITA"));
+    }
+
+    @Test
+    @DisplayName("Frete cancelado encerra as propostas que estavam em aberto")
+    void cancelamentoEncerraAsPropostas() throws Exception {
+        String empresaId = cadastrarEmpresa("08812356000131", "91234502232", "desiste@empresa.com");
+        RequestPostProcessor empresa = Login.como(mvc, "desiste@empresa.com");
+        String m = cadastrarMotorista("91234502909", "desiste@email.com", "DES1A11");
+        RequestPostProcessor motorista = Login.como(mvc, "desiste@email.com");
+        String carreta = cadastrarVeiculo(m, motorista, "DES2B22", "CARRETA", "SIDER");
+        String freteId = publicarACombinar(empresaId, empresa);
+        proporComoMotorista(freteId, motorista, carreta, "5000.00", "20");
+
+        mvc.perform(post("/api/fretes/{id}/cancelamento", freteId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \"A carga atrasou\"}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/propostas/minhas").with(motorista))
+                .andExpect(jsonPath("$.content[0].status").value("RECUSADA"));
+    }
+
     // ---------- auxiliares ----------
 
     private String publicarACombinar(String empresaId, RequestPostProcessor empresa) throws Exception {
+        return publicar(empresaId, empresa, "\"valorACombinar\": true");
+    }
+
+    private String publicar(String empresaId, RequestPostProcessor empresa, String valor) throws Exception {
         return JsonPath.read(mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"coleta":  {"cep": "01001-000", "latitude": -23.55, "longitude": -46.63},
                                  "entrega": {"cep": "20040-002", "latitude": -22.90, "longitude": -43.17},
                                  "descricaoCarga": "Paletes", "especieCarga": "Cerâmica",
-                                 "tipoCargaAntt": "CARGA_GERAL", "pesoKg": 20000, "valorACombinar": true,
-                                 "dataColeta": "2099-03-10", "veiculosAceitos": ["CARRETA"]}"""))
+                                 "tipoCargaAntt": "CARGA_GERAL", "pesoKg": 20000, %s,
+                                 "dataColeta": "2099-03-10", "veiculosAceitos": ["CARRETA"]}""".formatted(valor)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(), "$.id");
     }

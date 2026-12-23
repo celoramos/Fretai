@@ -5,6 +5,7 @@ import br.com.fretai.shared.seguranca.Papel;
 import br.com.fretai.support.Fixtures;
 import br.com.fretai.usuario.domain.CategoriaVeiculo;
 import br.com.fretai.usuario.domain.Motorista;
+import br.com.fretai.veiculo.domain.Veiculo;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -62,6 +63,25 @@ class PropostaTest {
         assertThrows(RegraNegocioException.class,
                 () -> frete.aceitarPeloValorAnunciado(motorista, Fixtures.carretaSider(motorista), autor));
         assertEquals(StatusFrete.PUBLICADO, frete.getStatus());
+    }
+
+    @Test
+    @DisplayName("Veículo desativado não fecha frete de cliente, nem direto nem por proposta antiga")
+    void veiculoDesativado() {
+        Frete deCliente = Fixtures.fretePendente();
+        Veiculo veiculo = Fixtures.carretaSider(motorista);
+        Proposta antiga = new Proposta(deCliente, motorista, veiculo, autor, new BigDecimal("200"), BigDecimal.ZERO, null, null);
+        deCliente.receberProposta(autor);
+        veiculo.desativar();
+
+        RegraNegocioException direto = assertThrows(RegraNegocioException.class,
+                () -> deCliente.aceitarPeloValorAnunciado(motorista, veiculo, autor));
+        assertThrows(RegraNegocioException.class,
+                () -> deCliente.aceitarProposta(antiga, null, new Autor(UUID.randomUUID(), Papel.CLIENTE)));
+
+        assertEquals("O veículo XYZ1A23 não está mais no cadastro do motorista.", direto.getMessage());
+        assertEquals(StatusFrete.PROPOSTA_ENVIADA, deCliente.getStatus());
+        assertEquals(StatusProposta.ENVIADA, antiga.getStatus());
     }
 
     private static <T> T comId(T entidade) {

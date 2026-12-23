@@ -4,20 +4,19 @@ import type { Canhoto, Frete, Pagamento, Problema, ResolucaoCanhoto } from '../.
 import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { EvidenciaCanhoto } from '../../components/EvidenciaCanhoto'
 import { Aviso, Campo, ErroCarga, Esqueleto, Placa, Vazio } from '../../components/ui'
+import { dividirSaldo } from '../../divisao'
 import { dataHora, reaisCentavos } from '../../formato'
 import { useTitulo } from '../../useTitulo'
 
 type Item = { canhoto: Canhoto; frete: Frete; pagamento: Pagamento | null }
 
-const DECIDIDO: Record<ResolucaoCanhoto, string> = {
-  ENTREGA_CONFIRMADA: 'entrega confirmada, o saldo foi liberado para o motorista',
-  CONTESTACAO_PROCEDENTE: 'contestação procedente, o saldo continua parado para o acerto',
-}
+const dinheiro = (valor: number) => `R$\u00a0${reaisCentavos(valor)}`
 
 /*
  * Contestações abertas, da mais antiga para a mais nova. Enquanto não há decisão, o saldo do motorista
  * fica parado; a tela põe lado a lado o que foi dito (o motivo) e o que foi registrado na entrega
- * (foto, assinatura, GPS), e a decisão fica no fim, com o dinheiro que ela move escrito no botão.
+ * (foto, assinatura, GPS), e a decisão fica no fim, com o dinheiro que ela move escrito no botão. Se a
+ * contestação procede, quem decide diz quanto do saldo vai para o motorista; o resto volta por Pix.
  */
 export function ContestacoesAdmin() {
   useTitulo('Contestações')
@@ -32,7 +31,7 @@ export function ContestacoesAdmin() {
     }))
   }, [])
   // Decidida, a contestação sai da fila na hora; a frase do que aconteceu fica no topo.
-  const [decididas, setDecididas] = useState<{ freteId: string; rota: string; resolucao: ResolucaoCanhoto }[]>([])
+  const [decididas, setDecididas] = useState<{ freteId: string; frase: string }[]>([])
   const fila = estado.fase === 'pronto' ? estado.dados.filter((i) => !decididas.some((d) => d.freteId === i.frete.id)) : []
 
   return (
@@ -42,7 +41,7 @@ export function ContestacoesAdmin() {
         <p className="detalhe">Entregas contestadas esperando decisão, da mais antiga para a mais nova. Até a decisão, o saldo do motorista fica parado.</p>
       </header>
       <div className="perfil__estado" aria-live="polite">
-        {decididas.map((d) => <p key={d.freteId} className="perfil__ok">{d.rota}: {DECIDIDO[d.resolucao]}.</p>)}
+        {decididas.map((d) => <p key={d.freteId} className="perfil__ok">{d.frase}</p>)}
       </div>
       {estado.fase === 'carregando' && estado.mostrarEsqueleto && <><Esqueleto linhas={3} /><Esqueleto linhas={6} /></>}
       {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
@@ -53,7 +52,7 @@ export function ContestacoesAdmin() {
         <ul className="fila__lista">
           {fila.map((item) => (
             <Contestacao key={item.canhoto.id} item={item} aoRecarregar={recarregar}
-              aoDecidir={(resolucao) => setDecididas((d) => [...d, { freteId: item.frete.id, rota: rotaDe(item.frete), resolucao }])} />
+              aoDecidir={(frase) => setDecididas((d) => [...d, { freteId: item.frete.id, frase: `${rotaDe(item.frete)}: ${frase}.` }])} />
           ))}
         </ul>
       )}
@@ -65,7 +64,7 @@ const rotaDe = (f: Frete) => `${f.coleta.cidade} → ${f.entrega.cidade}`
 const nomeDoContratante = (f: Frete) => f.empresa?.nomeFantasia ?? f.empresa?.razaoSocial ?? f.cliente?.nome ?? 'Contratante'
 
 function rotuloDaDecisao(enviando: boolean, decisao: ResolucaoCanhoto | null) {
-  return enviando ? 'Registrando…' : decisao === 'ENTREGA_CONFIRMADA' ? 'Liberar o saldo' : decisao === 'CONTESTACAO_PROCEDENTE' ? 'Manter o saldo parado' : 'Registrar decisão'
+  return enviando ? 'Registrando…' : decisao === 'ENTREGA_CONFIRMADA' ? 'Liberar o saldo' : decisao === 'CONTESTACAO_PROCEDENTE' ? 'Dividir o saldo' : 'Registrar decisão'
 }
 
 /** Quem são as partes, o que a pessoa que recebeu escreveu e quanto está parado. */
@@ -87,8 +86,8 @@ function CabecaDaContestacao({ id, item: { canhoto, frete, pagamento }, contrata
   )
 }
 
-function OpcoesDaDecisao({ id, decisao, erro, saldo, escolher }: {
-  id: string; decisao: ResolucaoCanhoto | null; erro?: string; saldo: string; escolher: (d: ResolucaoCanhoto) => void
+function OpcoesDaDecisao({ id, decisao, erro, saldo, contratante, escolher }: {
+  id: string; decisao: ResolucaoCanhoto | null; erro?: string; saldo: string; contratante: string; escolher: (d: ResolucaoCanhoto) => void
 }) {
   return (
     <fieldset className="contestacao__opcoes" aria-describedby={erro ? `${id}-decisao-erro` : undefined}>
@@ -101,35 +100,67 @@ function OpcoesDaDecisao({ id, decisao, erro, saldo, escolher }: {
       <label className="opcao">
         <input type="radio" name={`${id}-decisao`} checked={decisao === 'CONTESTACAO_PROCEDENTE'}
           onChange={() => escolher('CONTESTACAO_PROCEDENTE')} aria-invalid={erro ? true : undefined} />
-        <span>Contestação procede: {saldo} continua parado para o acerto entre as partes, fora do Fretaí.</span>
+        <span>Contestação procede: uma parte do saldo, ou ele todo, volta para {contratante}.</span>
       </label>
       {erro && <p id={`${id}-decisao-erro`} className="campo__erro">{erro}</p>}
     </fieldset>
   )
 }
 
-function Contestacao({ item, aoRecarregar, aoDecidir }: { item: Item; aoRecarregar: () => void; aoDecidir: (r: ResolucaoCanhoto) => void }) {
+/** A parte do motorista é a que se digita; a de quem contratou aparece embaixo, já calculada. */
+function ParteDoMotorista({ id, saldo, contratante, valor, erro, mudar }: {
+  id: string; saldo: number; contratante: string; valor: string; erro?: string; mudar: (v: string) => void
+}) {
+  const divisao = dividirSaldo(valor, saldo)
+  const ajuda = 'erro' in divisao ? `De zero a ${dinheiro(saldo)}. O resto volta para ${contratante}.`
+    : `${dinheiro(divisao.motorista)} para o motorista e ${dinheiro(divisao.contratante)} de volta para ${contratante}.`
+  return (
+    <Campo id={`${id}-valor`} rotulo="Quanto do saldo vai para o motorista (R$)" erro={erro} ajuda={ajuda}>
+      <input id={`${id}-valor`} inputMode="decimal" autoComplete="off" className="campo__entrada campo__entrada--numero contestacao__valor" value={valor}
+        onChange={(e) => mudar(e.target.value)} aria-invalid={erro ? true : undefined} aria-describedby={`${id}-valor-${erro ? 'erro' : 'ajuda'}`} />
+    </Campo>
+  )
+}
+
+/** Sem cobrança (frete combinado por fora do Pix), não há saldo para dividir. */
+function valorParaEnviar(decisao: ResolucaoCanhoto, texto: string, pagamento: Pagamento | null) {
+  return decisao === 'CONTESTACAO_PROCEDENTE' && pagamento ? dividirSaldo(texto, pagamento.valorSaldo) : null
+}
+
+function comoFicou(decisao: ResolucaoCanhoto, divisao: { motorista: number; contratante: number } | null, contratante: string) {
+  if (decisao === 'ENTREGA_CONFIRMADA') return 'entrega confirmada, o saldo foi liberado para o motorista'
+  if (!divisao) return 'contestação procedente'
+  return `contestação procedente, ${dinheiro(divisao.motorista)} para o motorista e ${dinheiro(divisao.contratante)} de volta para ${contratante}`
+}
+
+function Contestacao({ item, aoRecarregar, aoDecidir }: { item: Item; aoRecarregar: () => void; aoDecidir: (frase: string) => void }) {
   const { canhoto, frete, pagamento } = item
   const id = useId()
   const [decisao, setDecisao] = useState<ResolucaoCanhoto | null>(null)
+  const [valorMotorista, setValorMotorista] = useState('')
   const [observacao, setObservacao] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [problema, setProblema] = useState<Problema | null>(null)
   const contratante = nomeDoContratante(frete)
-  const saldo = pagamento ? `R$\u00a0${reaisCentavos(pagamento.valorSaldo)}` : 'o saldo'
+  const saldo = pagamento ? dinheiro(pagamento.valorSaldo) : 'o saldo'
+
+  function recusar(campo: string, erros: Record<string, string>) {
+    setProblema({ title: '', detail: '', status: 400, erros })
+    requestAnimationFrame(() => document.getElementById(`${id}-${campo}`)?.focus())
+  }
 
   async function decidir(e: FormEvent) {
     e.preventDefault()
     setProblema(null)
-    if (!decisao) {
-      setProblema({ title: '', detail: '', status: 400, erros: { resolucao: 'Escolha uma das duas decisões.' } })
-      requestAnimationFrame(() => document.getElementById(`${id}-confirmada`)?.focus())
-      return
-    }
+    if (!decisao) return recusar('confirmada', { resolucao: 'Escolha uma das duas decisões.' })
+    const divisao = valorParaEnviar(decisao, valorMotorista, pagamento)
+    if (divisao && 'erro' in divisao) return recusar('valor', { valorMotorista: divisao.erro })
     setEnviando(true)
     try {
-      await api('POST', `/api/fretes/${frete.id}/canhoto/resolucao`, { resolucao: decisao, observacao: observacao.trim() || null })
-      aoDecidir(decisao)
+      await api('POST', `/api/fretes/${frete.id}/canhoto/resolucao`, {
+        resolucao: decisao, valorMotorista: divisao?.motorista ?? null, observacao: observacao.trim() || null,
+      })
+      aoDecidir(comoFicou(decisao, divisao, contratante))
     } catch (falha) {
       setProblema(comoProblema(falha))
       setEnviando(false)
@@ -143,7 +174,12 @@ function Contestacao({ item, aoRecarregar, aoDecidir }: { item: Item; aoRecarreg
 
       <EvidenciaCanhoto canhoto={canhoto} aoRecarregar={aoRecarregar}>
         <form className="contestacao__decisao" onSubmit={decidir} noValidate>
-          <OpcoesDaDecisao id={id} decisao={decisao} erro={erroDecisao} saldo={saldo} escolher={setDecisao} />
+          <OpcoesDaDecisao id={id} decisao={decisao} erro={erroDecisao} saldo={saldo} contratante={contratante}
+            escolher={(d) => { setDecisao(d); setProblema(null) }} />
+          {decisao === 'CONTESTACAO_PROCEDENTE' && pagamento && (
+            <ParteDoMotorista id={id} saldo={pagamento.valorSaldo} contratante={contratante} valor={valorMotorista}
+              erro={problema?.erros?.valorMotorista} mudar={(v) => { setValorMotorista(v); setProblema(null) }} />
+          )}
           <Campo id={`${id}-obs`} rotulo="O que pesou na decisão (opcional)" ajuda="Fica registrado junto com a decisão.">
             <textarea id={`${id}-obs`} className="campo__entrada campo__entrada--texto" rows={3} maxLength={500} value={observacao}
               onChange={(e) => setObservacao(e.target.value)} aria-describedby={`${id}-obs-ajuda`} />

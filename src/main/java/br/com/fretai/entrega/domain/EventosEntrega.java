@@ -1,5 +1,7 @@
 package br.com.fretai.entrega.domain;
 
+import br.com.fretai.frete.domain.Autor;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -18,7 +20,7 @@ public final class EventosEntrega {
     public record EntregaContestada(UUID freteId) {
     }
 
-    /** @param saldoLiberado true = entrega confirmada pelo administrador; o saldo volta a poder sair */
-    public record ContestacaoResolvida(UUID freteId, boolean saldoLiberado) {
+    /** @param valorMotorista quanto do saldo vai para o motorista; só vem quando a contestação procede */
+    public record ContestacaoResolvida(UUID freteId, Canhoto.Resolucao resolucao, BigDecimal valorMotorista, Autor quem) {
     }
 }

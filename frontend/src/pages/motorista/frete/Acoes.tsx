@@ -222,9 +222,13 @@ function Entregue({ pagamento }: { pagamento: Pagamento | null }) {
 function Pago({ pagamento }: { pagamento: Pagamento | null }) {
   const parcelas = pagamento ? recebimentos(pagamento) : []
   const total = parcelas.reduce((t, r) => t + r.valor, 0)
+  const devolvido = pagamento?.valorDevolucao ?? 0
   return (
     <div className="frete-m__painel">
-      <p className="frete-m__estado frete-m__estado--garantido"><Certo />{parcelas.length > 0 ? `Frete pago: R$ ${reaisCentavos(total)}` : 'Frete pago'}</p>
+      {devolvido > 0 && parcelas.length === 0
+        ? <p className="frete-m__estado frete-m__estado--info">Frete encerrado</p>
+        : <p className="frete-m__estado frete-m__estado--garantido"><Certo />{parcelas.length > 0 ? `Frete pago: R$ ${reaisCentavos(total)}` : 'Frete pago'}</p>}
+      {devolvido > 0 && <p className="frete-c__texto--menor">A contestação da entrega procedeu, e R$&nbsp;{reaisCentavos(devolvido)} do saldo voltaram para quem contratou.</p>}
       {parcelas.length > 1 && (
         <dl className="ficha ficha--compacta">
           {parcelas.map((r) => <div key={r.parcela}><dt>{r.parcela}</dt><dd>R$&nbsp;{reaisCentavos(r.valor)}{r.quando ? ` em ${diaMes(r.quando)}` : ''}</dd></div>)}

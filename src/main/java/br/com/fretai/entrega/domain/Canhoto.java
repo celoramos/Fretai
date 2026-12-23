@@ -159,7 +159,7 @@ public class Canhoto {
     public enum Resolucao {
         /** Entrega confirmada: o saldo é liberado. */
         ENTREGA_CONFIRMADA,
-        /** Contestação procedente: o saldo segue bloqueado para acerto fora do sistema (estorno parcial, etc.). */
+        /** Contestação procedente: o administrador divide o saldo entre o motorista e quem contratou. */
         CONTESTACAO_PROCEDENTE
     }
 }

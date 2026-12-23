@@ -11,6 +11,8 @@ import br.com.fretai.identidade.domain.EventosIdentidade;
 import br.com.fretai.notificacao.domain.Notificador;
 import br.com.fretai.notificacao.domain.TipoNotificacao;
 import br.com.fretai.pagamento.domain.EventosPagamento;
+import br.com.fretai.pagamento.domain.Parcela;
+import br.com.fretai.shared.seguranca.Papel;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.usuario.domain.MotoristaRepository;
 import br.com.fretai.usuario.domain.MotoristasProximos;
@@ -25,6 +27,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -51,11 +54,13 @@ class AvisosDoFrete {
     private final VeiculoRepository veiculoRepository;
     private final MotoristasProximos motoristasProximos;
     private final BuscaFreteService buscaFreteService;
+    private final String telefoneDoSuporte;
     private final TransactionTemplate leitura;
 
     AvisosDoFrete(Notificador notificador, FreteRepository freteRepository, PropostaRepository propostaRepository,
                   MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
                   MotoristasProximos motoristasProximos, BuscaFreteService buscaFreteService,
+                  @Value("${fretai.suporte.telefone:}") String telefoneDoSuporte,
                   PlatformTransactionManager transacoes) {
         this.notificador = notificador;
         this.freteRepository = freteRepository;
@@ -64,6 +69,7 @@ class AvisosDoFrete {
         this.veiculoRepository = veiculoRepository;
         this.motoristasProximos = motoristasProximos;
         this.buscaFreteService = buscaFreteService;
+        this.telefoneDoSuporte = telefoneDoSuporte;
         // Transação própria e programática: assim nem um rollback interno escapa do try/catch de semDerrubar.
         this.leitura = new TransactionTemplate(transacoes);
         this.leitura.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -101,13 +107,18 @@ class AvisosDoFrete {
         }));
     }
 
-    /** Aceite: avisa o motorista e já sugere frete de volta. */
+    /** Aceite: avisa o motorista, já sugere frete de volta e, se foi ele quem fechou, avisa o contratante. */
     @TransactionalEventListener
     public void freteAceito(EventosFrete.FreteAceito evento) {
         semDerrubar("aceite", () -> frete(evento.freteId()).ifPresent(frete -> {
             Motorista m = frete.getMotorista();
             enviar(m.getTelefone(), TipoNotificacao.FRETE_ACEITO, "Frete fechado: " + rota(frete) + " por "
                     + valor(frete.getValorAcordado()) + ".", rota(frete), valor(frete.getValorAcordado()));
+            if (evento.quemAceitou() == Papel.MOTORISTA) {
+                enviar(telefoneDoContratante(frete), TipoNotificacao.MOTORISTA_ACEITOU, m.getNome() + " aceitou o frete "
+                        + rota(frete) + " por " + valor(frete.getValorAcordado()) + ". Pague o Pix no app para garantir.",
+                        m.getNome(), rota(frete), valor(frete.getValorAcordado()));
+            }
 
             long retornos = buscaFreteService.filtroDeRetorno(frete)
                     .map(f -> buscaFreteService.buscar(f, PageRequest.of(0, 1)).getTotalElements())
@@ -118,6 +129,32 @@ class AvisosDoFrete {
                         frete.getPontoEntrega().getCidade());
             }
         }));
+    }
+
+    /**
+     * Quem cancelou já sabe; os outros recebem. O motivo é texto livre de um usuário e fica só no app: mandado
+     * daqui, sairia com o nome do Fretaí para gente que ele nem conhece.
+     */
+    @TransactionalEventListener
+    public void freteCancelado(EventosFrete.FreteCancelado evento) {
+        semDerrubar("cancelamento", () -> frete(evento.freteId()).ifPresent(frete -> {
+            Motorista m = frete.getMotorista();
+            if (evento.quemCancelou() == Papel.MOTORISTA) {
+                enviar(telefoneDoContratante(frete), TipoNotificacao.MOTORISTA_DESISTIU, m.getNome()
+                        + " desistiu do frete " + rota(frete) + ". Veja o motivo no app.", m.getNome(), rota(frete));
+            } else if (m != null) {
+                avisarCancelamento(frete, m.getTelefone());
+            }
+            if (evento.quemCancelou() == Papel.ADMIN) {
+                avisarCancelamento(frete, telefoneDoContratante(frete));
+            }
+            motoristaRepository.findAllById(evento.comPropostaAberta())
+                    .forEach(p -> avisarCancelamento(frete, p.getTelefone()));
+        }));
+    }
+
+    private void avisarCancelamento(Frete frete, String telefone) {
+        enviar(telefone, TipoNotificacao.FRETE_CANCELADO, "O frete " + rota(frete) + " foi cancelado.", rota(frete));
     }
 
     /** Perto de descarregar, com frete de volta saindo perto do destino (AlertaDeRetorno). */
@@ -141,13 +178,31 @@ class AvisosDoFrete {
 
     @TransactionalEventListener
     public void saldoLiberado(EventosPagamento.SaldoLiberado evento) {
+        if (evento.valor().signum() == 0) {
+            return;
+        }
         semDerrubar("saldo liberado", () -> frete(evento.freteId()).ifPresent(frete ->
                 enviar(frete.getMotorista().getTelefone(), TipoNotificacao.SALDO_LIBERADO, "Saldo de "
                         + valor(evento.valor()) + " do frete " + rota(frete) + " liberado na sua chave Pix.",
                         valor(evento.valor()), rota(frete))));
     }
 
-    /** Quem recebeu a carga ganha o código para contestar, se algo estiver errado. */
+    /** Na maioria das vezes é a chave do motorista que não serve mais: só ele corrige, e só o suporte reenvia. */
+    @TransactionalEventListener
+    public void repasseParado(EventosPagamento.RepasseParado evento) {
+        semDerrubar("Pix parado", () -> frete(evento.freteId()).ifPresent(frete -> {
+            // A devolução volta para a conta de onde o Pix saiu: quem contratou não tem o que conferir.
+            if (evento.parcela() != Parcela.DEVOLUCAO) {
+                enviar(frete.getMotorista().getTelefone(), TipoNotificacao.PIX_NAO_CHEGOU, "O Pix de "
+                        + valor(evento.valor()) + " do frete " + rota(frete) + " não chegou até você. Confira a sua "
+                        + "chave Pix no Perfil do app; o suporte reenvia.", valor(evento.valor()), rota(frete));
+            }
+            enviar(telefoneDoSuporte, TipoNotificacao.PIX_PARADO, "Pix parado: " + valor(evento.valor())
+                    + " do frete " + rota(frete) + ". Veja a fila de Pix parados no painel.", valor(evento.valor()),
+                    rota(frete));
+        }));
+    }
+
     /** A selfie da saída não bateu: o contratante, que está no pátio, confere a CNH e libera se for a pessoa certa. */
     @TransactionalEventListener
     public void saidaNaoConferida(EventosIdentidade.SaidaNaoConferida evento) {
@@ -159,6 +214,7 @@ class AvisosDoFrete {
         }));
     }
 
+    /** Quem recebeu a carga ganha o código para contestar, se algo estiver errado. */
     @TransactionalEventListener
     public void entregaRegistrada(EventosEntrega.CanhotoRegistrado evento) {
         semDerrubar("entrega registrada", () -> frete(evento.freteId()).ifPresent(frete -> {
@@ -168,6 +224,26 @@ class AvisosDoFrete {
             enviar(telefone, TipoNotificacao.ENTREGA_REGISTRADA, "Entrega do frete " + rota(frete)
                     + " registrada. Algo errado? Conteste até " + prazo + " com o código " + evento.codigoContestacao()
                     + ".", rota(frete), prazo, evento.codigoContestacao());
+        }));
+    }
+
+    @TransactionalEventListener
+    public void entregaContestada(EventosEntrega.EntregaContestada evento) {
+        semDerrubar("contestação", () -> frete(evento.freteId()).ifPresent(frete ->
+                enviar(frete.getMotorista().getTelefone(), TipoNotificacao.ENTREGA_CONTESTADA, "A entrega do frete "
+                        + rota(frete) + " foi contestada. O saldo fica guardado até o suporte decidir.", rota(frete))));
+    }
+
+    @TransactionalEventListener
+    public void saldoDecidido(EventosPagamento.SaldoDecidido evento) {
+        semDerrubar("decisão da contestação", () -> frete(evento.freteId()).ifPresent(frete -> {
+            String motorista = valor(evento.paraOMotorista());
+            String contratante = valor(evento.paraOContratante());
+            for (String telefone : List.of(frete.getMotorista().getTelefone(), telefoneDoContratante(frete))) {
+                enviar(telefone, TipoNotificacao.CONTESTACAO_DECIDIDA, "A contestação do frete " + rota(frete)
+                        + " foi decidida. Do saldo, " + motorista + " para o motorista e " + contratante
+                        + " de volta para quem contratou.", rota(frete), motorista, contratante);
+            }
         }));
     }
 

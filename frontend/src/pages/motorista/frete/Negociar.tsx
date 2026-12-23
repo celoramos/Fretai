@@ -181,7 +181,7 @@ function AceitarOuPropor({ frete, valor, falha, semRosto, semLista, semVeiculo, 
 function FalhaNegociacao({ texto, semRosto }: { texto: string; semRosto: boolean }) {
   if (!semRosto) return <Aviso tom="perigo" titulo="Não deu certo.">{texto}</Aviso>
   return (
-    <Aviso tom="alerta" titulo="Falta conferir seu rosto." acao={<Link to="/motorista/perfil#rosto" className="botao botao--primario">Conferir meu rosto</Link>}>
+    <Aviso tom="alerta" titulo="Seu rosto ainda não foi conferido." acao={<Link to="/motorista/perfil#rosto" className="botao botao--primario">Ver no Perfil</Link>}>
       {texto}
     </Aviso>
   )

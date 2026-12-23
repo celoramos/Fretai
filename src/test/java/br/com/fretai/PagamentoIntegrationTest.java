@@ -859,6 +859,27 @@ class PagamentoIntegrationTest {
     }
 
     @Test
+    @DisplayName("Pix que o PSP recusa na hora (chave que não existe) conta como falha, com o motivo, e também para na terceira")
+    void recusaNaHoraContaComoFalha() throws Exception {
+        String freteId = freteAceitoCom40PorCento();
+        UUID pagamentoId = entregueComSaldoPronto(freteId);
+        psp.recusarNaHora("Chave Pix não encontrada");
+        try {
+            for (int rodada = 1; rodada <= 4; rodada++) {
+                assertFalse(pagamentoService.liberarSaldo(pagamentoId), "rodada " + rodada);
+            }
+        } finally {
+            psp.recusarNaHora(null);
+        }
+
+        assertEquals(List.of("FALHOU: Chave Pix não encontrada", "FALHOU: Chave Pix não encontrada",
+                "FALHOU: Chave Pix não encontrada"), jdbc.queryForList("""
+                SELECT status || ': ' || motivo_falha FROM repasse WHERE pagamento_id = ? AND parcela = 'SALDO'""",
+                String.class, pagamentoId));
+        mvc.perform(get("/api/fretes/{id}", freteId).with(motorista)).andExpect(jsonPath("$.status").value("ENTREGUE"));
+    }
+
+    @Test
     @DisplayName("Aviso de falha atrasado ou repetido não desfaz o Pix que chegou")
     void falhaAtrasadaNaoDesfaz() throws Exception {
         String freteId = freteAceitoCom40PorCento();

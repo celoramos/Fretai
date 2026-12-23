@@ -1,6 +1,7 @@
 package br.com.fretai.pagamento.domain;
 
 import br.com.fretai.empresa.domain.Empresa;
+import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.shared.cifra.ChavePixCifrada;
 import br.com.fretai.shared.exception.RegraNegocioException;
@@ -20,7 +21,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.NumberFormat;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -75,8 +78,13 @@ public class Pagamento {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valorAdiantamento;
 
+    /** O que vai para o motorista depois da entrega: diminui se uma contestação procedente dividir o saldo. */
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valorSaldo;
+
+    /** A parte do saldo que volta para quem pagou ({@link #dividirSaldo}). */
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal valorDevolucao;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -113,6 +121,7 @@ public class Pagamento {
     @Column(length = 100)
     private String saldoTransferencia;
     private Instant saldoLiberadoEm;
+    private Instant devolvidoEm;
     private Instant estornadoEm;
 
     @Column(nullable = false)
@@ -134,6 +143,7 @@ public class Pagamento {
         this.valorTotal = valorTotal;
         this.valorAdiantamento = valorTotal.multiply(adiantamentoPercentual).divide(CEM, 2, RoundingMode.HALF_UP);
         this.valorSaldo = valorTotal.subtract(valorAdiantamento);
+        this.valorDevolucao = BigDecimal.ZERO;
         this.vencimento = vencimento;
         this.gateway = gateway;
         this.cobrancaId = cobranca.id();
@@ -156,12 +166,22 @@ public class Pagamento {
     }
 
     public BigDecimal valorDa(Parcela parcela) {
-        return parcela == Parcela.ADIANTAMENTO ? valorAdiantamento : valorSaldo;
+        return switch (parcela) {
+            case ADIANTAMENTO -> valorAdiantamento;
+            case SALDO -> valorSaldo;
+            case DEVOLUCAO -> valorDevolucao;
+        };
     }
 
     /** Esta parcela é a próxima a sair? Para o saldo, não diz se já é a hora: ver {@link #saldoPodeSair}. */
     public boolean aguarda(Parcela parcela) {
-        return status == (parcela == Parcela.ADIANTAMENTO ? StatusPagamento.RETIDO : StatusPagamento.ADIANTAMENTO_LIBERADO);
+        return switch (parcela) {
+            case ADIANTAMENTO -> status == StatusPagamento.RETIDO;
+            case SALDO -> status == StatusPagamento.ADIANTAMENTO_LIBERADO;
+            // Não depende das outras duas: só de o dinheiro ter entrado e ainda estar lá.
+            case DEVOLUCAO -> valorDevolucao.signum() > 0 && devolvidoEm == null && pagoEm != null
+                    && status != StatusPagamento.ESTORNADO;
+        };
     }
 
     /** @param transferenciaId nulo quando o adiantamento combinado é zero (nada a transferir) */
@@ -191,8 +211,49 @@ public class Pagamento {
         this.saldoBloqueado = true;
     }
 
+    /** A entrega foi confirmada: o saldo inteiro volta a poder sair. */
     public void desbloquearSaldo() {
         this.saldoBloqueado = false;
+    }
+
+    /**
+     * A contestação procede: o administrador diz quanto do saldo ainda vai para o motorista, e o resto volta para
+     * quem pagou. As duas partes saem em seguida, cada uma pelo seu caminho.
+     *
+     * @param parteDoMotorista de zero até o saldo inteiro
+     */
+    public void dividirSaldo(BigDecimal parteDoMotorista, Autor quem) {
+        if (!saldoBloqueado) {
+            throw new IllegalStateException("O saldo só é dividido enquanto está parado por uma contestação.");
+        }
+        if (parteDoMotorista == null) {
+            throw new RegraNegocioException("Informe quanto do saldo vai para o motorista.");
+        }
+        if (parteDoMotorista.signum() < 0 || parteDoMotorista.compareTo(valorSaldo) > 0) {
+            throw new RegraNegocioException("O saldo guardado é de " + reais(valorSaldo)
+                    + ": não dá para mandar mais que isso ao motorista.");
+        }
+        this.valorDevolucao = valorSaldo.subtract(parteDoMotorista);
+        this.valorSaldo = parteDoMotorista;
+        this.saldoBloqueado = false;
+        frete.anotar(quem, "Contestação procedente. Do saldo, " + reais(valorSaldo) + " para o motorista e "
+                + reais(valorDevolucao) + " de volta para quem contratou.");
+    }
+
+    public void registrarDevolucao() {
+        if (!aguarda(Parcela.DEVOLUCAO)) {
+            throw new IllegalStateException("Não há o que devolver. (status atual: " + status + ")");
+        }
+        this.devolvidoEm = Instant.now();
+    }
+
+    /** Sem adiantamento e sem nada para o motorista, a devolução é a cobrança inteira. */
+    public boolean devolveTudo() {
+        return valorDevolucao.compareTo(valorTotal) == 0;
+    }
+
+    private static String reais(BigDecimal valor) {
+        return NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(valor);
     }
 
     public boolean saldoPodeSair(Instant agora) {
@@ -210,7 +271,7 @@ public class Pagamento {
     }
 
     /**
-     * O Pix desta parcela não chegou ao motorista: ela volta a esperar a vez. Se o pagamento já tinha ido adiante
+     * O Pix desta parcela não chegou: ela volta a esperar a vez. Se o pagamento já tinha ido adiante
      * (o saldo saiu, o PSP devolveu a cobrança), o estado fica, e {@link #aguarda} responde que não.
      */
     public void desfazerRepasse(Parcela parcela) {
@@ -222,11 +283,35 @@ public class Pagamento {
             }
             return;
         }
+        if (parcela == Parcela.DEVOLUCAO) {
+            this.devolvidoEm = null;
+            return;
+        }
         this.saldoTransferencia = null;
         this.saldoLiberadoEm = null;
         if (status == StatusPagamento.LIBERADO) {
             this.status = estornadoEm == null ? StatusPagamento.ADIANTAMENTO_LIBERADO : StatusPagamento.ESTORNADO;
         }
+    }
+
+    /**
+     * Um administrador mandou reenviar um Pix que não chegou: a partir daqui o dinheiro vai para a chave que o
+     * motorista tem hoje, porque a de quando a cobrança foi gerada pode ser justamente o problema.
+     *
+     * @return se a chave é outra
+     */
+    public boolean usarChaveAtualDoMotorista() {
+        String atual = motorista.getChavePix();
+        if (atual == null) {
+            throw new RegraNegocioException("O motorista está sem chave Pix. Peça para ele cadastrar uma no Perfil.");
+        }
+        boolean trocou = motoristaTrocouAChave();
+        this.chavePixDestino = atual;
+        return trocou;
+    }
+
+    public boolean motoristaTrocouAChave() {
+        return !Objects.equals(chavePixParaTransferir(), motorista.getChavePix());
     }
 
     /** Só antes da saída da carga: depois disso o adiantamento já foi para o motorista. */
@@ -267,8 +352,9 @@ public class Pagamento {
 
     /**
      * Para onde vão o adiantamento e o saldo: a chave que o motorista tinha quando a cobrança foi gerada.
-     * Trocar a chave depois (uma sessão roubada, por exemplo) não desvia o dinheiro deste frete. Cobranças
-     * de antes desta coluna não a têm e seguem com a chave atual.
+     * Trocar a chave depois (uma sessão roubada, por exemplo) não desvia o dinheiro deste frete, a não ser que um
+     * administrador mande ({@link #usarChaveAtualDoMotorista}). Cobranças de antes desta coluna não a têm e seguem
+     * com a chave atual.
      */
     public String chavePixParaTransferir() {
         return chavePixDestino != null ? chavePixDestino : motorista.getChavePix();
@@ -276,6 +362,7 @@ public class Pagamento {
     public BigDecimal getValorTotal() {return valorTotal;}
     public BigDecimal getValorAdiantamento() {return valorAdiantamento;}
     public BigDecimal getValorSaldo() {return valorSaldo;}
+    public BigDecimal getValorDevolucao() {return valorDevolucao;}
     public StatusPagamento getStatus() {return status;}
     public String getGateway() {return gateway;}
     public String getCobrancaId() {return cobrancaId;}
@@ -287,6 +374,7 @@ public class Pagamento {
     public Instant getSaldoLiberavelApos() {return saldoLiberavelApos;}
     public boolean isSaldoBloqueado() {return saldoBloqueado;}
     public Instant getSaldoLiberadoEm() {return saldoLiberadoEm;}
+    public Instant getDevolvidoEm() {return devolvidoEm;}
     public Instant getEstornadoEm() {return estornadoEm;}
     public Instant getCriadoEm() {return criadoEm;}
 }

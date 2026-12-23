@@ -8,7 +8,7 @@ import { dataHora } from '../../formato'
 
 const RESOLUCAO = {
   ENTREGA_CONFIRMADA: 'A análise confirmou a entrega e o saldo foi liberado.',
-  CONTESTACAO_PROCEDENTE: 'A análise deu razão à contestação. O saldo segue parado para o acerto.',
+  CONTESTACAO_PROCEDENTE: 'A análise deu razão à contestação. A aba Pagamento mostra quanto do saldo volta para você.',
 } as const
 
 /*

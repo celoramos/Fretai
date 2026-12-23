@@ -30,12 +30,11 @@ function separar(itens: { frete: Frete | null; pagamento: Pagamento }[]) {
   const aReceber: Movimento[] = []
   for (const { frete, pagamento: p } of itens) {
     const base = { freteId: p.freteId, rota: frete ? `${frete.coleta.cidade} → ${frete.entrega.cidade}` : 'Frete' }
-    const adiantamento = p.valorAdiantamento > 0
     if (p.status === 'PENDENTE') {
-      aReceber.push({ ...base, chave: `${p.id}-t`, parcela: 'Frete', valor: p.valorTotal, quando: null, condicao: 'quando o Pix for pago' })
+      aReceber.push({ ...base, chave: `${p.id}-t`, parcela: 'Frete', valor: p.valorAdiantamento + p.valorSaldo, quando: null, condicao: 'quando o Pix for pago' })
     }
     if (p.status === 'RETIDO') {
-      if (adiantamento) aReceber.push({ ...base, chave: `${p.id}-a`, parcela: 'Adiantamento', valor: p.valorAdiantamento, quando: null, condicao: 'na saída para a viagem' })
+      aReceber.push({ ...base, chave: `${p.id}-a`, parcela: 'Adiantamento', valor: p.valorAdiantamento, quando: null, condicao: 'na saída para a viagem' })
       aReceber.push({ ...base, chave: `${p.id}-s`, parcela: 'Saldo', valor: p.valorSaldo, quando: null, condicao: 'depois da entrega e do prazo de contestação' })
     }
     if (p.status === 'ADIANTAMENTO_LIBERADO') {
@@ -51,7 +50,8 @@ function separar(itens: { frete: Frete | null; pagamento: Pagamento }[]) {
     }
   }
   recebidos.sort((a, z) => (z.quando ?? '').localeCompare(a.quando ?? ''))
-  return { recebidos, aReceber }
+  // Frete sem adiantamento, ou saldo que uma contestação devolveu inteiro: parcela de zero não vira linha.
+  return { recebidos, aReceber: aReceber.filter((m) => m.valor > 0) }
 }
 
 /** Recebidos agrupados por mês, do mais novo para o mais velho, com o total de cada mês. */

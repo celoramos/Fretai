@@ -51,7 +51,8 @@ export const SEM_IDENTIDADE: SituacaoIdentidade = { status: 'NENHUMA', motivoRec
 export const identidadeDe = (id: string) => identidades[id] ?? SEM_IDENTIDADE
 export const rostoConferido = (id: string) => identidadeDe(id).status === 'APROVADA'
 export const pendentesRosto: IdentidadePendente[] = [
-  { id: 'id1', motoristaId: M3, nomeMotorista: 'Ana Paula Siqueira', similaridade: 0.31, confiancaVida: 0.93, enviadaEm: iso(-0.4) },
+  { id: 'id2', motoristaId: 'a1000000-0000-0000-0000-000000000004', nomeMotorista: 'Paulo Sérgio Andrade', cpfMascarado: '***.713.204-**', rostoBateu: true, similaridade: 0.78, confiancaVida: 0.97, enviadaEm: iso(-0.9) },
+  { id: 'id1', motoristaId: M3, nomeMotorista: 'Ana Paula Siqueira', cpfMascarado: '***.482.915-**', rostoBateu: false, similaridade: 0.31, confiancaVida: 0.93, enviadaEm: iso(-0.4) },
 ]
 /** Selfies da saída por frete. Em f13 uma já não bateu, para a cliente ver o botão de liberar. */
 export const saidas: Record<string, { tentativas: number; conferida: boolean; falhou: boolean }> = {

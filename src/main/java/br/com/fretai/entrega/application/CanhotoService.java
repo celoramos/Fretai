@@ -5,6 +5,7 @@ import br.com.fretai.arquivo.domain.SemMetadados;
 import br.com.fretai.arquivo.domain.TipoArquivo;
 import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.entrega.application.dto.CanhotoResponse;
+import br.com.fretai.entrega.application.dto.ResolucaoRequest;
 import br.com.fretai.entrega.domain.Canhoto;
 import br.com.fretai.entrega.domain.CanhotoRepository;
 import br.com.fretai.entrega.domain.EventosEntrega;
@@ -143,12 +144,16 @@ public class CanhotoService {
         contestar(canhoto, motivo);
     }
 
+    /** Quem mexe no dinheiro ouve o evento na mesma transação: se o valor não fecha, a decisão não vale. */
     @Transactional
-    public CanhotoResponse resolver(UUID freteId, Canhoto.Resolucao resolucao, String observacao) {
+    public CanhotoResponse resolver(UUID freteId, ResolucaoRequest decisao, UsuarioLogado quem) {
+        if (decisao.resolucao() == Canhoto.Resolucao.ENTREGA_CONFIRMADA && decisao.valorMotorista() != null) {
+            throw new RegraNegocioException("Com a entrega confirmada, o saldo inteiro vai para o motorista.");
+        }
         Canhoto canhoto = carregarDoFrete(freteId);
-        canhoto.resolver(resolucao, observacao);
-        eventos.publishEvent(new EventosEntrega.ContestacaoResolvida(freteId,
-                resolucao == Canhoto.Resolucao.ENTREGA_CONFIRMADA));
+        canhoto.resolver(decisao.resolucao(), decisao.observacao());
+        eventos.publishEvent(new EventosEntrega.ContestacaoResolvida(freteId, decisao.resolucao(),
+                decisao.valorMotorista(), Autor.de(quem)));
         return resposta(canhoto);
     }
 

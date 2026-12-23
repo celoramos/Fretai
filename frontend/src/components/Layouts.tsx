@@ -198,13 +198,14 @@ export function LayoutCliente() {
   )
 }
 
-/** As três filas do administrador, na ordem do que trava dinheiro: documento, contestação, piso. */
+/** As filas do administrador, na ordem do que trava dinheiro, e depois o que ele só consulta. */
 export function LayoutAdmin() {
   return (
     <LayoutEscritorio links={<>
       <LinkTopo para="/admin">Documentos</LinkTopo>
       <LinkTopo para="/admin/rostos">Rostos</LinkTopo>
       <LinkTopo para="/admin/contestacoes">Contestações</LinkTopo>
+      <LinkTopo para="/admin/pix-parados">Pix parados</LinkTopo>
       <LinkTopo para="/admin/piso-antt">Piso ANTT</LinkTopo>
       <LinkTopo para="/admin/ocorrencias">Ocorrências</LinkTopo>
       <LinkTopo para="/admin/liquidez">Liquidez</LinkTopo>

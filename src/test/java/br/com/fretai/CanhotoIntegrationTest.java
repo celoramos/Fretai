@@ -39,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -168,6 +169,10 @@ class CanhotoIntegrationTest {
                 .andExpect(status().isAccepted());
         mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa))
                 .andExpect(jsonPath("$.saldoBloqueado").value(true));
+
+        // Quem levou a carga fica sabendo na hora que o saldo parou.
+        verify(notificador).enviar(argThat(m -> m.tipo() == TipoNotificacao.ENTREGA_CONTESTADA
+                && m.telefone().equals("11988887777")));
 
         // Bloqueado, o saldo não sai nem com a janela vencida.
         String pagamentoId = JsonPath.read(mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa))

@@ -12,6 +12,7 @@ import br.com.fretai.identidade.domain.AcessoIdentidade;
 import br.com.fretai.identidade.domain.AcessoIdentidadeRepository;
 import br.com.fretai.identidade.domain.ArquivoIdentidade;
 import br.com.fretai.identidade.domain.CofreBiometria;
+import br.com.fretai.identidade.domain.EventosIdentidade;
 import br.com.fretai.identidade.domain.ResultadoRosto;
 import br.com.fretai.identidade.domain.StatusIdentidade;
 import br.com.fretai.identidade.domain.VerificacaoIdentidade;
@@ -30,15 +31,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cadastro facial: a selfie com prova de vida contra a foto da CNH. O verificador mede; a decisão é daqui,
- * com os limiares de {@code fretai.rosto}. Rosto que não bate não é recusado na hora: vai para um administrador.
+ * Cadastro facial: a selfie com prova de vida contra a foto da CNH. O verificador mede, os limiares de
+ * {@code fretai.rosto} dizem se o rosto bateu, e um administrador decide: rosto que bate prova que a CNH é de
+ * quem tirou a selfie, mas não que ela é do dono da conta. Para isso ele compara o nome e o CPF.
  */
 @Service
 public class IdentidadeService {
@@ -54,6 +58,7 @@ public class IdentidadeService {
     private final AcessoIdentidadeRepository acessos;
     private final FreteRepository fretes;
     private final ArquivosDoRosto arquivos;
+    private final ApplicationEventPublisher eventos;
     private final double limiarCadastro;
     private final double limiarVida;
     private final long tamanhoMaximo;
@@ -62,6 +67,7 @@ public class IdentidadeService {
     public IdentidadeService(VerificacaoIdentidadeRepository verificacoes, MotoristaRepository motoristas,
                              VerificadorFacial verificador, CofreBiometria cofre, ArmazenamentoArquivos armazenamento,
                              AcessoIdentidadeRepository acessos, FreteRepository fretes, ArquivosDoRosto arquivos,
+                             ApplicationEventPublisher eventos,
                              @Value("${fretai.rosto.limiar-cadastro}") double limiarCadastro,
                              @Value("${fretai.rosto.limiar-vida}") double limiarVida,
                              @Value("${fretai.arquivos.tamanho-maximo-bytes}") long tamanhoMaximo,
@@ -74,6 +80,7 @@ public class IdentidadeService {
         this.acessos = acessos;
         this.fretes = fretes;
         this.arquivos = arquivos;
+        this.eventos = eventos;
         this.limiarCadastro = limiarCadastro;
         this.limiarVida = limiarVida;
         this.tamanhoMaximo = tamanhoMaximo;
@@ -102,18 +109,11 @@ public class IdentidadeService {
 
         String chaveCnh = chave(motoristaId, "cnh", formatoCnh);
         armazenamento.salvar(chaveCnh, SemMetadados.limpar(cnh), formatoCnh.getContentType());
-        String rosto = cofre.cifrar(medida.embedding());
-        VerificacaoIdentidade verificacao;
-        if (FotosDoRosto.bate(medida, limiarCadastro, limiarVida)) {
-            verificacao = VerificacaoIdentidade.aprovada(motoristaId, medida.similaridade(), medida.confiancaVida(),
-                    verificador.provedor(), chaveCnh, rosto);
-        } else {
-            String chaveSelfie = chave(motoristaId, "selfie", formatoSelfie);
-            armazenamento.salvar(chaveSelfie, SemMetadados.limpar(quadros.getFirst()), formatoSelfie.getContentType());
-            verificacao = VerificacaoIdentidade.emRevisao(motoristaId, medida.similaridade(), medida.confiancaVida(),
-                    verificador.provedor(), chaveCnh, chaveSelfie, rosto);
-        }
-        return SituacaoIdentidadeResponse.de(verificacoes.save(verificacao));
+        String chaveSelfie = chave(motoristaId, "selfie", formatoSelfie);
+        armazenamento.salvar(chaveSelfie, SemMetadados.limpar(quadros.getFirst()), formatoSelfie.getContentType());
+        return SituacaoIdentidadeResponse.de(verificacoes.save(VerificacaoIdentidade.emRevisao(motoristaId,
+                medida.similaridade(), medida.confiancaVida(), verificador.provedor(), chaveCnh, chaveSelfie,
+                cofre.cifrar(medida.embedding()))));
     }
 
     @Transactional(readOnly = true)
@@ -147,21 +147,26 @@ public class IdentidadeService {
     @Transactional(readOnly = true)
     public List<IdentidadePendenteResponse> pendentes() {
         List<VerificacaoIdentidade> fila = verificacoes.findByStatusOrderByCriadoEm(StatusIdentidade.EM_REVISAO);
-        Map<UUID, String> ativos = motoristas.findAllById(fila.stream().map(VerificacaoIdentidade::getMotoristaId).toList())
+        Map<UUID, Motorista> ativos = motoristas.findAllById(fila.stream().map(VerificacaoIdentidade::getMotoristaId).toList())
                 .stream().filter(Motorista::isAtivo)
-                .collect(Collectors.toMap(Motorista::getId, Motorista::getNome));
+                .collect(Collectors.toMap(Motorista::getId, Function.identity()));
         return fila.stream()
                 .filter(v -> ativos.containsKey(v.getMotoristaId()))
-                .map(v -> new IdentidadePendenteResponse(v.getId(), v.getMotoristaId(), ativos.get(v.getMotoristaId()),
-                        v.getSimilaridade(), v.getConfiancaVida(), v.getCriadoEm()))
+                .map(v -> IdentidadePendenteResponse.de(v, ativos.get(v.getMotoristaId()), rostoBateu(v)))
                 .toList();
     }
 
-    /** O rosto é da CNH: o motorista passa a negociar, e a selfie sai do armazenamento. */
+    /** Prova de vida reprovada já chega com a confiança abaixo do limiar: o serviço devolve a chance de ser real. */
+    private boolean rostoBateu(VerificacaoIdentidade v) {
+        return v.getSimilaridade() != null && v.getSimilaridade() >= limiarCadastro && v.getConfiancaVida() >= limiarVida;
+    }
+
+    /** O rosto é o da CNH, e a CNH é do dono da conta: o motorista passa a negociar, e a selfie é apagada. */
     @Transactional
     public SituacaoIdentidadeResponse aprovar(UUID verificacaoId, UsuarioLogado admin) {
         VerificacaoIdentidade verificacao = carregar(verificacaoId);
         arquivos.apagarDepoisDoCommit(Stream.ofNullable(verificacao.aprovar(admin.id())).toList());
+        eventos.publishEvent(new EventosIdentidade.CadastroAprovado(verificacao.getMotoristaId()));
         return SituacaoIdentidadeResponse.de(verificacao);
     }
 
@@ -170,6 +175,8 @@ public class IdentidadeService {
     public SituacaoIdentidadeResponse recusar(UUID verificacaoId, String motivo, UsuarioLogado admin) {
         VerificacaoIdentidade verificacao = carregar(verificacaoId);
         arquivos.apagarDepoisDoCommit(Stream.ofNullable(verificacao.recusar(admin.id(), motivo.trim())).toList());
+        eventos.publishEvent(new EventosIdentidade.CadastroRecusado(verificacao.getMotoristaId(),
+                verificacao.getMotivoRecusa()));
         return SituacaoIdentidadeResponse.de(verificacao);
     }
 

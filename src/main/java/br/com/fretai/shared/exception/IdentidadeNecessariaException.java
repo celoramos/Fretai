@@ -6,7 +6,9 @@ package br.com.fretai.shared.exception;
  */
 public class IdentidadeNecessariaException extends RuntimeException {
 
-    public static final String PARA_O_MOTORISTA = "Confira seu rosto no Perfil antes de negociar fretes.";
+    /** Serve a quem não enviou e a quem está esperando a resposta. */
+    public static final String PARA_O_MOTORISTA =
+            "Para negociar fretes, seu rosto e sua CNH precisam estar conferidos. Envie ou acompanhe pelo Perfil.";
     public static final String PARA_O_CONTRATANTE =
             "Este motorista ainda não conferiu o rosto no Fretaí: ele só negocia depois disso.";
 

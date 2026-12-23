@@ -1,5 +1,7 @@
 package br.com.fretai.frete.domain;
 
+import br.com.fretai.shared.seguranca.Papel;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -18,7 +20,8 @@ public final class EventosFrete {
     public record PropostaRecebida(UUID propostaId) {
     }
 
-    public record FreteAceito(UUID freteId) {
+    /** @param quemAceitou MOTORISTA quando ele topou o valor anunciado ou a proposta do contratante */
+    public record FreteAceito(UUID freteId, Papel quemAceitou) {
     }
 
     /** A carga saiu: hora de liberar o adiantamento. */
@@ -39,6 +42,7 @@ public final class EventosFrete {
     public record RetornoDisponivel(UUID freteId, long quantos) {
     }
 
-    public record FreteCancelado(UUID freteId) {
+    /** @param comPropostaAberta motoristas que esperavam resposta (ou que o contratante tinha chamado) */
+    public record FreteCancelado(UUID freteId, Papel quemCancelou, List<UUID> comPropostaAberta) {
     }
 }

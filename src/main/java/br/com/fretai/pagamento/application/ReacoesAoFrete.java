@@ -1,5 +1,6 @@
 package br.com.fretai.pagamento.application;
 
+import br.com.fretai.entrega.domain.Canhoto;
 import br.com.fretai.entrega.domain.EventosEntrega;
 import br.com.fretai.frete.domain.EventosFrete;
 import org.slf4j.Logger;
@@ -62,11 +63,16 @@ class ReacoesAoFrete {
         pagamentoService.bloquearSaldo(evento.freteId());
     }
 
-    @TransactionalEventListener
+    /**
+     * Também na mesma transação: um valor que não fecha com o saldo recusa a decisão, e uma decisão gravada sem mexer
+     * no saldo o deixaria parado para sempre, porque ela não se repete.
+     */
+    @EventListener
     public void contestacaoResolvida(EventosEntrega.ContestacaoResolvida evento) {
-        if (evento.saldoLiberado()) {
-            executar("desbloquear o saldo", evento.freteId().toString(),
-                    () -> pagamentoService.desbloquearSaldo(evento.freteId()));
+        if (evento.resolucao() == Canhoto.Resolucao.ENTREGA_CONFIRMADA) {
+            pagamentoService.desbloquearSaldo(evento.freteId());
+        } else {
+            pagamentoService.dividirSaldo(evento.freteId(), evento.valorMotorista(), evento.quem());
         }
     }
 

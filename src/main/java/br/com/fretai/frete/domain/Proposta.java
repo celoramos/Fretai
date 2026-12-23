@@ -139,8 +139,8 @@ public class Proposta {
         responder(StatusProposta.RETIRADA);
     }
 
-    /** Outra proposta do mesmo frete foi aceita. */
-    public void encerrarPorOutraAceita() {
+    /** O frete fechou de outro jeito ou foi cancelado: esta proposta não tem mais o que responder. */
+    public void encerrar() {
         if (isAberta()) {
             responder(StatusProposta.RECUSADA);
         }

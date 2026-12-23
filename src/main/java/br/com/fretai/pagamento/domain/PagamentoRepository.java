@@ -65,6 +65,13 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
               AND p.frete.status = br.com.fretai.frete.domain.StatusFrete.CANCELADO""")
     List<Pagamento> estornosAtrasados();
 
+    /** Contestação procedente, e a parte de quem pagou ainda não voltou. Sem o Pix pago, não há o que devolver. */
+    @Query("""
+            SELECT p FROM Pagamento p
+            WHERE p.valorDevolucao > 0 AND p.devolvidoEm IS NULL AND p.pagoEm IS NOT NULL
+              AND p.status <> br.com.fretai.pagamento.domain.StatusPagamento.ESTORNADO""")
+    List<Pagamento> devolucoesAtrasadas();
+
     /** Base do "% em dia": cobranças da empresa que já venceram (pagas ou não), menos as canceladas. */
     @Query("""
             SELECT p FROM Pagamento p
