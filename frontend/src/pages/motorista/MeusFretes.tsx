@@ -6,6 +6,7 @@ import type { Frete, Pagamento, Pagina, Proposta } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { Valor } from '../../components/Dinheiro'
+import { CenaVazia } from '../../components/Estrada'
 import { ErroCarga, Esqueleto, Vazio } from '../../components/ui'
 import { tituloDoFrete } from '../../compatibilidade'
 import { contratante, diaDaSemana, diaMes, quilometros, reais } from '../../formato'
@@ -41,7 +42,7 @@ export function MeusFretes() {
   useTitulo('Meus fretes')
   const computador = useComputador()
   const [params, setParams] = useSearchParams()
-  const aba = (params.get('aba') as Aba | null) ?? 'andamento'
+  const aba = ABAS.find((a) => a.id === params.get('aba'))?.id ?? 'andamento'
 
   const [estado, recarregar] = useRecurso(async (): Promise<Dados> => {
     const pagina = await api<Pagina<Proposta>>('GET', '/api/propostas/minhas?size=100')
@@ -118,15 +119,18 @@ function SeuDinheiro({ dados }: { dados: Dados }) {
   )
 }
 
+/** O que falta em cada aba: a estrada sem caminhão, a carga que ainda não saiu, a entrega que ainda não chegou. */
+const SEM_NADA = {
+  andamento: { titulo: 'Nenhuma viagem fechada agora.', texto: 'Quando aceitarem uma proposta sua, a viagem aparece aqui.', cena: <CenaVazia coleta="doca" entrega="doca" /> },
+  propostas: { titulo: 'Nenhuma proposta esperando resposta.', texto: 'As que você mandar ficam aqui até quem contrata decidir.', cena: <CenaVazia coleta="doca" /> },
+  concluidos: { titulo: 'Nenhum frete concluído ainda.', texto: 'Os fretes pagos e os cancelados ficam aqui.', cena: <CenaVazia entrega="doca" /> },
+}
+
 function Lista({ itens, dados, aba, aoMudar }: { itens: Proposta[]; dados: Dados; aba: Aba; aoMudar: () => void }) {
   const { fretes } = dados
   if (itens.length === 0) {
-    const textos: Record<Aba, string> = {
-      andamento: 'Nenhuma viagem fechada agora.',
-      propostas: 'Nenhuma proposta esperando resposta.',
-      concluidos: 'Nenhum frete concluído ainda.',
-    }
-    return <Vazio titulo={textos[aba]} acao={<Link to="/motorista" className="botao botao--primario">Procurar fretes</Link>} />
+    const { titulo, texto, cena } = SEM_NADA[aba]
+    return <Vazio titulo={titulo} cena={cena} acao={<Link to="/motorista" className="botao botao--primario">Procurar fretes</Link>}>{texto}</Vazio>
   }
   if (aba === 'concluidos') return <Concluidos itens={itens} fretes={fretes} />
   return (
