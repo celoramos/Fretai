@@ -3,6 +3,7 @@ import { api, comoProblema } from '../../../api/cliente'
 import type { ConferenciaSaida } from '../../../api/tipos'
 import { CameraSelfie } from '../../../components/CameraSelfie'
 import { FecharFolha, Folha } from '../../../components/Folha'
+import { Falha } from './Acoes'
 
 /*
  * Frete em que o contratante pediu o rosto na saída: "Carreguei" abre a selfie, e a viagem só começa se ela
@@ -44,11 +45,10 @@ export function SaidaComRosto({ freteId, nome, aoMudar }: { freteId: string; nom
 
   return (
     <>
-      <p className="frete-c__texto--menor">{nome} pediu a conferência do rosto na saída: uma selfie antes de iniciar a viagem.</p>
-      <div aria-live="polite">{falha && !aberta && <p className="frete-m__estado frete-m__estado--alerta">{falha}</p>}</div>
       {!esgotou && (
         <button type="button" className="botao botao--primario botao--largo" onClick={() => { setFalha(null); setAberta(true) }}>Carreguei, iniciar viagem</button>
       )}
+      {falha && !aberta && <Falha>{falha}</Falha>}
       <Folha aberta={aberta} rotulo="Selfie da saída" aoFechar={() => setAberta(false)}>
         {/* Só com a folha aberta: fechada, a câmera desliga junto. */}
         {aberta && (

@@ -103,8 +103,6 @@
 .opcao { display: flex; align-items: center; gap: var(--esp-3); min-height: var(--alvo); cursor: pointer; }
 .opcao input { flex: none; width: var(--esp-6); height: var(--esp-6); margin: 0; accent-color: var(--cor-texto); }
 
-.faixa-deslizante { width: 100%; min-height: var(--alvo); accent-color: var(--cor-texto); }
-
 /* ---------- etiquetas de status ----------
    Só a palavra, na cor do estado e em peso médio: sem fundo, sem ponto. */
 .etiqueta {
@@ -474,6 +472,7 @@
 .folha__texto { color: var(--cor-texto-secundario); text-wrap: pretty; }
 .folha__aviso { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); font-weight: var(--peso-medio); }
 .folha__acoes { display: grid; gap: var(--esp-2); }
+.folha__form { display: grid; gap: var(--esp-4); }
 .folha__fechar { flex: none; background: var(--cor-linha); }
 @media (min-width: 900px) {
   .folha { margin: auto; max-width: var(--largura-formulario); border-radius: var(--raio-cartao); }

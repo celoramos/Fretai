@@ -19,19 +19,19 @@ import { useComputador } from '../../largura'
 import type { Impedimento } from '../../negociacao'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
-import { linkWhatsApp } from '../../whatsapp'
 import { Acoes } from './frete/Acoes'
 import { buscarImpedimento, nomeCurto, talvez } from './frete/dados'
+import { Desistir, Situacao } from './frete/Situacao'
+import { useViagem } from './frete/viagem'
 
 /*
- * O frete visto pelo motorista, como no canvas: rota, valor, o que vai (com as fotos) e quem contratou em
- * cima; embaixo (ao lado, no computador) o que fazer agora: aceitar ou propor, esperar o Pix, sair,
- * registrar a entrega ou desistir. Endereço completo, quem recebe e o WhatsApp só depois de fechar.
+ * O frete visto pelo motorista: a estrada, uma frase com o que está acontecendo, para onde ir e com quem falar, e
+ * depois o valor, o que vai (com as fotos) e quem contratou. Preso embaixo (ao lado, no computador), só o próximo
+ * passo. Endereço completo, quem recebe e o WhatsApp só depois de fechar.
  */
 export function FreteMotorista() {
   const { id = '' } = useParams()
   const { conta } = useSessao()
-  const computador = useComputador()
   const [estado, recarregar] = useRecurso(() => carregar(id, conta?.usuarioId), [id, conta?.usuarioId])
 
   useTitulo(estado.fase === 'pronto' ? tituloDoFrete(estado.dados.frete) : 'Frete')
@@ -39,8 +39,14 @@ export function FreteMotorista() {
   if (estado.fase === 'carregando') return <div className="frete-m">{estado.mostrarEsqueleto && <><Esqueleto linhas={2} /><Esqueleto linhas={5} /></>}</div>
   if (estado.fase === 'erro') return <div className="frete-m"><ErroCarga problema={estado.problema} tentarDeNovo={recarregar} /></div>
 
-  const { frete, eventos, pagamento, perfil, minha, fotos, meuVeiculo } = estado.dados
+  return <FreteCarregado dados={estado.dados} conta={conta} aoMudar={recarregar} />
+}
+
+function FreteCarregado({ dados, conta, aoMudar }: { dados: Awaited<ReturnType<typeof carregar>>; conta: Conta | null; aoMudar: () => void }) {
+  const computador = useComputador()
+  const { frete, eventos, perfil, minha, fotos, meuVeiculo } = dados
   const { meu, aberto, fechado, valor } = vistaDoFrete(frete, conta?.usuarioId)
+  const viagem = useViagem(dados, meu, aoMudar)
   const quem = contratante(frete)
   const titulo = tituloDoFrete(frete)
 
@@ -50,20 +56,20 @@ export function FreteMotorista() {
 
       <div className="frete-m__colunas">
         <div className="frete-m__corpo">
-          <BlocoRota frete={frete} eventos={eventos} pagamento={pagamento} veiculo={meuVeiculo} participa={meu || aberto} />
+          <BlocoRota frete={frete} eventos={eventos} pagamento={viagem.pagamento} veiculo={meuVeiculo} participa={meu || aberto} />
+          <Situacao dados={dados} meu={meu} aberto={aberto} viagem={viagem} />
           <BlocoValor frete={frete} valor={valor} quem={quem} aberto={aberto} />
           <BlocoCarga frete={frete} fotos={fotos} />
-          <BlocoQuem frete={frete} perfil={perfil} quem={quem} fechado={fechado} />
+          <BlocoQuem frete={frete} perfil={perfil} quem={quem} />
           <AvaliacaoDoFrete frete={frete} meu={meu} quem={quem} />
           <SeusDocumentos frete={frete} conta={conta} meu={meu} minha={minha} quem={quem} />
 
           {fechado && <Ocorrencias frete={frete} souMotorista />}
           {meu && ['EM_TRANSITO', 'ENTREGUE', 'PAGO'].includes(frete.status) && <FretesDeVolta frete={frete} />}
+          {meu && frete.status === 'ACEITO' && !viagem.desistencia.desistiu && <Desistir frete={frete} viagem={viagem} />}
         </div>
 
-        <aside className="frete-m__acoes" aria-label="O que fazer">
-          <Acoes dados={estado.dados} meu={meu} aberto={aberto} aoMudar={recarregar} />
-        </aside>
+        <Acoes dados={dados} aberto={aberto} viagem={viagem} aoMudar={aoMudar} />
       </div>
     </div>
   )
@@ -73,17 +79,19 @@ const naVitrine = (frete: Frete) => frete.status === 'PUBLICADO' || frete.status
 
 async function carregar(id: string, usuarioId: string | undefined) {
   const frete = await api<Frete>('GET', `/api/fretes/${id}`)
-  const [eventos, pagamento, perfil, minhas, fotos, paraNegociar] = await Promise.all([
+  const [eventos, pagamento, perfil, minhas, fotos, contato, paraNegociar] = await Promise.all([
     talvez(api<EventoFrete[]>('GET', `/api/fretes/${id}/eventos`)),
     talvez(api<Pagamento>('GET', `/api/fretes/${id}/pagamento`)),
     frete.empresa ? talvez(api<PerfilEmpresa>('GET', `/api/empresas/${frete.empresa.id}/perfil`)) : null,
     talvez(api<Pagina<Proposta>>('GET', '/api/propostas/minhas?size=100')),
     talvez(api<FotoCarga[]>('GET', `/api/fretes/${id}/fotos`)),
+    // Falhou o contato, o frete abre do mesmo jeito, só sem o botão de conversar.
+    vistaDoFrete(frete, usuarioId).fechado ? api<Contato>('GET', `/api/fretes/${id}/contato`).catch(() => null) : null,
     usuarioId && naVitrine(frete) ? oQuePrecisaParaNegociar(frete, usuarioId) : { impedimento: null, meuVeiculo: null },
   ])
   // A proposta que este motorista mandou e quem contratou ainda não respondeu: no lugar de negociar de novo.
   const minha = minhas?.content.find((p) => p.freteId === id && p.status === 'ENVIADA') ?? null
-  return { frete, eventos: eventos ?? [], pagamento, perfil, minha, fotos: fotos ?? [], ...paraNegociar }
+  return { frete, eventos: eventos ?? [], pagamento, perfil, minha, fotos: fotos ?? [], contato, ...paraNegociar }
 }
 
 /** Só na vitrine: o que falta para propor e o veículo deste motorista que serve no frete, para a estrada mostrar. */
@@ -186,7 +194,7 @@ function BlocoCarga({ frete, fotos }: { frete: Frete; fotos: FotoCarga[] }) {
   )
 }
 
-function BlocoQuem({ frete, perfil, quem, fechado }: { frete: Frete; perfil: PerfilEmpresa | null; quem: Quem; fechado: boolean }) {
+function BlocoQuem({ frete, perfil, quem }: { frete: Frete; perfil: PerfilEmpresa | null; quem: Quem }) {
   return (
     <section className="frete-m__bloco" aria-labelledby="t-quem">
       <h2 id="t-quem">{frete.cliente ? 'Cliente' : frete.publicadoPorAgenciador ? 'Agenciador' : 'Empresa'}</h2>
@@ -194,20 +202,7 @@ function BlocoQuem({ frete, perfil, quem, fechado }: { frete: Frete; perfil: Per
         ? <p>{abreviado(frete.cliente.nome)} · pessoa física</p>
         : <Reputacao nome={frete.empresa?.razaoSocial ?? quem.nome} perfil={perfil ?? undefined} />}
       {perfil && <p className="frete-c__texto--menor">Na plataforma desde {new Date(perfil.naPlataformaDesde).getFullYear()} · {contar(perfil.fretesConcluidos, 'frete concluído', 'fretes concluídos')}</p>}
-      {fechado && <Enderecos frete={frete} />}
     </section>
-  )
-}
-
-/** Depois de fechar: os endereços completos, quem recebe e o WhatsApp de quem contratou. */
-function Enderecos({ frete }: { frete: Frete }) {
-  return (
-    <div className="frete-m__enderecos">
-      <p>Coleta: {frete.coleta.enderecoCompleto}</p>
-      <p>Entrega: {frete.entrega.enderecoCompleto}</p>
-      {frete.nomeDestinatario && <p>Quem recebe: {frete.nomeDestinatario}{frete.telefoneDestinatario && <> · <a href={`tel:${frete.telefoneDestinatario.replace(/\D/g, '')}`}>{frete.telefoneDestinatario}</a></>}</p>}
-      <WhatsApp freteId={frete.id} nome={nomeCurto(frete)} />
-    </div>
   )
 }
 
@@ -236,16 +231,4 @@ function SeusDocumentos({ frete, conta, meu, minha, quem }: { frete: Frete; cont
 function abreviado(nome: string) {
   const partes = nome.trim().split(/\s+/)
   return partes.length > 1 ? `${partes[0]} ${partes[partes.length - 1][0]}.` : partes[0]
-}
-
-/** O WhatsApp de quem contratou, depois de fechar. O pagamento fica no Fretaí, fora da conversa. */
-function WhatsApp({ freteId, nome }: { freteId: string; nome: string }) {
-  const [contato] = useRecurso(() => talvez(api<Contato>('GET', `/api/fretes/${freteId}/contato`)), [freteId])
-  if (contato.fase !== 'pronto' || !contato.dados) return null
-  return (
-    <div className="frete-c__zap">
-      <a className="botao botao--secundario botao--largo" href={linkWhatsApp(contato.dados.telefone)} target="_blank" rel="noreferrer">Chamar {nome} no WhatsApp</a>
-      <p className="frete-c__texto--menor">Pagamento e comprovantes ficam no Fretaí, fora do WhatsApp. Não combine pagamento por fora.</p>
-    </div>
-  )
 }
