@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { verificarData } from '../src/api/demo/calendario.ts'
 import { documentos } from '../src/api/demo/cadastros.ts'
-import { montarFrete, pedir } from '../src/api/demo/regras.ts'
+import { calcular, montarFrete, pedir } from '../src/api/demo/regras.ts'
 import { data, frete, fretes, M1, perfisMotorista } from '../src/api/demo/semente.ts'
 
 // O CI roda em UTC, onde um dia lido no fuso errado ainda parece certo. Quem usa o app está a oeste de lá.
@@ -40,6 +40,14 @@ describe('os dados da demonstração', () => {
     assert.deepEqual(preco(montarFrete(corpo)), [135, 1135])
     assert.deepEqual(preco(montarFrete({ ...corpo, dataColeta: '2027-01-04' }, frete({ id: 'x', coleta: cidade, entrega: cidade, dataColeta: '2027-01-01', valor: 1000 }))), [null, 1000])
     assert.deepEqual(preco(pedir(corpo)), [135, 1135])
+  })
+
+  it('o piso só existe para as cargas e os eixos que a tabela da ANTT tem', () => {
+    const piso = (tipoCargaAntt: string, numeroEixos: number) => calcular({ distanciaKm: 430, consumoKmPorLitro: 1, precoDieselLitro: 1, tipoCargaAntt, numeroEixos }).resultado?.piso
+    assert.ok(piso('CARGA_GERAL', 5))
+    assert.equal(piso('CARGA_GERAL', 8), null)
+    assert.equal(piso('CONTEINERIZADA', 2), null)
+    assert.equal(piso('GRANEL_PRESSURIZADA', 4), null)
   })
 
   it('documento que o perfil diz conferido existe, conferido e dentro da validade', () => {

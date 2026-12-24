@@ -12,10 +12,14 @@ function errosDaConta(km: number, consumo: number, diesel: number) {
   return erros
 }
 
+/** Os eixos que a tabela da ANTT tem para cada carga (migração V22). Fora deles não há piso. */
+const eixosComPiso = (carga: string) =>
+  carga === 'GRANEL_PRESSURIZADA' ? [5, 6, 9] : carga.endsWith('CONTEINERIZADA') ? [3, 4, 5, 6, 7, 9] : [2, 3, 4, 5, 6, 7, 9]
+
 /** O piso de exemplo, só quando o pedido traz o tipo de carga e os eixos. */
 function pisoDaConta(b: Record<string, unknown>, km: number) {
   const eixos = b.numeroEixos == null ? null : Number(b.numeroEixos)
-  return b.tipoCargaAntt && eixos
+  return b.tipoCargaAntt && eixos && eixosComPiso(String(b.tipoCargaAntt)).includes(eixos)
     ? { valor: Math.round(km * (1.2 + eixos * 1.05) + 480), tipoCarga: String(b.tipoCargaAntt), numeroEixos: eixos, distanciaKm: km, fonte: 'Exemplo', coeficientesDeExemplo: true }
     : null
 }
@@ -192,9 +196,9 @@ export function pedir(b: Record<string, unknown>): Frete {
 
 // ---------- piso ANTT ----------
 
-/** Os mesmos valores de exemplo da migração V8 (ccd = 1 + 0,5 × eixos; cc = 100 + 50 × eixos), para cada carga e eixo. */
+/** Os mesmos valores de exemplo da migração V8 (ccd = 1 + 0,5 × eixos; cc = 100 + 50 × eixos), para cada carga e eixo da tabela. */
 export const coeficientes: Coeficiente[] = ['CARGA_GERAL', 'GRANEL_SOLIDO', 'GRANEL_LIQUIDO', 'FRIGORIFICADA', 'CONTEINERIZADA', 'NEOGRANEL',
   'GRANEL_PRESSURIZADA', 'PERIGOSA_CARGA_GERAL', 'PERIGOSA_GRANEL_SOLIDO', 'PERIGOSA_GRANEL_LIQUIDO', 'PERIGOSA_FRIGORIFICADA',
-  'PERIGOSA_CONTEINERIZADA'].flatMap((tipoCarga) => [2, 3, 4, 5, 6, 7, 9].map((numeroEixos) => ({
+  'PERIGOSA_CONTEINERIZADA'].flatMap((tipoCarga) => eixosComPiso(tipoCarga).map((numeroEixos) => ({
   tipoCarga, numeroEixos, ccd: 1 + numeroEixos * 0.5, cc: 100 + numeroEixos * 50, fonte: 'EXEMPLO', exemplo: true, atualizadoEm: iso(-30),
 })))

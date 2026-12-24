@@ -107,7 +107,7 @@ function PisoAntt({ km, valor, cargaInicial, eixosIniciais }: { km: number | nul
   const [eixos, setEixos] = useState(eixosIniciais)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [r, setR] = useState<ResultadoCalculo | null>(null)
+  const [resposta, setResposta] = useState<RespostaDoPiso | null>(null)
   const pedido = pedidoDoPiso({ km, valor, tipoCarga, eixos })
 
   async function consultar() {
@@ -115,12 +115,13 @@ function PisoAntt({ km, valor, cargaInicial, eixosIniciais }: { km: number | nul
     setEnviando(true)
     setErro(null)
     try {
-      setR(await api<ResultadoCalculo>('POST', '/api/calculadora/frete', pedido))
+      const r = await api<ResultadoCalculo>('POST', '/api/calculadora/frete', pedido)
+      setResposta({ r, tipoCarga, eixos })
     } catch (e) {
       // Os campos desta parte não têm onde marcar o erro: a mensagem do campo vai no aviso.
       const { erros, detail } = comoProblema(e)
       setErro(Object.values(erros ?? {})[0] ?? detail)
-      setR(null)
+      setResposta(null)
     } finally {
       setEnviando(false)
     }
@@ -146,15 +147,28 @@ function PisoAntt({ km, valor, cargaInicial, eixosIniciais }: { km: number | nul
       <button type="button" className="botao botao--secundario" onClick={consultar} disabled={!pedido || enviando}>{enviando ? 'Consultando…' : 'Ver o piso'}</button>
       {!km && <p className="frete-c__texto--menor">Coloque a distância lá em cima.</p>}
       {erro && <Aviso tom="perigo" titulo="Não deu para consultar.">{erro}</Aviso>}
-      {r?.piso && (
-        r.abaixoDoPiso ? (
-          <Aviso tom="alerta" titulo={`Abaixo do piso ANTT de R$ ${reais(r.piso.valor)}.`}>
-            {carga(r.piso.tipoCarga)}, {r.piso.numeroEixos} eixos.{r.piso.coeficientesDeExemplo ? ' Calculado com coeficientes de exemplo.' : ''}
-          </Aviso>
-        ) : (
-          <p>Piso ANTT: <strong>R$&nbsp;{reais(r.piso.valor)}</strong> ({carga(r.piso.tipoCarga)}, {r.piso.numeroEixos} eixos){r.piso.coeficientesDeExemplo ? ', calculado com coeficientes de exemplo.' : '.'}</p>
-        )
-      )}
+      {resposta && <ResultadoDoPiso {...resposta} />}
     </details>
+  )
+}
+
+/** A resposta e o que foi perguntado: a pessoa pode trocar a carga na tela sem consultar de novo. */
+interface RespostaDoPiso { r: ResultadoCalculo; tipoCarga: string; eixos: string }
+
+function ResultadoDoPiso({ r: { piso, abaixoDoPiso }, tipoCarga, eixos }: RespostaDoPiso) {
+  // A tabela da ANTT não tem toda combinação: 8 eixos, por exemplo, não existe para carga nenhuma.
+  if (!piso) {
+    return (
+      <Aviso tom="info" titulo="Sem piso para esta carga.">
+        A tabela da ANTT não traz {carga(tipoCarga).toLowerCase()} com {eixos} eixos. Confira os eixos do caminhão.
+      </Aviso>
+    )
+  }
+  return abaixoDoPiso ? (
+    <Aviso tom="alerta" titulo={`Abaixo do piso ANTT de R$ ${reais(piso.valor)}.`}>
+      {carga(piso.tipoCarga)}, {piso.numeroEixos} eixos.{piso.coeficientesDeExemplo ? ' Calculado com coeficientes de exemplo.' : ''}
+    </Aviso>
+  ) : (
+    <p>Piso ANTT: <strong>R$&nbsp;{reais(piso.valor)}</strong> ({carga(piso.tipoCarga)}, {piso.numeroEixos} eixos){piso.coeficientesDeExemplo ? ', calculado com coeficientes de exemplo.' : '.'}</p>
   )
 }
