@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { Icone } from '../icones/Icone'
 
 /**
  * Folha que sobe de baixo no celular e fica no meio da tela a partir de 900px. É um <dialog> aberto
@@ -26,9 +27,7 @@ export function Folha({ aberta, rotulo, aoFechar, children }: { aberta: boolean;
 export function FecharFolha({ aoFechar }: { aoFechar: () => void }) {
   return (
     <button type="button" className="botao botao--fantasma botao--icone folha__fechar" aria-label="Fechar" onClick={aoFechar}>
-      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-        <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
+      <Icone nome="fechar" tamanho={20} />
     </button>
   )
 }

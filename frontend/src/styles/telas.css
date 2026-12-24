@@ -556,7 +556,7 @@
   .inicio-c__pedir h2 { font-size: var(--tam-titulo); }
   .inicio-c__atalhos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .inicio-c__atalho { min-height: calc(var(--alvo-motorista) * 2.5); padding: var(--esp-4); }
-  .inicio-c__atalho .icone-traco { width: calc(var(--esp-6) + var(--esp-1)); height: calc(var(--esp-6) + var(--esp-1)); }
+  .inicio-c__atalho .icone { width: calc(var(--esp-6) + var(--esp-1)); height: calc(var(--esp-6) + var(--esp-1)); }
   .inicio-c__chamada { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3) var(--esp-6); }
   .inicio-c__chamada p { flex: 1 1 280px; }
 
@@ -784,7 +784,7 @@ ol.legal__itens { list-style: decimal; }
   background: transparent; color: var(--cor-fundo); cursor: pointer;
 }
 /* O xis sobre a foto: um disco de tinta atrás, para ler em cima de qualquer imagem. */
-.pedido__tirar .icone-traco { width: var(--esp-8); height: var(--esp-8); padding: var(--esp-1); border-radius: var(--raio-pilula); background: var(--cor-texto); }
+.pedido__tirar .icone { width: var(--esp-8); height: var(--esp-8); padding: var(--esp-1); border-radius: var(--raio-pilula); background: var(--cor-texto); }
 .pedido__reais { display: flex; align-items: center; gap: var(--esp-2); }
 .pedido__reais span { font-family: var(--fonte-placa); font-size: var(--tam-bloco); font-weight: var(--peso-placa); color: var(--cor-texto-secundario); }
 .pedido__reais input { flex: 1; min-width: 0; }
@@ -1123,7 +1123,7 @@ ol.legal__itens { list-style: decimal; }
 .entrega-m__nota h3 { font-size: var(--tam-secao); }
 .entrega-m__estrelas { display: flex; gap: var(--esp-1); }
 .entrega-m__estrela { display: grid; place-items: center; width: var(--alvo-motorista); height: var(--alvo-motorista); padding: 0; border: 0; background: transparent; color: var(--cor-texto-secundario); cursor: pointer; }
-.entrega-m__estrela svg { width: var(--esp-8); height: var(--esp-8); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.entrega-m__estrela svg { width: var(--esp-8); height: var(--esp-8); }
 .entrega-m__estrela[aria-pressed="true"] { color: var(--cor-texto); }
 .entrega-m__estrela[aria-pressed="true"] svg { fill: currentColor; }
 .entrega-m__estrela:disabled { cursor: default; }

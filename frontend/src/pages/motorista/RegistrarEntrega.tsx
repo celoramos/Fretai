@@ -9,6 +9,7 @@ import { FretesDeVolta } from '../../components/FretesDeVolta'
 import { GuiaDeFoto } from '../../components/Frota'
 import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
 import { contratante, dataHora, reais } from '../../formato'
+import { Icone } from '../../icones/Icone'
 import { useComputador } from '../../largura'
 import { nomeDaPonta } from '../../ponta'
 import type { Rascunho } from '../../rascunho'
@@ -114,7 +115,7 @@ function CanhotoEnviado({ computador, frete, canhoto, valor, quem }: {
     <div className="entrega-m">
       <Topo computador={computador} freteId={frete.id} />
       <section className="entrega-m__feito" role="status">
-        <svg className="icone-traco entrega-m__ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        <Icone nome="certo" className="entrega-m__ok" />
         <h2>Canhoto enviado</h2>
         <p>{quem} tem até {dataHora(canhoto.contestacaoAte)} para contestar. Sem contestação, <strong>{valor != null ? `os R$ ${reais(valor)}` : 'o pagamento'} vão para sua chave Pix</strong>.</p>
       </section>
@@ -246,7 +247,7 @@ function Nota({ freteId, quem }: { freteId: string; quem: string }) {
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" className="entrega-m__estrela" aria-label={`${n} ${n === 1 ? 'estrela' : 'estrelas'}`} aria-pressed={nota != null && n <= nota}
             disabled={enviada} onClick={() => dar(n)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>
+            <Icone nome="estrela" />
           </button>
         ))}
       </div>

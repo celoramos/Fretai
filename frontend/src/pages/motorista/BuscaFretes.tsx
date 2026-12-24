@@ -11,6 +11,7 @@ import { CenaVazia } from '../../components/Estrada'
 import { ErroCarga, Esqueleto, Indicador, Vazio } from '../../components/ui'
 import { motivoDeNenhumLevar, veiculoQueLeva } from '../../compatibilidade'
 import { modeloDe } from '../../frota/veiculos'
+import { Icone } from '../../icones/Icone'
 import { lista } from '../../movimento'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
@@ -140,7 +141,7 @@ function MudarLocal({ raio, cep, aoMudar }: { raio: number; cep: string; aoMudar
       </div>
       <BuscaCep inicial={cep} aoBuscar={(c) => aoMudar({ cep: c, lat: null, lng: null })} />
       <button type="button" className="botao botao--secundario" onClick={usarGps} disabled={gps === 'localizando'}>
-        <svg className="icone-traco" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="7" /></svg>
+        <Icone nome="localizar" />
         {gps === 'localizando' ? 'Localizando…' : 'Usar a localização do celular'}
       </button>
       <p className="busca-m__aviso" aria-live="polite">{gps === 'sem-acesso' && 'Sem acesso à localização. Busque pelo CEP.'}</p>

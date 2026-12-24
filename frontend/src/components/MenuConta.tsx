@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, CONTA_ATUALIZADA } from '../api/cliente'
 import type { Eu, Frete, Pagina } from '../api/tipos'
 import { useRecurso } from '../api/useRecurso'
+import { Icone } from '../icones/Icone'
 import { useComputador } from '../largura'
 import { useSessao } from '../sessao'
 import { Avatar } from './Avatar'
@@ -78,7 +79,7 @@ export function MenuConta() {
           {linkAndamento}
           <Link to="/cliente/fretes/novo" className="conta__item" onClick={fechar}>
             Pedir um frete
-            <Seta para="direita" />
+            <Icone nome="avancar" tamanho={18} className="conta__seta" />
           </Link>
           {linkDados}
           {comoPaga}
@@ -148,7 +149,7 @@ function ComoPaga({ id, ajuda, alternar }: { id: string; ajuda: boolean; alterna
     <>
       <button type="button" className="conta__item" aria-expanded={ajuda} aria-controls={`${id}-ajuda`} onClick={alternar}>
         Como o pagamento funciona
-        <Seta para={ajuda ? 'cima' : 'baixo'} />
+        <Icone nome={ajuda ? 'recolher' : 'abrir'} tamanho={18} className="conta__seta" />
       </button>
       <p id={`${id}-ajuda`} className="conta__ajuda" hidden={!ajuda}>{COMO_PAGA}</p>
     </>
@@ -159,16 +160,7 @@ function LinkDaConta({ to, computador, fechar, children }: { to: string; computa
   return (
     <Link to={to} className="conta__item" onClick={fechar}>
       {children}
-      {!computador && <Seta para="direita" />}
+      {!computador && <Icone nome="avancar" tamanho={18} className="conta__seta" />}
     </Link>
-  )
-}
-
-function Seta({ para }: { para: 'direita' | 'baixo' | 'cima' }) {
-  const d = { direita: 'M8 5l5 5-5 5', baixo: 'M5 8l5 5 5-5', cima: 'M5 12l5-5 5 5' }[para]
-  return (
-    <svg className="conta__seta" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   )
 }

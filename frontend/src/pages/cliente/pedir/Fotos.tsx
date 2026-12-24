@@ -1,3 +1,4 @@
+import { Icone } from '../../../icones/Icone'
 import { MAX_FOTOS } from './pedido'
 
 /** Até cinco fotos da carga, com miniatura e remover. Ajudam o motorista a decidir. */
@@ -11,7 +12,7 @@ export function Fotos({ fotos, erro, escolher, tirar }: { fotos: { arquivo: File
             <li key={f.url} className="pedido__foto">
               <img src={f.url} alt={`Foto ${i + 1} da carga`} />
               <button type="button" className="pedido__tirar" onClick={() => tirar(i)} aria-label={`Tirar a foto ${i + 1}`}>
-                <svg className="icone-traco" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                <Icone nome="fechar" />
               </button>
             </li>
           ))}
@@ -19,7 +20,7 @@ export function Fotos({ fotos, erro, escolher, tirar }: { fotos: { arquivo: File
       )}
       {fotos.length < MAX_FOTOS && (
         <label className="pedido__enviar">
-          <svg className="icone-traco" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+          <Icone nome="camera" />
           <span>{fotos.length ? `${fotos.length} de ${MAX_FOTOS}. Adicionar mais` : 'Adicionar fotos'}</span>
           <input type="file" accept="image/jpeg,image/png" multiple className="visualmente-oculto" aria-describedby={erro ? 'fotos-erro' : undefined}
             onChange={(e) => { escolher(e.target.files); e.target.value = '' }} />

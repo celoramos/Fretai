@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { api, MODO_DEMO } from '../api/cliente'
 import type { Eu } from '../api/tipos'
 import { useRecurso } from '../api/useRecurso'
+import { Icone } from '../icones/Icone'
 import { useSessao } from '../sessao'
 import { Avatar } from './Avatar'
 import { Indicador } from './ui'
@@ -27,16 +28,7 @@ export function BotaoTema() {
   const { tema, alternarTema } = useSessao()
   return (
     <button type="button" className="botao botao--fantasma botao--icone" onClick={alternarTema} aria-label={tema === 'escuro' ? 'Usar tema claro' : 'Usar tema escuro'}>
-      <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-        {tema === 'escuro' ? (
-          <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-            <circle cx="10" cy="10" r="3.5" />
-            <path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4" />
-          </g>
-        ) : (
-          <path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        )}
-      </svg>
+      <Icone nome={tema === 'escuro' ? 'sol' : 'lua'} tamanho={20} />
     </button>
   )
 }
@@ -48,22 +40,6 @@ function BotaoSair() {
     <button type="button" className="botao botao--fantasma" onClick={() => sair().then(() => navegar('/entrar'))}>
       Sair
     </button>
-  )
-}
-
-/** Ícones da barra de baixo, no traço do botão de tema. O rótulo vem sempre junto: ícone sozinho não diz. */
-const ICONES = {
-  buscar: <><circle cx="8.5" cy="8.5" r="5" /><path d="M12.2 12.2 17 17" /></>,
-  meus: <><path d="M2.5 5.5h9.5v8H2.5z" /><path d="M12 8.5h3.2l2.3 2.7v2.3H12" /><circle cx="6" cy="15" r="1.6" /><circle cx="14.5" cy="15" r="1.6" /></>,
-  conta: <><rect x="4" y="2.5" width="12" height="15" rx="2" /><path d="M7 6h6M7 10h.01M10 10h.01M13 10h.01M7 13.5h.01M10 13.5h.01M13 13.5h.01" /></>,
-  perfil: <><circle cx="10" cy="7" r="3.2" /><path d="M3.8 17c.9-3.2 3.3-5 6.2-5s5.3 1.8 6.2 5" /></>,
-}
-
-function IconeNav({ tipo }: { tipo: keyof typeof ICONES }) {
-  return (
-    <svg className="nav-inferior__icone" viewBox="0 0 20 20" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      {ICONES[tipo]}
-    </svg>
   )
 }
 
@@ -87,9 +63,9 @@ function FaixaDemo() {
 /** Os quatro lugares a que o motorista volta, na ordem do canvas. */
 const DESTINOS_MOTORISTA = [
   { para: '/motorista', rotulo: 'Fretes', icone: 'buscar', fim: true, dentro: '/motorista/fretes/' },
-  { para: '/motorista/meus-fretes', rotulo: 'Meus fretes', icone: 'meus', fim: false },
-  { para: '/motorista/calculadora', rotulo: 'Calculadora', icone: 'conta', fim: false },
-  { para: '/motorista/perfil', rotulo: 'Perfil', icone: 'perfil', fim: false },
+  { para: '/motorista/meus-fretes', rotulo: 'Meus fretes', icone: 'caminhao', fim: false },
+  { para: '/motorista/calculadora', rotulo: 'Calculadora', icone: 'calculadora', fim: false },
+  { para: '/motorista/perfil', rotulo: 'Perfil', icone: 'pessoa', fim: false },
 ] as const
 
 /**
@@ -130,7 +106,7 @@ export function LayoutMotorista() {
       <nav className="nav-inferior" aria-label="Principal">
         {DESTINOS_MOTORISTA.map((d) => (
           <NavLink key={d.para} to={d.para} end={d.fim} className="nav-inferior__item">
-            <IconeNav tipo={d.icone} />
+            <Icone nome={d.icone} />
             {d.rotulo}
           </NavLink>
         ))}

@@ -4,6 +4,7 @@ import type { Contato, Endereco, EventoFrete, Frete, Pagamento } from '../../../
 import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
 import { BaseDaConta, ParadaDaEstadia } from '../../../components/ResumoEstadia'
 import { contratante, diaMes, maiuscula, reais, reaisCentavos } from '../../../formato'
+import { Icone } from '../../../icones/Icone'
 import { linkMapa } from '../../../passo'
 import { recebimentos } from '../../../recebimentos'
 import { pixGarantido } from '../../../situacao'
@@ -99,7 +100,7 @@ function ParaOndeECom({ frete, contato, semBotao }: { frete: Frete; contato: Con
           <p><strong>{nome}</strong><span>Não combine pagamento fora do Fretaí.</span></p>
           {!semBotao && (
             <a className="botao botao--secundario" href={linkWhatsApp(contato.telefone)} target="_blank" rel="noreferrer" aria-label={`Conversar com ${nome} no WhatsApp`}>
-              <svg className="icone-traco" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.4-4.3A8 8 0 1 1 8.3 18.6z" /></svg>
+              <Icone nome="conversa" />
               Conversar
             </a>
           )}
@@ -114,7 +115,7 @@ function Onde({ titulo, endereco, children }: { titulo: string; endereco: Endere
     <div className="frete-m__linha">
       <p><strong>{titulo}</strong><span>{endereco.enderecoCompleto ?? `${endereco.cidade}/${endereco.uf}`}</span>{children}</p>
       <a className="botao botao--secundario" href={linkMapa(endereco)} target="_blank" rel="noreferrer" aria-label={`Mapa: abrir a rota até a ${titulo.toLowerCase()}`}>
-        <svg className="icone-traco" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.4 7-11.5a7 7 0 0 0-14 0C5 14.6 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+        <Icone nome="lugar" />
         Mapa
       </a>
     </div>

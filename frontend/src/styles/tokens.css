@@ -87,6 +87,7 @@
   --borda: 1px;
   /* Traço da assinatura com o dedo: grosso o bastante para ler impresso, fino para caber o nome. */
   --traco-assinatura: 2.5px;
+  --traco-icone: 1.6px;
   --borda-forte: 2px;
   --foco-largura: 3px;
   --foco-recuo: 2px;

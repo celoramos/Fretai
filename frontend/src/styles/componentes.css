@@ -182,8 +182,10 @@
 .rota--empilhada .rota__ponta--origem { grid-area: origem; }
 .rota--empilhada .rota__ponta--destino { grid-area: destino; }
 .rota--empilhada .rota__pista { grid-area: pista; }
-/* Ícone de traço do canvas: a cor do texto em volta. */
-.icone-traco { width: var(--esp-6); height: var(--esp-6); flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Ícone (src/icones): a cor é a do texto em volta. O traço não encolhe com o desenho, então o de 18 px e o de
+   48 px têm a mesma espessura. */
+.icone { flex: none; fill: none; stroke: currentColor; stroke-width: var(--traco-icone); stroke-linecap: round; stroke-linejoin: round; }
+.icone path { vector-effect: non-scaling-stroke; }
 /* Placa em letra de máquina, como no documento. */
 .placa-mono { font-family: var(--fonte-mono); font-size: var(--tam-legenda); font-weight: var(--peso-medio); }
 
