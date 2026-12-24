@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Icone } from '../icones/Icone'
 import { MarcaSimbolo } from './Marca'
 
 /**
@@ -12,9 +13,7 @@ export function CabecalhoPagina({ titulo, voltar, rotuloVoltar = 'Voltar', child
     <header className="cabecalho-pagina">
       {voltar ? (
         <Link to={voltar} className="cabecalho-pagina__voltar" aria-label={rotuloVoltar}>
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icone nome="voltar" />
         </Link>
       ) : (
         <span className="cabecalho-pagina__marca"><MarcaSimbolo /></span>

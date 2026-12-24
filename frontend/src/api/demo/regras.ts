@@ -1,6 +1,7 @@
 /** As contas e validações que a API faz: calculadora, piso ANTT, publicar e pedir frete. */
 import type { Coeficiente, Endereco, Frete } from '../tipos'
-import { data, distanciaReta, ev, eventos, frete, freteCliente, fretes, iso } from './semente'
+import { precoNoDia, verificarData } from './calendario.ts'
+import { data, distanciaReta, ev, eventos, frete, freteCliente, fretes, iso } from './semente.ts'
 
 /** A mesma conta da API (precificacao): diesel pelo consumo, mais pedágio e outros; piso com o coeficiente de exemplo. */
 function errosDaConta(km: number, consumo: number, diesel: number) {
@@ -11,10 +12,14 @@ function errosDaConta(km: number, consumo: number, diesel: number) {
   return erros
 }
 
+/** Os eixos que a tabela da ANTT tem para cada carga (migração V22). Fora deles não há piso. */
+const eixosComPiso = (carga: string) =>
+  carga === 'GRANEL_PRESSURIZADA' ? [5, 6, 9] : carga.endsWith('CONTEINERIZADA') ? [3, 4, 5, 6, 7, 9] : [2, 3, 4, 5, 6, 7, 9]
+
 /** O piso de exemplo, só quando o pedido traz o tipo de carga e os eixos. */
 function pisoDaConta(b: Record<string, unknown>, km: number) {
   const eixos = b.numeroEixos == null ? null : Number(b.numeroEixos)
-  return b.tipoCargaAntt && eixos
+  return b.tipoCargaAntt && eixos && eixosComPiso(String(b.tipoCargaAntt)).includes(eixos)
     ? { valor: Math.round(km * (1.2 + eixos * 1.05) + 480), tipoCarga: String(b.tipoCargaAntt), numeroEixos: eixos, distanciaKm: km, fonte: 'Exemplo', coeficientesDeExemplo: true }
     : null
 }
@@ -41,19 +46,6 @@ export function calcular(b: Record<string, unknown>) {
 }
 
 // ---------- publicar frete ----------
-
-/** Feriados nacionais de data fixa (a API consulta a BrasilAPI; aqui basta para a demonstração). */
-export const FERIADOS: Record<string, string> = {
-  '01-01': 'Confraternização Universal', '04-21': 'Tiradentes', '05-01': 'Dia do Trabalho', '09-07': 'Independência do Brasil',
-  '10-12': 'Nossa Senhora Aparecida', '11-02': 'Finados', '11-15': 'Proclamação da República', '11-20': 'Dia da Consciência Negra',
-  '12-25': 'Natal',
-}
-export function verificarData(dataIso: string) {
-  const d = new Date(`${dataIso}T12:00:00`)
-  const nomeFeriado = FERIADOS[dataIso.slice(5)] ?? null
-  const domingo = d.getDay() === 0
-  return { data: dataIso, feriado: nomeFeriado != null, nomeFeriado, domingo, diaUtil: !nomeFeriado && !domingo && d.getDay() !== 6 }
-}
 
 /** A API resolve o CEP num serviço de endereço; a demonstração usa a região pelo começo do CEP. */
 export const REGIOES: [RegExp, string, string, number, number][] = [
@@ -89,24 +81,43 @@ export function errosDaPublicacao(b: Record<string, unknown>) {
   return erros
 }
 export const EIXOS: Record<string, number> = { RODOTREM: 9, BITREM: 7, CARRETA_LS: 6, VANDERLEIA: 6, CARRETA: 5, BITRUCK: 4, TRUCK: 3, TOCO: 2, VUC: 2, TRES_QUARTOS: 2 }
+const digitosDoCep = (cep: unknown) => String(cep ?? '').replace(/\D/g, '')
+
 /**
  * Os campos do frete que saem do pedido de publicar ou editar, com distância e piso recalculados.
  * Na edição, CEP igual ao de antes mantém o endereço (a região pelo prefixo do CEP é grosseira e
  * trocaria Limeira por Campinas), e rota e caminhões iguais mantêm distância e piso, como na API.
  */
 const ponta = (pedido: Record<string, unknown>, antes: Endereco | undefined): Endereco =>
-  antes && antes.cep === pedido.cep
+  antes && digitosDoCep(antes.cep) === digitosDoCep(pedido.cep)
     ? { ...antes, numero: (pedido.numero as string | null) ?? null, complemento: (pedido.complemento as string | null) ?? null,
         pontoReferencia: (pedido.pontoReferencia as string | null) ?? null }
     : enderecoDoCep(pedido)
 
-/** Eixos pelos caminhões aceitos; com a mesma rota e os mesmos caminhões, o piso de antes. */
+/** Eixos do menor caminhão aceito, como na API; com a mesma rota e os mesmos caminhões, o piso de antes. */
 function precoDaPublicacao(tipos: string[], distanciaKm: number, mesmaRota: boolean, anterior?: Frete) {
-  const eixos = tipos.length ? Math.max(...tipos.map((t) => EIXOS[t] ?? 5)) : 5
+  const eixos = tipos.length ? Math.min(...tipos.map((t) => EIXOS[t] ?? 5)) : 2
   const mesmosCaminhoes = anterior != null && [...tipos].sort().join() === [...anterior.veiculosAceitos].sort().join()
   const pisoMinimo = mesmaRota && mesmosCaminhoes && anterior.preco?.pisoMinimo != null
     ? anterior.preco.pisoMinimo : Math.round(distanciaKm * (1.2 + eixos * 1.05) + 480)
   return { eixos, pisoMinimo }
+}
+
+/** Um frete que já fez esta rota: a distância dele vale mais que a conta pela região do CEP. */
+function daMesmaRota(b: Record<string, unknown>) {
+  const [coleta, entrega] = [b.coleta, b.entrega].map((p) => digitosDoCep((p as Record<string, unknown>).cep))
+  return fretes.find((f) => f.empresa && digitosDoCep(f.coleta.cep) === coleta && digitosDoCep(f.entrega.cep) === entrega)
+}
+
+/** A prévia de quem está preenchendo o frete: as mesmas contas de publicar, sem guardar nada. */
+export function previaDoFrete(q: URLSearchParams) {
+  const b = { coleta: { cep: q.get('coletaCep') }, entrega: { cep: q.get('entregaCep') }, veiculosAceitos: q.getAll('veiculosAceitos'), valorACombinar: true, dataColeta: data(1) }
+  const m = montarFrete(b, daMesmaRota(b))
+  const lugar = (e: Endereco) => ({ cidade: e.cidade, uf: e.uf })
+  return {
+    coleta: lugar(m.coleta), entrega: lugar(m.entrega), distanciaKm: m.distanciaKm, distanciaEstimada: m.distanciaEstimada,
+    pisoMinimo: m.preco.pisoMinimo, eixosConsiderados: m.preco.eixosConsiderados, coeficientesDeExemplo: true,
+  }
 }
 
 export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
@@ -119,18 +130,19 @@ export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
   const { eixos, pisoMinimo } = precoDaPublicacao(tipos, distanciaKm, mesmaRota, anterior)
   const valor = b.valorACombinar ? null : Number(b.valor)
   const dia = verificarData(String(b.dataColeta))
+  const noDia = precoNoDia(valor, dia.feriado)
   return {
     coleta, entrega, dataColeta: String(b.dataColeta),
     descricaoCarga: String(b.descricaoCarga), especieCarga: String(b.especieCarga), tipoCargaAntt: String(b.tipoCargaAntt), pesoKg: Number(b.pesoKg),
-    valor, valorTotal: valor, valorACombinar: Boolean(b.valorACombinar), veiculosAceitos: tipos,
+    valor, ...noDia, valorACombinar: Boolean(b.valorACombinar), veiculosAceitos: tipos,
     carroceriasAceitas: (b.carroceriasAceitas as string[] | undefined) ?? [], exigeRastreador: Boolean(b.exigeRastreador), complemento: Boolean(b.complemento),
     exigirRostoNaSaida: Boolean(b.exigirRostoNaSaida),
     feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo, distanciaKm, distanciaEstimada: mesmaRota ? anterior.distanciaEstimada : true,
-    preco: { coeficientesDeExemplo: true, eixosConsiderados: eixos, pisoMinimo, abaixoDoPiso: valor != null && valor < pisoMinimo, acimaDaMedia: false, mediaRotaPorKm: null },
+    preco: { coeficientesDeExemplo: true, eixosConsiderados: eixos, pisoMinimo, abaixoDoPiso: noDia.valorTotal != null && noDia.valorTotal < pisoMinimo, acimaDaMedia: false, mediaRotaPorKm: null },
   } satisfies Partial<Frete>
 }
 export function publicar(b: Record<string, unknown>): Frete {
-  const novo = frete({ id: `f${fretes.length + 1}`, status: 'PUBLICADO', criadoEm: iso(0), ...montarFrete(b) })
+  const novo = frete({ id: `f${fretes.length + 1}`, status: 'PUBLICADO', criadoEm: iso(0), ...montarFrete(b, daMesmaRota(b)) })
   fretes.push(novo)
   eventos[novo.id] = [ev(null, 'PUBLICADO', 'EMPRESA', 0)]
   return novo
@@ -162,21 +174,19 @@ function conferirCargaEData(b: Record<string, unknown>, erros: Record<string, st
   if (!['UTILITARIO', 'VAN', 'CAMINHAO'].includes(String(b.categoriaVeiculo))) erros.categoriaVeiculo = 'Escolha o tamanho do veículo.'
   if (!['MUDANCA', 'MOVEIS', 'CAIXAS', 'OBRA', 'OUTRO'].includes(String(b.tipoCarga))) erros.tipoCarga = 'Escolha o que vai levar.'
 }
-/** Feriado na coleta soma 20% ao valor, o adicional-feriado-percentual da API. */
 export function pedir(b: Record<string, unknown>): Frete {
   const coleta = enderecoDoCep(b.coleta as Record<string, unknown>)
   const entrega = enderecoDoCep(b.entrega as Record<string, unknown>)
   const reta = distanciaReta(coleta, entrega)
   const valor = Number(b.valor)
   const dia = verificarData(String(b.dataColeta))
-  const adicionalFeriado = dia.feriado ? Math.round(valor * 20) / 100 : null
   const novo = freteCliente({
     id: `f${fretes.length + 1}`, status: 'PUBLICADO', criadoEm: iso(0), coleta, entrega, dataColeta: String(b.dataColeta),
     nomeDestinatario: String(b.nomeDestinatario).trim(), telefoneDestinatario: String(b.telefoneDestinatario).trim(),
-    descricaoCarga: String(b.descricaoCarga).trim(), pesoKg: Number(b.pesoKg), valor, adicionalFeriado,
+    descricaoCarga: String(b.descricaoCarga).trim(), pesoKg: Number(b.pesoKg), valor,
     categoriaVeiculo: b.categoriaVeiculo as Frete['categoriaVeiculo'], tipoCarga: b.tipoCarga as Frete['tipoCarga'],
     exigirRostoNaSaida: Boolean(b.exigirRostoNaSaida),
-    valorTotal: valor + (adicionalFeriado ?? 0), feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo,
+    feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo,
     distanciaKm: Math.max(5, Math.round(reta * 1.25)), distanciaEstimada: true,
   })
   fretes.push(novo)
@@ -186,9 +196,9 @@ export function pedir(b: Record<string, unknown>): Frete {
 
 // ---------- piso ANTT ----------
 
-/** Os mesmos valores de exemplo da migração V8 (ccd = 1 + 0,5 × eixos; cc = 100 + 50 × eixos), para cada carga e eixo. */
+/** Os mesmos valores de exemplo da migração V8 (ccd = 1 + 0,5 × eixos; cc = 100 + 50 × eixos), para cada carga e eixo da tabela. */
 export const coeficientes: Coeficiente[] = ['CARGA_GERAL', 'GRANEL_SOLIDO', 'GRANEL_LIQUIDO', 'FRIGORIFICADA', 'CONTEINERIZADA', 'NEOGRANEL',
   'GRANEL_PRESSURIZADA', 'PERIGOSA_CARGA_GERAL', 'PERIGOSA_GRANEL_SOLIDO', 'PERIGOSA_GRANEL_LIQUIDO', 'PERIGOSA_FRIGORIFICADA',
-  'PERIGOSA_CONTEINERIZADA'].flatMap((tipoCarga) => [2, 3, 4, 5, 6, 7, 9].map((numeroEixos) => ({
+  'PERIGOSA_CONTEINERIZADA'].flatMap((tipoCarga) => eixosComPiso(tipoCarga).map((numeroEixos) => ({
   tipoCarga, numeroEixos, ccd: 1 + numeroEixos * 0.5, cc: 100 + numeroEixos * 50, fonte: 'EXEMPLO', exemplo: true, atualizadoEm: iso(-30),
 })))

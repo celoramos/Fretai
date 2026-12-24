@@ -187,8 +187,8 @@ fretai:
     aviso-vencimento-dias: 30
     aviso-vencimento-cron: "0 0 9 * * *"
   frete:
-    # Percentual somado ao valor oferecido quando a coleta cai em feriado nacional (20 = 20%).
-    adicional-feriado-percentual: 20
+    # Percentual somado ao valor oferecido quando a coleta cai em feriado nacional (13.5 = 13,5%).
+    adicional-feriado-percentual: 13.5
   # Conferência facial do motorista. fake (padrão) aprova sem modelo; uniface usa o serviço de servicos/rosto.
   rosto:
     provedor: ${FRETAI_ROSTO_PROVEDOR:fake}

@@ -6,10 +6,11 @@ import { useGSAP } from '@gsap/react'
 import { Link } from 'react-router-dom'
 import type { Endereco, Pagamento, PerfilEmpresa, Preco } from '../api/tipos'
 import { Reputacao } from '../components/CardFrete'
-import { ChipPiso, MedidorGarantia, SeloGarantido, Valor } from '../components/Dinheiro'
+import { ChipPiso, SeloGarantido, Valor } from '../components/Dinheiro'
+import { Estrada } from '../components/Estrada'
 import { Marca } from '../components/Marca'
-import { RotaLinha } from '../components/RotaLinha'
 import { Indicador } from '../components/ui'
+import type { FreteNaEstrada } from '../estrada'
 import { porKm } from '../formato'
 import { transicao } from '../movimento'
 import { useTitulo } from '../useTitulo'
@@ -24,9 +25,14 @@ const lugar = (cidade: string, uf: string): Endereco => ({
   cep: '', logradouro: null, numero: null, complemento: null, bairro: null, cidade, uf,
   pontoReferencia: null, enderecoCompleto: `${cidade}/${uf}`, latitude: null, longitude: null,
 })
+const CARRETA = { tipo: 'CARRETA', carroceria: 'SIDER' }
+const freteDeExemplo = (f: Pick<FreteNaEstrada, 'id' | 'status' | 'coleta' | 'entrega' | 'distanciaKm'>): FreteNaEstrada => ({
+  ...f, distanciaEstimada: false, valorAcordado: null, dataColeta: null, prazoEntrega: null, categoriaVeiculo: null, veiculo: null,
+  empresa: { id: 'exemplo', razaoSocial: '', nomeFantasia: null, tipo: 'EMBARCADOR' }, veiculosAceitos: [CARRETA.tipo], carroceriasAceitas: [CARRETA.carroceria],
+})
+const NA_VITRINE = freteDeExemplo({ id: 'exemplo-vitrine', status: 'PUBLICADO', coleta: lugar('Campinas', 'SP'), entrega: lugar('Rio de Janeiro', 'RJ'), distanciaKm: 430 })
+const NA_ESTRADA = freteDeExemplo({ id: 'exemplo-estrada', status: 'EM_TRANSITO', coleta: lugar('Jundiaí', 'SP'), entrega: lugar('Curitiba', 'PR'), distanciaKm: 470 })
 const EXEMPLO = {
-  coleta: lugar('Campinas', 'SP'),
-  entrega: lugar('Rio de Janeiro', 'RJ'),
   km: 430,
   valor: 4850,
   preco: { pisoMinimo: 3920, eixosConsiderados: 5, coeficientesDeExemplo: true, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: null } satisfies Preco,
@@ -58,15 +64,15 @@ const CHAMADA: Record<Publico, { titulo: string; texto: string; acao: string }> 
 const ETAPAS = [
   { marco: 'km 0', titulo: 'Aceite', texto: 'A empresa paga o frete inteiro por Pix. O dinheiro fica guardado, fora do alcance dela.' },
   { marco: 'saída', titulo: 'Adiantamento', texto: 'Quando você sai com a carga, a parte combinada de adiantamento cai na sua conta.' },
-  { marco: 'entrega', titulo: 'Saldo', texto: 'Na entrega você registra o canhoto: foto, assinatura na tela e GPS a até 500 m do destino. Passado o prazo para o recebedor contestar, o saldo cai.' },
+  { marco: 'entrega', titulo: 'Saldo', texto: 'Na entrega você registra o canhoto: foto, assinatura na tela e GPS a até 500 m do destino. Passado o prazo de contestação, o saldo cai.' },
 ]
 
 const PERGUNTAS = [
   { p: 'E se a empresa não pagar o saldo?', r: 'O frete inteiro já foi pago por Pix no aceite e fica retido. O saldo sai desse dinheiro guardado, não do bolso da empresa no fim da viagem.' },
-  { p: 'Quando eu recebo?', r: 'O adiantamento cai quando você sai com a carga. O saldo cai depois do canhoto, passado o prazo para o recebedor contestar.' },
-  { p: 'O que é o piso da ANTT?', r: 'É o valor mínimo de frete definido pela Lei 13.703/2018. O Fretaí calcula o piso de cada frete e avisa quando a oferta está abaixo dele.' },
-  { p: 'Quem vê meus documentos?', r: 'Só a empresa que aceitou você naquele frete, por um link que expira. Fica registrado quem abriu.' },
-  { p: 'E se o recebedor discordar da entrega?', r: 'Ele recebe um código por WhatsApp e pode contestar. Enquanto a contestação é analisada, o saldo fica parado.',
+  { p: 'Quando eu recebo?', r: 'O adiantamento cai quando você sai com a carga. O saldo cai depois do canhoto, passado o prazo de contestação. Contestação ou ocorrência aberta segura o saldo até a análise.' },
+  { p: 'O que é o piso da ANTT?', r: 'É o valor mínimo de frete definido pela Lei 13.703/2018. O Fretaí calcula o piso dos fretes de empresa e não deixa publicar nem fechar por menos.' },
+  { p: 'Quem vê meus documentos?', r: 'Quem contratou você naquele frete, por um link que expira, e o suporte do Fretaí, que confere os documentos. Fica registrado quem abriu.' },
+  { p: 'E se alguém discordar da entrega?', r: 'Quem contratou contesta no app, e um código por WhatsApp permite contestar sem conta. Enquanto a contestação é analisada, o saldo fica parado.',
     link: { para: '/contestar', texto: 'Contestar uma entrega' } },
 ]
 
@@ -74,25 +80,25 @@ export function Inicio() {
   useTitulo('Frete com pagamento garantido')
   const [publico, setPublico] = useState<Publico>('motorista')
   const chamada = CHAMADA[publico]
-  const estrada = useRef<HTMLElement>(null)
+  const paradas = useRef<HTMLElement>(null)
 
   /* A assinatura na página pública: a pista se desenha conforme a rolagem (scrub), e cada etapa acende
      quando a pista chega nela. Com movimento reduzido o GSAP não registra nada e a pista fica inteira. */
   useGSAP(() => {
     const mm = gsap.matchMedia()
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.fromTo('.estrada__etapas', { '--trajeto': '100%' }, {
+      gsap.fromTo('.paradas__etapas', { '--trajeto': '100%' }, {
         '--trajeto': '0%', ease: 'none',
-        scrollTrigger: { trigger: '.estrada__etapas', start: 'top 75%', end: 'bottom 55%', scrub: true },
+        scrollTrigger: { trigger: '.paradas__etapas', start: 'top 75%', end: 'bottom 55%', scrub: true },
       })
-      gsap.utils.toArray<HTMLElement>('.estrada__etapa').forEach((el) => {
+      gsap.utils.toArray<HTMLElement>('.paradas__etapa').forEach((el) => {
         gsap.from(el, {
           opacity: 0.25, x: 12, duration: 0.4, ease: 'power2.out',
           scrollTrigger: { trigger: el, start: 'top 65%', toggleActions: 'play none none reverse' },
         })
       })
     })
-  }, { scope: estrada })
+  }, { scope: paradas })
 
   return (
     <div className="inicio">
@@ -133,7 +139,6 @@ export function Inicio() {
               <motion.article key="frete" className="inicio__cartao inicio__exemplo" aria-label="Exemplo de frete"
                 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={transicao}>
                 <p className="inicio__rotulo">Exemplo de frete</p>
-                <RotaLinha coleta={EXEMPLO.coleta} entrega={EXEMPLO.entrega} distanciaKm={EXEMPLO.km} grande />
                 <div className="inicio__dinheiro">
                   <Valor valor={EXEMPLO.valor} tamanho="grande" />
                   <span className="inicio__porkm">R$&nbsp;{porKm(EXEMPLO.valor, EXEMPLO.km)}/km</span>
@@ -141,27 +146,27 @@ export function Inicio() {
                 <ChipPiso preco={EXEMPLO.preco} valor={EXEMPLO.valor} />
                 <SeloGarantido />
                 <Reputacao nome={EXEMPLO.perfil.nomeFantasia ?? ''} perfil={EXEMPLO.perfil} />
+                <Estrada frete={NA_VITRINE} eventos={[]} pagamento={null} visao="motorista" veiculo={CARRETA} embutida />
               </motion.article>
             ) : (
               <motion.article key="pagamento" className="inicio__cartao inicio__exemplo" aria-label="Exemplo de pagamento acompanhado"
                 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={transicao}>
                 <p className="inicio__rotulo">Exemplo de pagamento</p>
-                <RotaLinha coleta={lugar('Jundiaí', 'SP')} entrega={lugar('Curitiba', 'PR')} distanciaKm={470} grande />
-                <MedidorGarantia pagamento={EXEMPLO.pagamento} />
                 <p className="inicio__nota">O saldo de R$&nbsp;3.060 sai quando o motorista registrar o canhoto no destino.</p>
+                <Estrada frete={NA_ESTRADA} eventos={[]} pagamento={EXEMPLO.pagamento} visao="contratante" embutida />
               </motion.article>
             )}
           </AnimatePresence>
         </section>
 
-        <section id="como-funciona" ref={estrada} className="inicio__secao estrada" aria-labelledby="estrada-titulo">
-          <h2 id="estrada-titulo" className="inicio__h2">Como o dinheiro anda</h2>
+        <section id="como-funciona" ref={paradas} className="inicio__secao paradas" aria-labelledby="paradas-titulo">
+          <h2 id="paradas-titulo" className="inicio__h2">Como o dinheiro anda</h2>
           <p className="inicio__sub">Três paradas, do aceite à entrega. Em cada uma você sabe onde está o dinheiro.</p>
-          <ol className="estrada__etapas">
+          <ol className="paradas__etapas">
             {ETAPAS.map((e) => (
-              <li key={e.marco} className="estrada__etapa">
-                <span className="estrada__marco">{e.marco}</span>
-                <h3 className="estrada__titulo">{e.titulo}</h3>
+              <li key={e.marco} className="paradas__etapa">
+                <span className="paradas__marco">{e.marco}</span>
+                <h3 className="paradas__titulo">{e.titulo}</h3>
                 <p>{e.texto}</p>
               </li>
             ))}
@@ -172,9 +177,9 @@ export function Inicio() {
           <h2 id="protecao-titulo" className="inicio__h2">O que o Fretaí confere por você</h2>
           <ul className="inicio__protecoes">
             <li className="inicio__cartao">
-              <h3 className="inicio__h3">Piso da ANTT em todo frete</h3>
-              <p>Você vê o mínimo da lei ao lado do valor. Abaixo dele, aparece o aviso.</p>
-              <ChipPiso preco={{ ...EXEMPLO.preco, abaixoDoPiso: true }} valor={2100} />
+              <h3 className="inicio__h3">Piso da ANTT conferido</h3>
+              <p>Nos fretes de empresa, você vê o mínimo da lei ao lado do valor. Abaixo dele, o frete não publica nem fecha.</p>
+              <ChipPiso preco={EXEMPLO.preco} valor={EXEMPLO.valor} />
             </li>
             <li className="inicio__cartao">
               <h3 className="inicio__h3">Alerta de valor alto demais</h3>

@@ -5,9 +5,9 @@ import type { Transition, Variants } from 'motion/react'
  * Por isso os números abaixo espelham tokens.css (--dur-media, --dur-rota, --curva);
  * mudar lá exige mudar aqui.
  *
- * Regra: movimento só onde ele conta algo. A pista "abre" da origem ao destino (a assinatura),
- * o indicador do que está escolhido desliza até a nova escolha, listas chegam em ordem e o
- * medidor enche na ordem do dinheiro. Nada pisca, nada fica em loop, número não "conta".
+ * Regra: movimento só onde ele conta algo. O caminhão anda quando o frete muda de etapa (a assinatura),
+ * a pista das listas "abre" da origem ao destino, o indicador do que está escolhido desliza até a nova
+ * escolha e as listas chegam em ordem. Nada pisca, nada fica em loop, número não "conta".
  */
 export const DUR_MEDIA = 0.25
 export const DUR_ROTA = 0.6

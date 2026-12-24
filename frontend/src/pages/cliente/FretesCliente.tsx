@@ -3,11 +3,14 @@ import { Link } from 'react-router-dom'
 import { api } from '../../api/cliente'
 import type { Avaliacao, Eu, Frete, Pagamento, Pagina, Proposta, TipoCarga } from '../../api/tipos'
 import { ouNulo, type Recurso, useRecurso } from '../../api/useRecurso'
+import { CenaVazia } from '../../components/Estrada'
 import { RotaLinha } from '../../components/RotaLinha'
 import { nomeDaPonta } from '../../ponta'
 import { ErroCarga, Esqueleto, Vazio } from '../../components/ui'
 import { CATEGORIAS, TIPOS_CARGA, diaDaSemana, diaMes, horaMinuto } from '../../formato'
 import { Valor } from '../../components/Dinheiro'
+import { Icone } from '../../icones/Icone'
+import type { NomeIcone } from '../../icones/tracos'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 
@@ -16,17 +19,13 @@ type Linha = { frete: Frete; abertas: number | null; pago: boolean }
 
 const ENCERRADO = (f: Frete) => f.status === 'PAGO' || f.status === 'CANCELADO'
 
-/** Os quatro atalhos do canvas, com o ícone de traço de cada um. */
-const ATALHOS: { tipo: TipoCarga; icone: React.ReactNode }[] = [
-  { tipo: 'MUDANCA', icone: <><path d="M3.5 8.5L12 4l8.5 4.5v9L12 22l-8.5-4.5z" /><path d="M3.5 8.5L12 13l8.5-4.5M12 13v9" /></> },
-  { tipo: 'MOVEIS', icone: <><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3" /><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z" /><path d="M5 18v2M19 18v2" /></> },
-  { tipo: 'CAIXAS', icone: <><rect x="3" y="12" width="8" height="8" rx="1" /><rect x="13" y="12" width="8" height="8" rx="1" /><rect x="8" y="4" width="8" height="8" rx="1" /></> },
-  { tipo: 'OBRA', icone: <><rect x="3" y="5" width="18" height="14" rx="1" /><path d="M3 9.7h18M3 14.3h18M9 5v4.7M15 9.7v4.6M9 14.3V19" /></> },
+/** Os quatro atalhos do canvas, com o ícone de cada um. */
+const ATALHOS: { tipo: TipoCarga; icone: NomeIcone }[] = [
+  { tipo: 'MUDANCA', icone: 'pacote' },
+  { tipo: 'MOVEIS', icone: 'sofa' },
+  { tipo: 'CAIXAS', icone: 'caixas' },
+  { tipo: 'OBRA', icone: 'parede' },
 ]
-
-const Icone = ({ children, className = 'icone-traco' }: { children: React.ReactNode; className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" aria-hidden="true">{children}</svg>
-)
 
 /** O nome do frete: o tipo de carga que a pessoa marcou; sem ele, o começo da descrição. */
 function tituloDoFrete(f: Frete) {
@@ -97,7 +96,7 @@ export function FretesCliente() {
           <div className="inicio-c__atalhos">
             {ATALHOS.map((a) => (
               <Link key={a.tipo} to={`/cliente/fretes/novo?tipo=${a.tipo}`} className="inicio-c__atalho">
-                <Icone>{a.icone}</Icone>
+                <Icone nome={a.icone} />
                 <strong>{TIPOS_CARGA[a.tipo]}</strong>
               </Link>
             ))}
@@ -112,7 +111,7 @@ export function FretesCliente() {
       </div>
 
       {estado.fase === 'pronto' && linhas.length === 0 && (
-        <Vazio titulo="Você ainda não pediu nenhum frete." acao={<Link to="/cliente/fretes/novo" className="botao botao--primario">Pedir frete</Link>}>
+        <Vazio titulo="Você ainda não pediu nenhum frete." cena={<CenaVazia coleta="casa" entrega="casa" />} acao={<Link to="/cliente/fretes/novo" className="botao botao--primario">Pedir frete</Link>}>
           Você diz de onde, para onde e o que vai. Motoristas perto da coleta recebem o aviso, e você escolhe com quem fechar.
         </Vazio>
       )}
@@ -187,7 +186,7 @@ function Anterior({ frete: f }: { frete: Frete }) {
         <span className="anterior__data">{data}</span>
         <strong className="anterior__valor">{valor != null ? <Valor valor={valor} /> : 'A combinar'}</strong>
         <span className={pago ? 'anterior__situacao anterior__situacao--pago' : 'anterior__situacao'}>{pago ? 'Pago ao motorista' : 'Cancelado'}</span>
-        <Icone className="icone-traco anterior__seta"><path d="M6 9l6 6 6-6" /></Icone>
+        <Icone nome="abrir" className="anterior__seta" />
       </button>
       {aberto && <DetalheDoAnterior f={f} id={detalhe} pago={pago} avaliacoes={avaliacoes} />}
     </li>

@@ -7,10 +7,10 @@ import { Avaliar } from '../../../components/Avaliar'
 import { CabecalhoPagina } from '../../../components/CabecalhoPagina'
 import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
 import { EvidenciaCanhoto } from '../../../components/EvidenciaCanhoto'
-import { RotaLinha } from '../../../components/RotaLinha'
-import { Aviso, Marcos } from '../../../components/ui'
+import { Estrada } from '../../../components/Estrada'
+import { Aviso } from '../../../components/ui'
 import { LiberarSaida } from '../../../components/LiberarSaida'
-import { dataHora, diaDaSemana, diaMes, reais, reaisCentavos } from '../../../formato'
+import { dataHora, diaDaSemana, reais, reaisCentavos } from '../../../formato'
 import { useComputador } from '../../../largura'
 import { linkWhatsApp } from '../../../whatsapp'
 import type { DadosFrete } from './dados'
@@ -96,7 +96,7 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
 
       <div className="frete-c__colunas">
         <div className="frete-c__principal">
-          <EtapaDoFrete c={c} frete={frete} eventos={eventos} computador={computador} />
+          <EtapaDoFrete c={c} frete={frete} eventos={eventos} pagamento={dados.pagamento} />
 
           <LiberarSaida frete={frete} aoMudar={recarregar} className="frete-c__cartao" />
 
@@ -134,21 +134,20 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
   )
 }
 
-/** A etapa no alto: o rótulo, o título e o texto; cancelado, os caminhos de volta; senão, os marcos. */
-function EtapaDoFrete({ c, frete, eventos, computador }: { c: ReturnType<typeof cabecalho>; frete: Frete; eventos: EventoFrete[]; computador: boolean }) {
+/** A etapa no alto: o rótulo, o título, o texto e a estrada; cancelado, também os caminhos de volta. */
+function EtapaDoFrete({ c, frete, eventos, pagamento }: { c: ReturnType<typeof cabecalho>; frete: Frete; eventos: EventoFrete[]; pagamento: Pagamento | null }) {
   return (
     <section className="frete-c__cartao" aria-labelledby="t-status">
       <span className={`frete-c__estado frete-c__estado--${c.tom}`}><span className="andamento__ponto" aria-hidden="true" />{c.rotulo}</span>
       <h2 id="t-status">{c.titulo}</h2>
       <p className="frete-c__texto">{c.texto}</p>
-      {frete.status === 'CANCELADO' ? (
+      {frete.status === 'CANCELADO' && (
         <div className="frete-c__acoes">
           <Link to="/cliente/fretes/novo" className="botao botao--primario">Fazer outro pedido</Link>
           <Link to="/cliente" className="botao botao--secundario">Voltar ao início</Link>
         </div>
-      ) : (
-        <Marcos status={frete.status} eventos={eventos} visao="contratante" orientacao={computador ? 'horizontal' : 'vertical'} />
       )}
+      <Estrada frete={frete} eventos={eventos} pagamento={pagamento} visao="contratante" porBairro embutida />
     </section>
   )
 }
@@ -162,16 +161,15 @@ function CodigoDeQuemRecebe({ nomeDestinatario }: { nomeDestinatario: string }) 
   )
 }
 
-/** A coluna do lado: o motorista, a rota, o dinheiro, o WhatsApp e, antes da saída, cancelar. */
+/** A coluna do lado: o motorista, o total, o WhatsApp e, antes da saída, cancelar. */
 function ResumoDoFrete({ frete, nome, perfil, contato, valor, ativo, abrirCancelar }: {
   frete: Frete; nome: string; perfil: Recurso<PerfilMotorista | null>; contato: Recurso<Contato | null>; valor: number | null; ativo: boolean; abrirCancelar: () => void
 }) {
   const quem = frete.motorista
   return (
-    <aside className="frete-c__resumo" aria-label="Motorista e rota">
+    <aside className="frete-c__resumo" aria-label="Motorista e pagamento">
       {quem && <Motorista nome={quem.nome} perfil={perfil.fase === 'pronto' ? perfil.dados ?? undefined : undefined} veiculo={frete.veiculo} />}
-      <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} pontas="bairro-cidade" empilhada />
-      {valor != null && <DinheiroDoFrete frete={frete} valor={valor} />}
+      {valor != null && <TotalDoFrete valor={valor} />}
       {ativo && <ZapDoMotorista contato={contato} nome={nome} />}
       {frete.status === 'ACEITO' && (
         <div className="frete-c__cancelar-bloco">
@@ -183,13 +181,9 @@ function ResumoDoFrete({ frete, nome, perfil, contato, valor, ativo, abrirCancel
   )
 }
 
-function DinheiroDoFrete({ frete, valor }: { frete: Frete; valor: number }) {
-  return (
-    <p className="frete-c__dinheiro">
-      <strong>{frete.status === 'PAGO' ? `${brl(valor)} pagos` : `${brl(valor)} guardado`}</strong>
-      <span>{frete.status === 'PAGO' ? (frete.pagoEm ? `em ${diaMes(frete.pagoEm)}` : '') : 'sai depois da entrega'}</span>
-    </p>
-  )
+/** O total. Quanto já saiu e quanto está guardado a estrada diz, parte por parte. */
+function TotalDoFrete({ valor }: { valor: number }) {
+  return <p className="frete-c__dinheiro"><span>Total do frete</span><strong>{brl(valor)}</strong></p>
 }
 
 function ZapDoMotorista({ contato, nome }: { contato: Recurso<Contato | null>; nome: string }) {

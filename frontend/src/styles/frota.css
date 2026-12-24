@@ -1,0 +1,125 @@
+/*
+ * A frota, os lugares, as cargas e os guias de foto (components/Frota.tsx) e a estrada (components/Estrada.tsx).
+ * Os números de stroke-width aqui são decímetros do desenho, não pixels da tela: fazem parte da figura, como as
+ * coordenadas em src/frota. Cor é sempre var(--...), e as da frota (--frota-*) repetem a paleta de tokens.css.
+ */
+.desenho { display: block; width: calc(var(--comprimento) * var(--escala, 1px)); height: auto; overflow: visible; flex: none; }
+.desenho--carga, .desenho--guia { width: 100%; }
+/* O guia ao lado de uma frase: diz o que enquadrar sem empurrar o botão da câmera para fora da tela. */
+.guia-foto { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: var(--esp-3); color: var(--cor-texto-secundario); text-wrap: pretty; }
+
+/* Peças cheias */
+.d-cabine, .d-pessoa { fill: var(--frota-cabine); }
+.d-bau { fill: var(--frota-bau); stroke: var(--frota-traco); stroke-width: 0.7; }
+.d-lona { fill: var(--frota-chassi); stroke: var(--frota-traco); stroke-width: 0.7; }
+.d-vidro { fill: var(--frota-vidro); stroke: var(--frota-vidro); stroke-width: 0.8; stroke-linejoin: round; }
+.d-vidraca { fill: var(--frota-vidro); }
+.d-chassi, .d-miolo { fill: var(--frota-chassi); }
+.d-tanque { fill: var(--frota-vidro); stroke: var(--frota-chassi); stroke-width: 0.6; }
+.d-pneu { fill: var(--frota-pneu); stroke: var(--frota-pneu-borda); stroke-width: 0.7; }
+.d-aro { fill: var(--frota-aro); }
+.d-furo { fill: none; stroke: var(--frota-chassi); }
+.d-farol { fill: var(--frota-farol); }
+.d-trilho, .d-ilhos { fill: var(--frota-traco); }
+.d-vao { fill: var(--frota-vao); stroke: var(--frota-traco); stroke-width: 0.7; }
+.d-carga { fill: var(--frota-carga); stroke: var(--frota-chassi); stroke-width: 0.6; }
+.d-parede { fill: var(--frota-parede); stroke: var(--frota-traco); stroke-width: 0.7; }
+.d-portao { fill: var(--frota-portao); stroke: var(--frota-traco); stroke-width: 0.7; }
+.d-base { fill: var(--frota-base); }
+
+/* Traços */
+.d-linha, .d-friso, .d-vinco, .d-braco, .d-protecao, .d-refletivo { fill: none; stroke: var(--frota-traco); stroke-width: 0.5; stroke-linecap: round; }
+.d-linha { opacity: 0.62; }
+.d-friso { stroke-width: 0.8; }
+.d-vinco { stroke: var(--frota-vinco); stroke-width: 0.6; }
+.d-braco { stroke: var(--frota-chassi); stroke-width: 2; stroke-linejoin: round; }
+.d-protecao { stroke: var(--frota-chassi); stroke-width: 1; }
+.d-refletivo { stroke: var(--frota-bau); stroke-width: 1.1; stroke-dasharray: 4 3; stroke-linecap: butt; opacity: 0.8; }
+
+/* Peças que se mexem. A roda gira com o caminho andado (--andado, de 0 a 1), quatro voltas da coleta à entrega. */
+.d-roda { transform-box: fill-box; transform-origin: center; transform: rotate(calc(var(--andado, 0) * 1440deg)); }
+.d-cortina { transform-box: fill-box; transform-origin: 100% 50%; transition: transform var(--dur-rota) var(--curva); }
+.d-mercadoria { transition: opacity var(--dur-media) var(--curva); }
+.desenho--aberto .d-cortina { transform: scaleX(0.07); }
+.desenho--vazio .d-mercadoria { opacity: 0; }
+
+/* Miniatura (lista de fretes): some o que viraria sujeira e o contorno engrossa para compensar a redução. */
+.desenho--mini .d-linha, .desenho--mini .d-friso, .desenho--mini .d-vinco, .desenho--mini .d-refletivo, .desenho--mini .d-ilhos { display: none; }
+.desenho--mini .d-bau { fill: var(--frota-bau-mini); stroke: var(--frota-vinco); stroke-width: 1.1; }
+
+/* Guia de foto: um visor escuro nos dois temas, como a câmera que abre em seguida. */
+.d-visor { fill: var(--visor-fundo); }
+.d-papel { fill: var(--visor-papel); stroke: var(--visor-traco); stroke-width: 1.2; }
+.d-dobra, .d-ombros, .d-texto, .d-assinatura, .d-canto { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.d-dobra { stroke: var(--visor-apoio); stroke-width: 1; stroke-dasharray: 3 2.4; stroke-linecap: butt; }
+.d-ombros { stroke: var(--visor-traco); stroke-width: 1.2; }
+.d-texto { stroke: var(--visor-texto); stroke-width: 1.8; }
+.d-qr { fill: var(--visor-apoio); }
+.d-retrato { fill: var(--visor-retrato); }
+.d-assinatura { stroke: var(--visor-traco); stroke-width: 1.3; }
+.d-canto { stroke: var(--visor-traco); stroke-width: 2; }
+
+/* ---------- a estrada (assinatura) ----------
+   Cidades em cima, a cena com o caminhão no meio, e o asfalto com a faixa e o dinheiro embaixo. --andado (0 na
+   coleta, 0,5 na estrada, 1 na entrega) leva junto o caminhão, as rodas e o trecho aceso da faixa. */
+.estrada {
+  --escala: clamp(var(--estrada-escala-min), 0.21cqi, var(--estrada-escala-max));
+  --margem: var(--recuo-cartao);
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-cartao);
+}
+.estrada__corpo { display: grid; }
+.estrada__pontas { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: var(--esp-3); padding: var(--esp-4) var(--margem) var(--esp-3); }
+.estrada__ponta { display: grid; gap: var(--esp-1); min-width: 0; }
+.estrada__ponta--entrega { text-align: right; }
+.estrada__cidade { font-family: var(--fonte-placa); font-weight: var(--peso-placa); font-size: var(--tam-secao); line-height: var(--altura-titulo); overflow-wrap: break-word; }
+.estrada__uf { color: var(--cor-texto-secundario); font-family: var(--fonte-texto); font-size: var(--tam-detalhe); font-weight: var(--peso-medio); white-space: nowrap; }
+.estrada__quando, .estrada__km { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); font-variant-numeric: tabular-nums; }
+.estrada__km { padding-top: var(--esp-1); white-space: nowrap; }
+
+.estrada__cena { position: relative; overflow: hidden; height: calc(84 * var(--escala)); }
+.estrada__cena > * { position: absolute; bottom: 0; }
+.estrada__lugar--coleta { left: var(--margem); }
+.estrada__lugar--entrega { right: var(--margem); transform: scaleX(-1); }
+.estrada__cena > .desenho--veiculo { left: calc(var(--margem) + (100% - 2 * var(--margem) - var(--comprimento) * var(--escala)) * var(--andado, 0)); }
+
+.estrada__asfalto { display: grid; gap: var(--esp-4); padding: var(--esp-4) var(--margem); border-top: var(--borda-forte) solid var(--cor-acostamento); background: var(--cor-asfalto); color: var(--asfalto-texto); }
+/* A faixa inteira apagada e, por cima, o trecho já andado. O mesmo tracejado da pista em miniatura. */
+.estrada__faixa { position: relative; height: var(--faixa-espessura); }
+.estrada__faixa::before, .estrada__faixa::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 100%;
+  background: repeating-linear-gradient(90deg, var(--cor-faixa) 0 var(--faixa-traco), transparent var(--faixa-traco) calc(var(--faixa-traco) * 2));
+}
+.estrada__faixa::before { opacity: var(--opac-faixa-apagada); }
+.estrada__faixa::after { width: calc(var(--andado, 0) * 100%); }
+.estrada__dinheiro { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--esp-3) var(--esp-6); }
+.estrada__parte { display: grid; align-content: start; gap: var(--esp-1); min-width: 0; }
+.estrada__parte dt { font-size: var(--tam-detalhe); }
+.estrada__parte dd { display: grid; gap: var(--esp-1); }
+.estrada__parte:last-child:not(:first-child) { text-align: right; justify-items: end; }
+.estrada .valor { font-size: var(--tam-secao); }
+.estrada .valor__moeda { color: var(--asfalto-secundario); }
+/* O ícone anda com a primeira palavra: solto num flex, ele ficava longe do texto na coluna da direita. */
+.estrada__situacao { font-size: var(--tam-detalhe); font-weight: var(--peso-forte); text-wrap: balance; }
+.estrada__situacao svg { display: inline-block; width: 1em; height: 1em; margin-right: var(--esp-1); vertical-align: -0.12em; fill: currentColor; }
+.estrada__situacao--garantido { color: var(--asfalto-garantido); }
+.estrada__situacao--alerta { color: var(--asfalto-alerta); }
+.estrada__situacao--neutro { color: var(--asfalto-secundario); }
+
+/* Duas colunas de dinheiro sempre cabem lado a lado: cada uma pode quebrar a frase na metade dela. */
+.estrada__dinheiro > .estrada__parte { flex: 1 1 0; }
+
+/* Dentro de um cartão que já tem fundo e sombra: a estrada encosta nas bordas e o asfalto vira a base dele. */
+.estrada--embutida { margin: 0 calc(var(--recuo-cartao) * -1) calc(var(--recuo-cartao) * -1); border-radius: 0 0 var(--raio-cartao) var(--raio-cartao); background: none; box-shadow: none; }
+.estrada--embutida .estrada__pontas { padding-top: 0; }
+/* Tela vazia: um pedaço da mesma estrada, sem cidade nem dinheiro. */
+.cena-vazia {
+  --escala: clamp(var(--estrada-escala-min), 0.21cqi, var(--estrada-escala-max));
+  --margem: var(--esp-4);
+  container-type: inline-size; overflow: hidden; width: 100%; max-width: var(--largura-formulario); margin-bottom: var(--esp-2);
+}
+.cena-vazia__asfalto { padding: var(--esp-2) var(--margem); border-top: var(--borda-forte) solid var(--cor-acostamento); border-radius: 0 0 var(--raio-campo) var(--raio-campo); background: var(--cor-asfalto); }
+@media (min-width: 900px) { .estrada__cidade, .estrada .valor { font-size: var(--tam-titulo); } }

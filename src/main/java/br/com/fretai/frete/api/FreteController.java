@@ -2,6 +2,7 @@ package br.com.fretai.frete.api;
 
 import br.com.fretai.frete.application.BuscaFreteService;
 import br.com.fretai.frete.application.FreteService;
+import br.com.fretai.frete.application.PreviaFreteService;
 import br.com.fretai.frete.application.PublicacaoFreteService;
 import br.com.fretai.frete.application.dto.AceiteRequest;
 import br.com.fretai.frete.application.dto.BuscaFreteRequest;
@@ -10,6 +11,8 @@ import br.com.fretai.frete.application.dto.ContatoResponse;
 import br.com.fretai.frete.application.dto.EventoFreteResponse;
 import br.com.fretai.frete.application.dto.FreteEncontradoResponse;
 import br.com.fretai.frete.application.dto.FreteResponse;
+import br.com.fretai.frete.application.dto.PreviaFreteRequest;
+import br.com.fretai.frete.application.dto.PreviaFreteResponse;
 import br.com.fretai.frete.application.dto.PublicarFreteRequest;
 import br.com.fretai.frete.application.dto.SolicitarFreteRequest;
 import br.com.fretai.frete.domain.StatusFrete;
@@ -44,12 +47,14 @@ public class FreteController {
     private final FreteService freteService;
     private final PublicacaoFreteService publicacaoFreteService;
     private final BuscaFreteService buscaFreteService;
+    private final PreviaFreteService previaFreteService;
 
     public FreteController(FreteService freteService, PublicacaoFreteService publicacaoFreteService,
-                           BuscaFreteService buscaFreteService) {
+                           BuscaFreteService buscaFreteService, PreviaFreteService previaFreteService) {
         this.freteService = freteService;
         this.publicacaoFreteService = publicacaoFreteService;
         this.buscaFreteService = buscaFreteService;
+        this.previaFreteService = previaFreteService;
     }
 
     /** Frete pontual de cliente pessoa física. */
@@ -68,6 +73,13 @@ public class FreteController {
                                                   @AuthenticationPrincipal UsuarioLogado quem) {
         FreteResponse frete = publicacaoFreteService.publicar(empresaId, request, quem);
         return ResponseEntity.created(URI.create("/api/fretes/" + frete.id())).body(frete);
+    }
+
+    /** Rota, distância e piso ANTT enquanto a empresa preenche o frete. Não grava nada. */
+    @GetMapping("/empresa/{empresaId}/previa")
+    @PreAuthorize("principal.representaOuAdmin(#empresaId)")
+    public PreviaFreteResponse previa(@PathVariable UUID empresaId, @Valid PreviaFreteRequest request) {
+        return previaFreteService.calcular(request);
     }
 
     @GetMapping("/empresa/{empresaId}")

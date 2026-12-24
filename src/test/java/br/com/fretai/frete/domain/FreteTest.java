@@ -131,7 +131,7 @@ class FreteTest {
     class FeriadoEDomingo {
 
         private final LocalDate finados = LocalDate.of(2026, 11, 2);
-        private final BigDecimal vintePorCento = new BigDecimal("20");
+        private final BigDecimal percentual = new BigDecimal("13.5");
 
         @Test
         @DisplayName("Dia comum: sem adicional, total = valor oferecido")
@@ -151,32 +151,32 @@ class FreteTest {
         }
 
         @Test
-        @DisplayName("Feriado soma 20%: R$ 1.500,00 → R$ 300,00 de adicional, R$ 1.800,00 no total")
+        @DisplayName("Feriado soma 13,5%: R$ 1.500,00 → R$ 202,50 de adicional, R$ 1.702,50 no total")
         void feriadoSomaAdicional() {
             Frete noFeriado = Fixtures.fretePendente(finados, new BigDecimal("1500.00"));
-            noFeriado.registrarFeriado("Finados", vintePorCento);
+            noFeriado.registrarFeriado("Finados", percentual);
 
             assertTrue(noFeriado.isFeriado());
             assertEquals("Finados", noFeriado.getNomeFeriado());
-            assertEquals(new BigDecimal("300.00"), noFeriado.getAdicionalFeriado());
-            assertEquals(new BigDecimal("1800.00"), noFeriado.getValorTotal());
+            assertEquals(new BigDecimal("202.50"), noFeriado.getAdicionalFeriado());
+            assertEquals(new BigDecimal("1702.50"), noFeriado.getValorTotal());
         }
 
         @Test
         @DisplayName("Adicional é arredondado para o centavo mais próximo")
         void arredondaCentavos() {
             Frete noFeriado = Fixtures.fretePendente(finados, new BigDecimal("99.99"));
-            noFeriado.registrarFeriado("Finados", vintePorCento);
+            noFeriado.registrarFeriado("Finados", percentual);
 
-            assertEquals(new BigDecimal("20.00"), noFeriado.getAdicionalFeriado());
-            assertEquals(new BigDecimal("119.99"), noFeriado.getValorTotal());
+            assertEquals(new BigDecimal("13.50"), noFeriado.getAdicionalFeriado());
+            assertEquals(new BigDecimal("113.49"), noFeriado.getValorTotal());
         }
 
         @Test
         @DisplayName("Motorista que não aceita feriado não pode pegar frete de feriado")
         void motoristaQueNaoAceitaFeriado() {
             Frete noFeriado = Fixtures.fretePendente(finados, new BigDecimal("180.00"));
-            noFeriado.registrarFeriado("Finados", vintePorCento);
+            noFeriado.registrarFeriado("Finados", percentual);
             motorista.definirAceitaFeriado(false);
 
             RegraNegocioException erro = assertThrows(RegraNegocioException.class, () -> noFeriado.aceitarPeloValorAnunciado(motorista, null, AUTOR));
@@ -196,7 +196,7 @@ class FreteTest {
         @DisplayName("Depois de aceito, o feriado (e o preço) não muda mais")
         void naoRegistraFeriadoDepoisDeAceito() {
             frete.aceitarPeloValorAnunciado(motorista, null, AUTOR);
-            assertThrows(IllegalStateException.class, () -> frete.registrarFeriado("Finados", vintePorCento));
+            assertThrows(IllegalStateException.class, () -> frete.registrarFeriado("Finados", percentual));
         }
     }
 

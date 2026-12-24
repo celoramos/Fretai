@@ -10,11 +10,13 @@ import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 import { FimDoFormulario, GrupoCaminhao, GrupoCarga, GrupoPontas, GrupoQuando, GrupoValor } from './publicar/Grupos'
 import { assinatura, CAMPOS_DESENHADOS, pedidoDe, RASCUNHO_VAZIO, rascunhoDe, type Rascunho } from './publicar/rascunho'
+import { Resumo } from './publicar/Resumo'
+import { usePrevia } from './publicar/usePrevia'
 
 /*
  * Publicar frete: o formulário segue a ordem em que a empresa pensa o frete (de onde para onde, quando,
- * o quê, em que caminhão, por quanto). Cada assunto num cartão. A cidade e a distância saem do CEP, na
- * API; o piso ANTT aparece no detalhe logo depois de publicar, já com a distância calculada.
+ * o quê, em que caminhão, por quanto). Cada assunto num cartão. Ao lado (no celular, logo antes do botão) o
+ * resumo mostra o frete se formando: cidades, distância e piso ANTT, que a API calcula a partir dos CEPs.
  */
 export function PublicarFrete() {
   useTitulo('Publicar frete')
@@ -93,6 +95,8 @@ function FormularioFrete({ inicial, enviar, rotuloEnviar, rotuloEnviando, cancel
   const [enviando, setEnviando] = useState(false)
   const [problema, setProblema] = useState<Problema | null>(null)
   const formulario = useRef<HTMLFormElement>(null)
+  const { conta } = useSessao()
+  const previa = usePrevia(conta?.empresaId, r)
 
   // Mudou alguma coisa desde que abriu: sair por link, voltar, fechar a aba ou recarregar pergunta antes.
   const alterado = assinatura(r) !== base
@@ -136,18 +140,24 @@ function FormularioFrete({ inicial, enviar, rotuloEnviar, rotuloEnviando, cancel
   return (
     <>
       <form ref={formulario} className="publicar__form" onSubmit={salvar} noValidate>
-        <GrupoPontas r={r} muda={muda} erro={erro} />
-        <GrupoQuando r={r} muda={muda} erro={erro} diaAtual={diaAtual} />
-        <GrupoCarga r={r} muda={muda} erro={erro} />
-        <GrupoCaminhao r={r} muda={muda} setR={setR} />
+        <div className="publicar__campos">
+          <GrupoPontas r={r} muda={muda} erro={erro} />
+          <GrupoQuando r={r} muda={muda} erro={erro} diaAtual={diaAtual} />
+          <GrupoCarga r={r} muda={muda} erro={erro} />
+          <GrupoCaminhao r={r} muda={muda} setR={setR} />
 
-        <fieldset className="publicar__grupo cartao">
-          <legend className="publicar__legenda">Na saída</legend>
-          <CaixaRostoNaSaida marcada={r.rosto} aoMudar={muda('rosto')} />
-        </fieldset>
+          <fieldset className="publicar__grupo cartao">
+            <legend className="publicar__legenda">Na saída</legend>
+            <CaixaRostoNaSaida marcada={r.rosto} aoMudar={muda('rosto')} />
+          </fieldset>
 
-        <GrupoValor r={r} muda={muda} erro={erro} />
-        <FimDoFormulario problema={problema} soltos={soltos} enviando={enviando} rotuloEnviar={rotuloEnviar} rotuloEnviando={rotuloEnviando} cancelarPara={cancelarPara} />
+          <GrupoValor r={r} muda={muda} erro={erro} />
+        </div>
+        <div className="publicar__resumo">
+          <Resumo r={r} estado={previa} feriado={diaAtual?.feriado === true} />
+          {previa.fase === 'pronta' && previa.previa.distanciaKm != null && <p className="campo__ajuda">Conta feita pelo CEP. O número do endereço pode mudar a distância em pouca coisa.</p>}
+          <FimDoFormulario problema={problema} soltos={soltos} enviando={enviando} rotuloEnviar={rotuloEnviar} rotuloEnviando={rotuloEnviando} cancelarPara={cancelarPara} />
+        </div>
       </form>
       <SairSemSalvar alterado={alterado && !enviando} />
     </>

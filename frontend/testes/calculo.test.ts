@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { calcularViagem, type Viagem } from '../src/calculo.ts'
+import { calcularViagem, pedidoDoPiso, type Viagem } from '../src/calculo.ts'
 
 /** O caso do canvas: R$ 380 por 22 km, 9 km/l, diesel a R$ 6,19, contando a volta vazio. */
 const canvas: Viagem = { valor: 380, distanciaKm: 22, consumoKmL: 9, dieselLitro: 6.19, pedagio: 0, outros: 0, voltaVazio: true }
@@ -44,5 +44,27 @@ describe('"Esse frete paga a viagem?"', () => {
 
   it('custo extra negativo ou ilegível conta como zero, em vez de baratear a viagem', () => {
     perto(calcularViagem({ ...canvas, pedagio: -50, outros: Number.NaN })?.custo ?? null, 30.26)
+  })
+})
+
+describe('o pedido do piso da ANTT', () => {
+  it('o piso da ANTT não depende do diesel: pede com consumo e diesel neutros, que a API exige acima de zero', () => {
+    assert.deepEqual(pedidoDoPiso({ km: 430, valor: 4850, tipoCarga: 'CARGA_GERAL', eixos: '5' }), {
+      distanciaKm: 430, consumoKmPorLitro: 1, precoDieselLitro: 1, pedagio: null, outrosCustos: null,
+      tipoCargaAntt: 'CARGA_GERAL', numeroEixos: 5, valorOferecido: 4850,
+    })
+  })
+
+  it('valor do frete vazio ou zero não vai no pedido do piso: a API recusa zero', () => {
+    assert.equal(pedidoDoPiso({ km: 430, valor: 0, tipoCarga: 'CARGA_GERAL', eixos: '5' })?.valorOferecido, null)
+    assert.equal(pedidoDoPiso({ km: 430, valor: null, tipoCarga: 'CARGA_GERAL', eixos: '5' })?.valorOferecido, null)
+  })
+
+  it('sem distância, carga ou eixos não há pedido de piso', () => {
+    const inteiro = { km: 430, valor: null, tipoCarga: 'CARGA_GERAL', eixos: '5' }
+    assert.equal(pedidoDoPiso({ ...inteiro, km: null }), null)
+    assert.equal(pedidoDoPiso({ ...inteiro, km: 0 }), null)
+    assert.equal(pedidoDoPiso({ ...inteiro, tipoCarga: '' }), null)
+    assert.equal(pedidoDoPiso({ ...inteiro, eixos: '' }), null)
   })
 })

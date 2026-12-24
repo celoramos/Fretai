@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { motion } from 'motion/react'
-import type { EventoFrete, Problema, StatusFrete } from '../api/tipos'
-import { dataHora, MARCOS, quilometros, STATUS_FRETE, type Tom } from '../formato'
+import type { Problema, StatusFrete } from '../api/tipos'
+import { quilometros, STATUS_FRETE, type Tom } from '../formato'
 import { transicao } from '../movimento'
 
 export function Etiqueta({ tom, children }: { tom: Tom; children: ReactNode }) {
@@ -24,55 +24,6 @@ export function Placa({ placa }: { placa: string }) {
     <span className="placa" aria-label={`Placa ${placa.split('').join(' ')}`}>
       <span aria-hidden="true">{placa}</span>
     </span>
-  )
-}
-
-/**
- * Cada status é um marco de quilômetro numa linha. Os já passados ficam preenchidos;
- * o atual ganha um anel; os próximos ficam só no contorno.
- */
-export function Marcos({
-  status,
-  eventos,
-  visao,
-  orientacao,
-  motivoCancelamento,
-}: {
-  status: StatusFrete
-  eventos: EventoFrete[]
-  visao: 'motorista' | 'contratante'
-  orientacao: 'vertical' | 'horizontal'
-  motivoCancelamento?: string | null
-}) {
-  if (status === 'CANCELADO') {
-    return (
-      <Aviso tom="perigo" titulo="Frete cancelado">
-        {motivoCancelamento ? `Motivo: ${motivoCancelamento}` : 'O frete foi cancelado antes da viagem.'}
-      </Aviso>
-    )
-  }
-  const atual = MARCOS.indexOf(status)
-  // Quem foi direto de PUBLICADO para ACEITO não passou pela negociação: o marco some em vez de ficar "pulado".
-  const passouPorNegociacao = eventos.some((e) => e.para === 'PROPOSTA_ENVIADA') || status === 'PROPOSTA_ENVIADA'
-  const marcos = MARCOS.filter((m) => m !== 'PROPOSTA_ENVIADA' || passouPorNegociacao)
-
-  return (
-    <ol className={`marcos marcos--${orientacao}`}>
-      {marcos.map((m) => {
-        const i = MARCOS.indexOf(m)
-        const fase = i < atual ? 'passado' : i === atual ? 'atual' : 'futuro'
-        const quando = [...eventos].reverse().find((e) => e.para === m)?.ocorridoEm
-        return (
-          <li key={m} className={`marco marco--${fase}`} aria-current={fase === 'atual' ? 'step' : undefined}>
-            <span className="marco__placa" aria-hidden="true" />
-            <span className="marco__texto">
-              <span className="marco__rotulo">{STATUS_FRETE[m][visao]}</span>
-              {quando && <span className="marco__quando">{dataHora(quando)}</span>}
-            </span>
-          </li>
-        )
-      })}
-    </ol>
   )
 }
 
@@ -117,9 +68,11 @@ export function Cartao({ id, titulo, children }: { id: string; titulo: string; c
   )
 }
 
-export function Vazio({ titulo, children, acao }: { titulo: string; children?: ReactNode; acao?: ReactNode }) {
+/** cena: um desenho que mostra o que falta (CenaVazia). Só nas telas principais; fila do administrador vazia é boa notícia, sem desenho. */
+export function Vazio({ titulo, children, acao, cena }: { titulo: string; children?: ReactNode; acao?: ReactNode; cena?: ReactNode }) {
   return (
     <div className="vazio">
+      {cena}
       <p className="vazio__titulo">{titulo}</p>
       {children && <p className="vazio__texto">{children}</p>}
       {acao}

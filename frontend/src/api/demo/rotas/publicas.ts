@@ -2,7 +2,7 @@
 import { lerConta } from '../../cliente'
 import { CREDENCIAL_GOOGLE_DEMO, GOOGLE_DEMO, contas, emailDoLink, guardarConta, tokensDe } from '../contas'
 import { canhotos, codigos, contestar } from '../entrega'
-import { verificarData } from '../regras'
+import { verificarData } from '../calendario'
 import { invalido, json, problema } from '../resposta'
 import type { Rota } from '../roteador'
 import { E1, M1, U_CLIENTE, data } from '../semente'

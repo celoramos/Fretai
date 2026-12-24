@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 import { api, comoProblema } from '../../../api/cliente'
 import type { CategoriaAntt, EnquadramentoFiscal, Habilitacao as Checklist, Motorista } from '../../../api/tipos'
 import { useRecurso } from '../../../api/useRecurso'
@@ -23,6 +24,11 @@ const ENQUADRAMENTOS: { valor: EnquadramentoFiscal; rotulo: string }[] = [
  */
 export function Habilitacao({ motorista, aoMudar }: { motorista: Motorista; aoMudar: () => void }) {
   const [estado, recarregar] = useRecurso(() => api<Checklist>('GET', `/api/motoristas/${motorista.id}/habilitacao`), [motorista.id])
+  const { hash } = useLocation()
+  // Quem chega pelo frete que não pôde fechar cai direto aqui, e não no topo do Perfil.
+  useEffect(() => {
+    if (hash === '#habilitacao' && estado.fase === 'pronto') document.getElementById('t-habilitacao')?.scrollIntoView({ block: 'start' })
+  }, [hash, estado.fase])
   const pendentes = estado.fase === 'pronto' ? estado.dados.requisitos.filter((r) => !r.atendido).length : 0
   return (
     <Bloco id="t-habilitacao" titulo="Habilitação ANTT">

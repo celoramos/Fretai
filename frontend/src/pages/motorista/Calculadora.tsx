@@ -5,9 +5,9 @@ import type { ResultadoCalculo } from '../../api/tipos'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { Valor } from '../../components/Dinheiro'
 import { Aviso, Campo } from '../../components/ui'
-import { calcularViagem } from '../../calculo'
+import { calcularViagem, pedidoDoPiso } from '../../calculo'
 import { guardarCustos, lerCustos, numero } from '../../custosDoMotorista'
-import { CARGAS_ANTT, carga, reais, reaisCentavos } from '../../formato'
+import { CARGAS_ANTT, carga, quilometros, reais, reaisCentavos } from '../../formato'
 import { useComputador } from '../../largura'
 import { useTitulo } from '../../useTitulo'
 
@@ -72,7 +72,7 @@ export function Calculadora() {
           {conta ? (
             <>
               <dl className="pedido__resumo">
-                <div><dt>Diesel ({reais(kmTotal)} km)</dt><dd>R$ {reaisCentavos(conta.diesel)}</dd></div>
+                <div><dt>Diesel ({quilometros(kmTotal)})</dt><dd>R$ {reaisCentavos(conta.diesel)}</dd></div>
                 <div><dt>Pedágio e outros</dt><dd>R$ {reaisCentavos(conta.pedagioEOutros)}</dd></div>
                 <div><dt>Custo da viagem</dt><dd>R$ {reaisCentavos(conta.custo)}</dd></div>
               </dl>
@@ -96,34 +96,32 @@ export function Calculadora() {
         </section>
       </div>
 
-      <PisoAntt km={numero(c.km)} valor={numero(c.valor)} consumo={numero(c.consumo)} diesel={numero(c.diesel)} cargaInicial={params.get('carga') ?? ''} eixosIniciais={params.get('eixos') ?? ''} />
+      <PisoAntt km={numero(c.km)} valor={numero(c.valor)} cargaInicial={params.get('carga') ?? ''} eixosIniciais={params.get('eixos') ?? ''} />
     </div>
   )
 }
 
 /** O piso ANTT, opcional: com o tipo de carga e os eixos, a API diz o mínimo da tabela para a distância. */
-function PisoAntt({ km, valor, consumo, diesel, cargaInicial, eixosIniciais }: {
-  km: number | null; valor: number | null; consumo: number | null; diesel: number | null; cargaInicial: string; eixosIniciais: string
-}) {
+function PisoAntt({ km, valor, cargaInicial, eixosIniciais }: { km: number | null; valor: number | null; cargaInicial: string; eixosIniciais: string }) {
   const [tipoCarga, setTipoCarga] = useState(cargaInicial)
   const [eixos, setEixos] = useState(eixosIniciais)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [r, setR] = useState<ResultadoCalculo | null>(null)
-  const pronto = Boolean(tipoCarga && eixos && km)
+  const [resposta, setResposta] = useState<RespostaDoPiso | null>(null)
+  const pedido = pedidoDoPiso({ km, valor, tipoCarga, eixos })
 
   async function consultar() {
-    if (!pronto) return
+    if (!pedido) return
     setEnviando(true)
     setErro(null)
     try {
-      setR(await api<ResultadoCalculo>('POST', '/api/calculadora/frete', {
-        distanciaKm: km, consumoKmPorLitro: consumo ?? 1, precoDieselLitro: diesel ?? 0, pedagio: null, outrosCustos: null,
-        tipoCargaAntt: tipoCarga, numeroEixos: Number(eixos), valorOferecido: valor,
-      }))
+      const r = await api<ResultadoCalculo>('POST', '/api/calculadora/frete', pedido)
+      setResposta({ r, tipoCarga, eixos })
     } catch (e) {
-      setErro(comoProblema(e).detail)
-      setR(null)
+      // Os campos desta parte não têm onde marcar o erro: a mensagem do campo vai no aviso.
+      const { erros, detail } = comoProblema(e)
+      setErro(Object.values(erros ?? {})[0] ?? detail)
+      setResposta(null)
     } finally {
       setEnviando(false)
     }
@@ -146,18 +144,31 @@ function PisoAntt({ km, valor, consumo, diesel, cargaInicial, eixosIniciais }: {
           </select>
         </Campo>
       </div>
-      <button type="button" className="botao botao--secundario" onClick={consultar} disabled={!pronto || enviando}>{enviando ? 'Consultando…' : 'Ver o piso'}</button>
+      <button type="button" className="botao botao--secundario" onClick={consultar} disabled={!pedido || enviando}>{enviando ? 'Consultando…' : 'Ver o piso'}</button>
       {!km && <p className="frete-c__texto--menor">Coloque a distância lá em cima.</p>}
       {erro && <Aviso tom="perigo" titulo="Não deu para consultar.">{erro}</Aviso>}
-      {r?.piso && (
-        r.abaixoDoPiso ? (
-          <Aviso tom="alerta" titulo={`Abaixo do piso ANTT de R$ ${reais(r.piso.valor)}.`}>
-            {carga(r.piso.tipoCarga)}, {r.piso.numeroEixos} eixos.{r.piso.coeficientesDeExemplo ? ' Calculado com coeficientes de exemplo.' : ''}
-          </Aviso>
-        ) : (
-          <p>Piso ANTT: <strong>R$&nbsp;{reais(r.piso.valor)}</strong> ({carga(r.piso.tipoCarga)}, {r.piso.numeroEixos} eixos){r.piso.coeficientesDeExemplo ? ', calculado com coeficientes de exemplo.' : '.'}</p>
-        )
-      )}
+      {resposta && <ResultadoDoPiso {...resposta} />}
     </details>
+  )
+}
+
+/** A resposta e o que foi perguntado: a pessoa pode trocar a carga na tela sem consultar de novo. */
+interface RespostaDoPiso { r: ResultadoCalculo; tipoCarga: string; eixos: string }
+
+function ResultadoDoPiso({ r: { piso, abaixoDoPiso }, tipoCarga, eixos }: RespostaDoPiso) {
+  // A tabela da ANTT não tem toda combinação: 8 eixos, por exemplo, não existe para carga nenhuma.
+  if (!piso) {
+    return (
+      <Aviso tom="info" titulo="Sem piso para esta carga.">
+        A tabela da ANTT não traz {carga(tipoCarga).toLowerCase()} com {eixos} eixos. Confira os eixos do caminhão.
+      </Aviso>
+    )
+  }
+  return abaixoDoPiso ? (
+    <Aviso tom="alerta" titulo={`Abaixo do piso ANTT de R$ ${reais(piso.valor)}.`}>
+      {carga(piso.tipoCarga)}, {piso.numeroEixos} eixos.{piso.coeficientesDeExemplo ? ' Calculado com coeficientes de exemplo.' : ''}
+    </Aviso>
+  ) : (
+    <p>Piso ANTT: <strong>R$&nbsp;{reais(piso.valor)}</strong> ({carga(piso.tipoCarga)}, {piso.numeroEixos} eixos){piso.coeficientesDeExemplo ? ', calculado com coeficientes de exemplo.' : '.'}</p>
   )
 }

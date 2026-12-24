@@ -12,6 +12,7 @@
  *   cartão claro (#FFFFFF): texto 16.52 · texto-sec 6.13 · garantido 5.38 · alerta 5.18 · perigo 5.46 · info 6.37
  *   cartão escuro (superfície): texto 13.99 · texto-sec 6.76 · garantido 6.76 · alerta 6.80 · info 6.47
  *   ambos  botão primário (fundo sobre texto) 15.8 · faixa/asfalto 8.55 no claro, 12.46 no escuro
+ *   asfalto da estrada (claro / escuro): texto 11.80 / 17.18 · secundário 5.70 / 8.30 · garantido 5.70 / 8.31 · alerta 5.73 / 8.35
  */
 
 :root {
@@ -40,9 +41,40 @@
   --cor-foco: #1F5FAD;
   /* Corpo da carreta da marca (components/Marca.tsx): asfalto no claro, 12.86 sobre o fundo. */
   --cor-marca: var(--cor-asfalto);
-  --cor-neutro-medidor: #E6E4DF;
   /* Acostamento: borda da pista. No claro o asfalto já se separa do fundo (12.86), então some. */
   --cor-acostamento: transparent;
+  /* Texto sobre o asfalto da estrada. O asfalto é escuro nos dois temas, então estas são as cores do tema
+     escuro em ambos: não mudam no bloco de baixo. */
+  --asfalto-texto: #F2F0EA;
+  --asfalto-secundario: #A3A9B5;
+  --asfalto-garantido: #2FBF84;
+  --asfalto-alerta: #FB8C4B;
+  --opac-faixa-apagada: 0.32;   /* o trecho da faixa que o caminhão ainda não andou */
+  /* A frota desenhada (src/frota): só valores que já estão nesta paleta. São figura, não texto: o que se lê no
+     desenho é sempre escrito ao lado. */
+  --frota-cabine: #2A2F38;
+  --frota-bau: #FFFFFF;
+  --frota-bau-mini: #FFFFFF;
+  --frota-traco: #8A8F98;
+  --frota-vinco: #8A8F98;
+  --frota-vidro: #A3A9B5;
+  --frota-pneu: #1C1F24;
+  --frota-pneu-borda: #1C1F24;
+  --frota-aro: #E6E4DF;
+  --frota-farol: #E6E4DF;
+  --frota-chassi: #5B6270;
+  --frota-carga: #E6E4DF;
+  --frota-vao: #A3A9B5;
+  --frota-parede: #E6E4DF;
+  --frota-portao: #FAFAF8;
+  --frota-base: #A3A9B5;
+  /* Guia de foto: o visor é escuro nos dois temas, como a câmera que abre em seguida. */
+  --visor-fundo: #14171C;
+  --visor-papel: #1E222A;
+  --visor-traco: #F2F0EA;
+  --visor-apoio: #A3A9B5;
+  --visor-texto: #6B7280;
+  --visor-retrato: #4A5160;
   /* Papel: o QR do Pix e a assinatura do canhoto ficam sobre branco em qualquer tema. Platform fact:
      leitor de câmera precisa de branco, e o PNG da assinatura vai ser visto no escritório, sobre fundo
      claro, onde tinta clara sumiria. A tinta é o texto do claro: 16.52 sobre o papel. */
@@ -55,6 +87,7 @@
   --borda: 1px;
   /* Traço da assinatura com o dedo: grosso o bastante para ler impresso, fino para caber o nome. */
   --traco-assinatura: 2.5px;
+  --traco-icone: 1.6px;
   --borda-forte: 2px;
   --foco-largura: 3px;
   --foco-recuo: 2px;
@@ -93,7 +126,7 @@
   --esp-8: 32px;
   --esp-12: 48px;
 
-  /* Raio. 4 fica no que imita sinalização (pista, marco de km, placa, código Pix, barra do medidor):
+  /* Raio. 4 fica no que imita sinalização (pista, marco de km, placa, código Pix):
      placa de rodovia tem canto quase vivo. O resto segue o desenho dos apps de entrega e corrida. */
   --raio-campo: 4px;
   /* Campo de texto e select: 3/4 do cartão, para o campo dentro do cartão ler como da mesma família.
@@ -117,7 +150,7 @@
   --alvo-empresa: 40px;
 
   --dur-curta: 150ms;
-  --dur-media: 250ms;       /* o medidor de garantia "enche" nessa duração */
+  --dur-media: 250ms;       /* o que aparece ou troca de lugar */
   /* A pista abrindo da origem ao destino: lenta o bastante para ler como estrada, e só uma vez. */
   --dur-rota: 600ms;
   /* O Motion (JS) espelha --dur-media, --dur-rota e --curva em src/movimento.ts. */
@@ -129,12 +162,25 @@
   /* "R$" em 55% do número: lê como unidade, não como parte do valor (briefing, seção 4). */
   --proporcao-moeda: 0.55em;
 
+  /* Escala da cena: pixels por decímetro. No mínimo, a doca, a carreta e a outra doca cabem em 358 px com o
+     caminhão na frente delas; no máximo, a cena não passa de 135 px de altura no computador. */
+  --estrada-escala-min: 0.8px;
+  --estrada-escala-max: 1.6px;
+  --estrada-escala-lista: 0.6px;   /* a carreta (18 m) fica com 110px: sobra pista para a viagem longa parecer longa */
+  --recuo-cartao: var(--esp-4);   /* o padding do .cartao, para o que encosta na borda dele */
   --largura-conteudo: 1120px;
   --largura-formulario: 380px;
-  --largura-proposta: 280px;  /* coluna do comparador: cabe placa + "Aceitar por R$ 00.000" sem quebrar */
+  --largura-proposta: 280px;  /* a coluna ao lado: cabe placa + "Aceitar por R$ 00.000" sem quebrar */
+  /* Comparador de propostas: o rótulo da linha ("Documentos") e a coluna de cada motorista. Com 208 cabe "Aceitar por
+     R$ 00.000" numa linha; com 320 o caminhão já está no tamanho máximo. */
+  --largura-assunto: 108px;
+  --largura-proposta-min: 208px;
+  --largura-proposta-max: 320px;
+  --largura-lista-lado: 264px;   /* fretes ao lado do detalhe: "Responder propostas" e a data numa linha */
+  --largura-resumo: 344px;       /* o frete que está sendo publicado, ao lado do formulário: a mesma largura dele no celular */
   --largura-pagamento: 720px;
   /* Quebras de layout: media query não lê var(), então os números se repetem lá: 900px (duas colunas)
-     e 1024px (escala de desktop). Mudar aqui exige mudar lá. */
+     e 1024px (escala de desktop). A lista ao lado do detalhe começa em 1200px, em largura.ts. Mudar aqui exige mudar lá. */
   --largura-coluna-celular: 560px;
   /* Campos curtos medem o que cabe neles, em caracteres da fonte do campo, não em px. */
   /* Quadro da assinatura: a altura de um nome escrito com o dedo, com o celular em pé. */
@@ -168,12 +214,29 @@
   --cor-acostamento: #4A5160;
   /* No escuro o asfalto (#0A0C0F) some no fundo; a carreta vira cor do texto, como a versão "escuro" do logo. */
   --cor-marca: var(--cor-texto);
-  --cor-neutro-medidor: #2A2F3A;
+  /* A frota de noite: a cabine clareia, o baú escurece um degrau acima da superfície. */
+  --frota-cabine: #F2F0EA;
+  --frota-bau: #2A2F3A;
+  --frota-bau-mini: #4A5160;
+  --frota-traco: #6B7280;
+  --frota-vidro: #4A5160;
+  --frota-pneu: #0A0C0F;
+  --frota-pneu-borda: #6B7280;
+  --frota-aro: #A3A9B5;
+  --frota-farol: #6B7280;
+  --frota-chassi: #6B7280;
+  --frota-carga: #4A5160;
+  --frota-vao: #14171C;
+  --frota-parede: #1E222A;
+  --frota-portao: #2A2F3A;
+  --frota-base: #2A2F3A;
   /* No escuro sombra não aparece: o cartão se separa pela superfície mais clara e um contorno. */
   --sombra-cartao: 0 0 0 var(--borda) var(--cor-linha);
   /* O véu do claro mal aparece sobre o fundo escuro: no escuro é preto a 60%. */
   --cor-veu: rgb(0 0 0 / 0.6);
 }
+
+@media (min-width: 900px) { :root { --recuo-cartao: var(--esp-6); } }
 
 @media (min-width: 1024px) {
   :root {

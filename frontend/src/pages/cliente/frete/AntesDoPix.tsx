@@ -104,6 +104,11 @@ function ResumoDoPedido({ frete }: { frete: Frete }) {
       <div className="frete-c__titulo"><strong>{titulo}</strong><span>{diaDaSemana(frete.dataColeta)}{categoria && ` · ${categoria}`}</span></div>
       <RotaLinha coleta={frete.coleta} entrega={frete.entrega} distanciaKm={frete.distanciaKm} estimada={frete.distanciaEstimada} pontas="bairro-cidade" empilhada />
       {frete.valor != null && <p className="frete-c__oferta">Você ofereceu <strong>{brl(frete.valor)}</strong></p>}
+      {!!frete.adicionalFeriado && frete.valorTotal != null && (
+        <p className="frete-c__texto frete-c__texto--menor">
+          {frete.nomeFeriado ? `Feriado (${frete.nomeFeriado})` : 'Coleta em feriado'}: mais {brl(frete.adicionalFeriado)} de adicional. Total de {brl(frete.valorTotal)}.
+        </p>
+      )}
     </section>
   )
 }

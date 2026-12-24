@@ -6,6 +6,7 @@ import { INICIO } from './inicio'
 import { DadosEmpresa } from './pages/empresa/DadosEmpresa'
 import { DetalheFrete } from './pages/contratante/DetalheFrete'
 import { FreteCliente } from './pages/cliente/FreteCliente'
+import { FretesAoLado } from './pages/empresa/FretesAoLado'
 import { FretesEmpresa } from './pages/empresa/FretesEmpresa'
 import { PagamentosEmpresa } from './pages/empresa/PagamentosEmpresa'
 import { EditarFrete, PublicarFrete } from './pages/empresa/PublicarFrete'
@@ -77,7 +78,9 @@ export function App() {
       <Route path="/empresa" element={<Protegida papel="EMPRESA"><LayoutEmpresa /></Protegida>}>
         <Route index element={<FretesEmpresa />} />
         <Route path="fretes/novo" element={<PublicarFrete />} />
-        <Route path="fretes/:id" element={<DetalheFrete />} />
+        <Route element={<FretesAoLado />}>
+          <Route path="fretes/:id" element={<DetalheFrete />} />
+        </Route>
         <Route path="fretes/:id/editar" element={<EditarFrete />} />
         <Route path="pagamentos" element={<PagamentosEmpresa />} />
         <Route path="dados" element={<DadosEmpresa />} />

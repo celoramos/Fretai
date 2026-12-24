@@ -1,5 +1,6 @@
 package br.com.fretai;
 
+import br.com.fretai.calendario.domain.Feriado;
 import br.com.fretai.calendario.domain.FeriadoGateway;
 import br.com.fretai.empresa.domain.DadosCnpj;
 import br.com.fretai.empresa.domain.EmpresaGateway;
@@ -198,6 +199,21 @@ class MarketplaceApiIntegrationTest {
                 .andExpect(status().isConflict());
         mvc.perform(get("/api/fretes/{id}", freteId).with(embarcador))
                 .andExpect(jsonPath("$.exigirRostoNaSaida").value(false));
+    }
+
+    @Test
+    @DisplayName("Coleta em feriado soma 13,5% ao valor, o percentual configurado na API")
+    void adicionalDeFeriado() throws Exception {
+        when(feriadoGateway.nacionaisDoAno(2099)).thenReturn(List.of(new Feriado(LocalDate.of(2099, 3, 10), "Feriado de teste")));
+        String empresaId = cadastrarEmpresa("13513513000148", "EMBARCADOR", "13524635717", "feriado@email.com");
+
+        mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(Login.como(mvc, "feriado@email.com"))
+                        .contentType(MediaType.APPLICATION_JSON).content(freteJson("8500.00", false)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nomeFeriado").value("Feriado de teste"))
+                .andExpect(jsonPath("$.valor").value(8500.0))
+                .andExpect(jsonPath("$.adicionalFeriado").value(1147.5))
+                .andExpect(jsonPath("$.valorTotal").value(9647.5));
     }
 
     @Test

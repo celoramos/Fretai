@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { api, comoProblema } from '../../../api/cliente'
 import type { Documento, Problema } from '../../../api/tipos'
 import { useRecurso } from '../../../api/useRecurso'
+import { EnviarDocumento } from '../../../components/EnviarDocumento'
 import { Aviso, Esqueleto } from '../../../components/ui'
 import { TIPOS_COFRE } from '../../../documento'
 import { prepararFoto } from '../../../foto'
@@ -33,10 +34,8 @@ export function Cofre({ motoristaId }: { motoristaId: string }) {
   const [estado, recarregar] = useRecurso(() => api<Documento[]>('GET', `/api/motoristas/${motoristaId}/documentos`), [motoristaId])
   const [enviando, setEnviando] = useState<string | null>(null)
   const [problema, setProblema] = useState<Problema | null>(null)
-  const campos = useRef<Record<string, HTMLInputElement | null>>({})
 
-  async function enviar(tipo: string, arquivo: File | undefined) {
-    if (!arquivo) return
+  async function enviar(tipo: string, arquivo: File) {
     setEnviando(tipo)
     setProblema(null)
     try {
@@ -51,8 +50,6 @@ export function Cofre({ motoristaId }: { motoristaId: string }) {
       setProblema(comoProblema(falha, 'Não deu para enviar'))
     } finally {
       setEnviando(null)
-      const campo = campos.current[tipo]
-      if (campo) campo.value = ''
     }
   }
 
@@ -70,11 +67,8 @@ export function Cofre({ motoristaId }: { motoristaId: string }) {
           return (
             <li key={t.valor} className="perfil-m__linha">
               <span>{t.rotulo}<br /><span className={s.classe}>{s.texto}</span></span>
-              <label className="botao botao--secundario documentos__botao">
-                <input ref={(el) => { campos.current[t.valor] = el }} type="file" accept="application/pdf,image/jpeg,image/png,image/*"
-                  className="entrega__arquivo" disabled={enviando != null} onChange={(e) => enviar(t.valor, e.target.files?.[0])} />
-                {enviando === t.valor ? 'Enviando…' : doc ? 'Enviar novo' : 'Enviar'}
-              </label>
+              <EnviarDocumento tipo={t.valor} nome={t.rotulo} rotulo={enviando === t.valor ? 'Enviando…' : doc ? 'Enviar novo' : 'Enviar'}
+                ocupado={enviando != null} aoEscolher={(arquivo) => enviar(t.valor, arquivo)} />
             </li>
           )
         })}

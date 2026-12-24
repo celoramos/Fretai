@@ -3,6 +3,7 @@ import { api } from '../../api/cliente'
 import type { Frete, Pagamento, Pagina, Proposta } from '../../api/tipos'
 import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { Valor } from '../../components/Dinheiro'
+import { CenaVazia } from '../../components/Estrada'
 import { Cartao, ErroCarga, Esqueleto, Vazio } from '../../components/ui'
 import { dataCurta, dataHora, mesAno, reaisCentavos } from '../../formato'
 import { recebimentos } from '../../recebimentos'
@@ -100,7 +101,7 @@ export function Extrato() {
 function Conteudo({ recebidos, aReceber }: { recebidos: Movimento[]; aReceber: Movimento[] }) {
   if (recebidos.length === 0 && aReceber.length === 0) {
     return (
-      <Vazio titulo="Nenhum dinheiro por aqui ainda." acao={<Link to="/motorista" className="botao botao--primario">Procurar fretes</Link>}>
+      <Vazio titulo="Nenhum dinheiro por aqui ainda." cena={<CenaVazia coleta="doca" entrega="doca" />} acao={<Link to="/motorista" className="botao botao--primario">Procurar fretes</Link>}>
         Quando aceitarem sua proposta e o Pix for pago, o adiantamento e o saldo aparecem aqui.
       </Vazio>
     )
@@ -140,14 +141,14 @@ function Conteudo({ recebidos, aReceber }: { recebidos: Movimento[]; aReceber: M
 
 function Linha({ m }: { m: Movimento }) {
   return (
-    <li className="extrato__linha">
-      <span className="extrato__o-que">
-        {m.parcela} · <Link to={`/motorista/fretes/${m.freteId}`} className="extrato__rota">{m.rota}</Link>
-      </span>
-      <span className={m.parado ? 'extrato__quando extrato__quando--parado' : 'extrato__quando'}>
-        {m.quando ? dataCurta(m.quando) : m.condicao}
-      </span>
-      <span className="extrato__valor">R$&nbsp;{reaisCentavos(m.valor)}</span>
+    <li>
+      <Link to={`/motorista/fretes/${m.freteId}`} className="extrato__linha">
+        <span className="extrato__o-que">{m.parcela} · <span className="extrato__rota">{m.rota}</span></span>
+        <span className={m.parado ? 'extrato__quando extrato__quando--parado' : 'extrato__quando'}>
+          {m.quando ? dataCurta(m.quando) : m.condicao}
+        </span>
+        <span className="extrato__valor">R$&nbsp;{reaisCentavos(m.valor)}</span>
+      </Link>
     </li>
   )
 }

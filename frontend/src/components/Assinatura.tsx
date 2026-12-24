@@ -1,14 +1,16 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef } from 'react'
 
 /**
- * Quem recebeu a carga assina com o dedo, na tela do motorista. O desenho vira o PNG do canhoto.
+ * Quem recebeu a carga assina com o dedo, na tela do motorista. A cada traço, aoMudar recebe o desenho inteiro em
+ * PNG (null depois de limpar). inicial: a assinatura do rascunho, desenhada de volta no papel.
  * Papel, tinta e espessura do traço vêm de tokens.css (--cor-papel, --cor-tinta, --traco-assinatura).
  * Accepted cost: assinatura não tem caminho por teclado; quem não usa o toque precisa de ajuda de
  * outra pessoa para assinar.
  */
-export function Assinatura({ tela, aoMudar, rotulo }: { tela: RefObject<HTMLCanvasElement | null>; aoMudar: (temTraco: boolean) => void; rotulo: string }) {
+export function Assinatura({ inicial, aoMudar, rotulo }: { inicial: Blob | null; aoMudar: (png: Blob | null) => void; rotulo: string }) {
+  const tela = useRef<HTMLCanvasElement>(null)
   const desenhando = useRef(false)
-  const temTraco = useRef(false)
+  const temTraco = useRef(inicial != null)
 
   // Pinta o papel e prepara a caneta. Platform fact: o canvas mede em pixels do aparelho, então o
   // tamanho em CSS é multiplicado pela densidade da tela para o traço não sair borrado.
@@ -29,8 +31,21 @@ export function Assinatura({ tela, aoMudar, rotulo }: { tela: RefObject<HTMLCanv
     ctx.lineJoin = 'round'
   }
 
+  // O celular pode estar em outra posição: a assinatura entra inteira, sem esticar.
+  async function repor(png: Blob) {
+    const imagem = await createImageBitmap(png)
+    const canvas = tela.current
+    if (canvas && temTraco.current) {
+      const escala = Math.min(canvas.clientWidth / imagem.width, canvas.clientHeight / imagem.height)
+      canvas.getContext('2d')?.drawImage(imagem, 0, 0, imagem.width * escala, imagem.height * escala)
+    }
+    imagem.close()
+  }
+
   useEffect(() => {
-    preparar()
+    preparar(true)
+    // PNG que o navegador não abre: volta a pedir a assinatura, em vez de enviar um papel em branco.
+    if (inicial) repor(inicial).catch(() => { temTraco.current = false; aoMudar(null) })
     // Girar o celular redimensiona o papel só enquanto ele está em branco: não apaga uma assinatura feita.
     const aoRedimensionar = () => preparar()
     window.addEventListener('resize', aoRedimensionar)
@@ -78,10 +93,8 @@ export function Assinatura({ tela, aoMudar, rotulo }: { tela: RefObject<HTMLCanv
         onPointerUp={() => {
           if (!desenhando.current) return
           desenhando.current = false
-          if (!temTraco.current) {
-            temTraco.current = true
-            aoMudar(true)
-          }
+          temTraco.current = true
+          tela.current?.toBlob((png) => temTraco.current && aoMudar(png), 'image/png')
         }}
         onPointerCancel={() => {
           desenhando.current = false
@@ -93,7 +106,7 @@ export function Assinatura({ tela, aoMudar, rotulo }: { tela: RefObject<HTMLCanv
         onClick={() => {
           temTraco.current = false
           preparar(true)
-          aoMudar(false)
+          aoMudar(null)
         }}
       >
         Limpar

@@ -1,4 +1,4 @@
-import type { CategoriaVeiculo, Frete, Papel, StatusFrete, StatusPagamento, StatusProposta, TipoCarga, TipoEmpresa } from './api/tipos'
+import type { CategoriaVeiculo, Frete, Papel, StatusFrete, StatusProposta, TipoCarga, TipoEmpresa } from './api/tipos'
 
 const brl = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 const brlCentavos = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -24,8 +24,13 @@ export function iniciais(nome: string | null | undefined) {
   return (partes[0][0] + ultima).toUpperCase()
 }
 
-/** Só o número; o "R$" é desenhado à parte, menor e mais claro (briefing, seção 4). */
-export const reais = (v: number) => brl.format(v)
+/** Só o número; o "R$" é desenhado à parte, menor e mais claro (briefing, seção 4). Os centavos aparecem
+ *  quando existem: com o adicional de feriado o total quase sempre tem, e é por ele que o frete fecha. */
+export function reais(v: number) {
+  const centavos = Math.round(v * 100)
+  return (centavos % 100 === 0 ? brl : brlCentavos).format(centavos / 100)
+}
+/** Com os dois centavos sempre: só onde a conta tem de fechar com as linhas de baixo. */
 export const reaisCentavos = (v: number) => brlCentavos.format(v)
 export const quilometros = (v: number) => `${km.format(v)}\u00a0km`
 export const porKm = (valor: number, distancia: number) => brlCentavos.format(valor / distancia)
@@ -57,6 +62,12 @@ export function telefone(t: string) {
   return t
 }
 
+/** Link que disca o telefone. O +55 vale de qualquer lugar; 0800 e número curto só completam sem ele. */
+export function linkDeLigacao(t: string) {
+  const d = t.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+  return /^[1-9]\d{9,10}$/.test(d) ? `tel:+55${d}` : `tel:${d}`
+}
+
 /** Hoje no fuso de quem está preenchendo, como o campo de data quer: a API recusa coleta no passado. */
 export function hoje() {
   const d = new Date()
@@ -81,8 +92,9 @@ export type Tom = 'info' | 'faixa' | 'garantido' | 'perigo' | 'neutro' | 'alerta
 export const STATUS_FRETE: Record<StatusFrete, { motorista: string; contratante: string; tom: Tom }> = {
   PUBLICADO: { motorista: 'Aberto', contratante: 'Aguardando propostas', tom: 'info' },
   PROPOSTA_ENVIADA: { motorista: 'Em negociação', contratante: 'Com propostas', tom: 'faixa' },
-  // Desvio do briefing ("Motorista a caminho da coleta"): no aceite o Pix ainda pode estar por pagar, e sem ele o motorista não sai.
-  ACEITO: { motorista: 'Fechado, vá para a coleta', contratante: 'Fechado com o motorista', tom: 'info' },
+  // Desvio do briefing ("Motorista a caminho da coleta"): no aceite o Pix ainda pode estar por pagar, e sem ele o
+  // motorista não sai. Quem sabe do Pix usa situacaoParaMotorista (situacao.ts).
+  ACEITO: { motorista: 'Fechado com você', contratante: 'Fechado com o motorista', tom: 'info' },
   EM_TRANSITO: { motorista: 'Em viagem', contratante: 'Em trânsito', tom: 'faixa' },
   ENTREGUE: { motorista: 'Entregue, saldo em análise', contratante: 'Entregue', tom: 'garantido' },
   PAGO: { motorista: 'Pago', contratante: 'Concluído e pago', tom: 'garantido' },
@@ -90,16 +102,6 @@ export const STATUS_FRETE: Record<StatusFrete, { motorista: string; contratante:
 }
 
 /** Ordem dos marcos na estrada; CANCELADO sai da estrada e não é marco. */
-export const MARCOS: StatusFrete[] = ['PUBLICADO', 'PROPOSTA_ENVIADA', 'ACEITO', 'EM_TRANSITO', 'ENTREGUE', 'PAGO']
-
-export const STATUS_PAGAMENTO: Record<StatusPagamento, string> = {
-  PENDENTE: 'Aguardando o Pix da empresa',
-  RETIDO: 'Pagamento garantido',
-  ADIANTAMENTO_LIBERADO: 'Adiantamento pago',
-  LIBERADO: 'Saldo pago',
-  ESTORNADO: 'Devolvido à empresa',
-}
-
 export const STATUS_PROPOSTA: Record<StatusProposta, { rotulo: string; tom: Tom }> = {
   ENVIADA: { rotulo: 'Aguardando resposta', tom: 'faixa' },
   ACEITA: { rotulo: 'Aceita', tom: 'garantido' },

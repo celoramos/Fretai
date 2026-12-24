@@ -6,12 +6,14 @@ import type { Frete, Pagamento, Pagina, Proposta } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { Valor } from '../../components/Dinheiro'
+import { CenaVazia } from '../../components/Estrada'
 import { ErroCarga, Esqueleto, Vazio } from '../../components/ui'
 import { tituloDoFrete } from '../../compatibilidade'
-import { STATUS_FRETE, contratante, diaDaSemana, diaMes, quilometros, reais } from '../../formato'
+import { contratante, diaDaSemana, diaMes, quilometros, reais } from '../../formato'
 import { useComputador } from '../../largura'
 import { item, lista } from '../../movimento'
 import { recebidoNoMes } from '../../recebimentos'
+import { pixGarantido, situacaoParaMotorista } from '../../situacao'
 import { useTitulo } from '../../useTitulo'
 
 const ABAS = [
@@ -40,7 +42,7 @@ export function MeusFretes() {
   useTitulo('Meus fretes')
   const computador = useComputador()
   const [params, setParams] = useSearchParams()
-  const aba = (params.get('aba') as Aba | null) ?? 'andamento'
+  const aba = ABAS.find((a) => a.id === params.get('aba'))?.id ?? 'andamento'
 
   const [estado, recarregar] = useRecurso(async (): Promise<Dados> => {
     const pagina = await api<Pagina<Proposta>>('GET', '/api/propostas/minhas?size=100')
@@ -75,7 +77,7 @@ export function MeusFretes() {
       </div>
       {estado.fase === 'carregando' && estado.mostrarEsqueleto && <><Esqueleto linhas={2} /><Esqueleto linhas={2} /></>}
       {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
-      {dados && <Lista itens={dados.propostas.filter((p) => abaDe(p, dados.fretes[p.freteId]) === aba)} fretes={dados.fretes} aba={aba} aoMudar={recarregar} />}
+      {dados && <Lista itens={dados.propostas.filter((p) => abaDe(p, dados.fretes[p.freteId]) === aba)} dados={dados} aba={aba} aoMudar={recarregar} />}
     </div>
   )
 }
@@ -117,14 +119,18 @@ function SeuDinheiro({ dados }: { dados: Dados }) {
   )
 }
 
-function Lista({ itens, fretes, aba, aoMudar }: { itens: Proposta[]; fretes: Record<string, Frete>; aba: Aba; aoMudar: () => void }) {
+/** O que falta em cada aba: a estrada sem caminhão, a carga que ainda não saiu, a entrega que ainda não chegou. */
+const SEM_NADA = {
+  andamento: { titulo: 'Nenhuma viagem fechada agora.', texto: 'Quando aceitarem uma proposta sua, a viagem aparece aqui.', cena: <CenaVazia coleta="doca" entrega="doca" /> },
+  propostas: { titulo: 'Nenhuma proposta esperando resposta.', texto: 'As que você mandar ficam aqui até quem contrata decidir.', cena: <CenaVazia coleta="doca" /> },
+  concluidos: { titulo: 'Nenhum frete concluído ainda.', texto: 'Os fretes pagos e os cancelados ficam aqui.', cena: <CenaVazia entrega="doca" /> },
+}
+
+function Lista({ itens, dados, aba, aoMudar }: { itens: Proposta[]; dados: Dados; aba: Aba; aoMudar: () => void }) {
+  const { fretes } = dados
   if (itens.length === 0) {
-    const textos: Record<Aba, string> = {
-      andamento: 'Nenhuma viagem fechada agora.',
-      propostas: 'Nenhuma proposta esperando resposta.',
-      concluidos: 'Nenhum frete concluído ainda.',
-    }
-    return <Vazio titulo={textos[aba]} acao={<Link to="/motorista" className="botao botao--primario">Procurar fretes</Link>} />
+    const { titulo, texto, cena } = SEM_NADA[aba]
+    return <Vazio titulo={titulo} cena={cena} acao={<Link to="/motorista" className="botao botao--primario">Procurar fretes</Link>}>{texto}</Vazio>
   }
   if (aba === 'concluidos') return <Concluidos itens={itens} fretes={fretes} />
   return (
@@ -134,12 +140,14 @@ function Lista({ itens, fretes, aba, aoMudar }: { itens: Proposta[]; fretes: Rec
         if (!f) return null
         const [origem, destino] = pontas(f)
         if (aba === 'propostas') return <PropostaAberta key={p.id} proposta={p} frete={f} aoMudar={aoMudar} />
+        const pagamento = dados.pagamentos.find((x) => x.freteId === f.id)
+        const guardado = f.status === 'ACEITO' && pixGarantido(pagamento)
         return (
           <motion.li key={p.id} variants={item}>
             <Link to={`/motorista/fretes/${f.id}`} className="meus-m__cartao">
               <span className="card-m__topo"><strong className="card-m__titulo">{tituloDoFrete(f)}</strong><Valor valor={p.valor} tamanho="grande" /></span>
               <span className="card-m__rota"><span>{origem}</span>{f.distanciaKm != null && <span className="km">{quilometros(f.distanciaKm)}</span>}<span>{destino}</span></span>
-              <span className="card-m__fim"><span className="meus-m__situacao">{STATUS_FRETE[f.status].motorista}</span><span>{diaDaSemana(f.dataColeta)}</span></span>
+              <span className="card-m__fim"><span className={guardado ? 'meus-m__situacao meus-m__situacao--garantido' : 'meus-m__situacao'}>{situacaoParaMotorista(f.status, pagamento)}</span><span>{diaDaSemana(f.dataColeta)}</span></span>
             </Link>
           </motion.li>
         )

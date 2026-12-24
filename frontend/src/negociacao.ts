@@ -1,0 +1,42 @@
+/*
+ * Quem pode fechar com quem, dito antes do botão. A API confere tudo de novo no aceite e na proposta; aqui é
+ * para ninguém tocar em "Aceitar" e só então descobrir que não podia.
+ */
+import type { Frete, Habilitacao, PerfilMotorista, StatusIdentidade } from './api/tipos'
+
+/** Frete de empresa só fecha com o checklist da ANTT completo. Sem o perfil, quem responde é a API. */
+export const podeFecharCom = (frete: Pick<Frete, 'empresa'>, perfil: Pick<PerfilMotorista, 'habilitadoAntt'> | undefined) =>
+  frete.empresa == null || perfil == null || perfil.habilitadoAntt
+
+export interface Impedimento {
+  titulo: string
+  texto: string
+  /** O rótulo do botão que resolve; null quando só resta esperar. */
+  acao: string | null
+  para: string
+}
+
+const ROSTO: Record<Exclude<StatusIdentidade, 'APROVADA'>, Pick<Impedimento, 'titulo' | 'texto' | 'acao'>> = {
+  NENHUMA: { titulo: 'Falta conferir seu rosto', texto: 'Para aceitar ou propor, mande a foto da CNH e uma selfie. Leva menos de um minuto.', acao: 'Conferir meu rosto' },
+  RECUSADA: { titulo: 'Seu rosto não foi aceito', texto: 'A conferência foi recusada. Veja o motivo no Perfil e mande de novo.', acao: 'Conferir de novo' },
+  EM_REVISAO: { titulo: 'Seu rosto está em revisão', texto: 'Avisamos no WhatsApp quando sair a resposta. Aí você já pode aceitar ou propor.', acao: null },
+}
+
+/**
+ * O que falta para este motorista negociar este frete; null quando nada falta (ou não deu para consultar).
+ * O rosto vem primeiro porque trava todos os fretes; a lista da ANTT, só os de empresa.
+ */
+export function impedimentoParaNegociar(frete: Pick<Frete, 'empresa'>, habilitacao: Habilitacao | null, rosto: StatusIdentidade | null): Impedimento | null {
+  if (!habilitacao) return null
+  const faltam = habilitacao.requisitos.filter((r) => !r.atendido)
+  const outros = frete.empresa ? faltam.filter((r) => r.codigo !== 'ROSTO').map((r) => r.rotulo) : []
+  if (faltam.some((r) => r.codigo === 'ROSTO')) {
+    const base = ROSTO[rosto == null || rosto === 'APROVADA' ? 'NENHUMA' : rosto]
+    return { ...base, texto: outros.length ? `${base.texto} Frete de empresa também pede: ${outros.join('; ')}.` : base.texto, para: '/motorista/perfil#rosto' }
+  }
+  if (outros.length === 0) return null
+  return {
+    titulo: 'Falta completar sua habilitação', texto: `Frete de empresa só fecha com tudo em dia. Falta: ${outros.join('; ')}.`,
+    acao: 'Completar no Perfil', para: '/motorista/perfil#habilitacao',
+  }
+}

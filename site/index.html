@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="sem-js">
+<head>
+<meta charset="utf-8">
+<title>Frete com pagamento garantido | Fretaí</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Fretes com o dinheiro guardado por Pix antes de o motorista carregar, o piso da ANTT nos fretes de empresa e a entrega provada com foto, assinatura e GPS.">
+<meta property="og:title" content="Fretaí, frete com pagamento garantido">
+<meta property="og:description" content="O dinheiro guardado por Pix antes de o motorista carregar, e a entrega provada com foto, assinatura e GPS.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<!-- Falta o endereço do site: WhatsApp e redes só leem a imagem com o endereço completo. Quando houver domínio, trocar ENDERECO e tirar do comentário.
+<meta property="og:url" content="https://ENDERECO/">
+<meta property="og:image" content="https://ENDERECO/compartilhar.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Carreta na estrada entre duas docas, com a frase: Frete com o dinheiro guardado antes de você carregar.">
+<meta name="twitter:card" content="summary_large_image">
+-->
+<meta name="theme-color" content="#FAFAF8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232A2F38'/%3E%3Cpath d='M4 15h6v3H4zM13 15h6v3h-6zM22 15h6v3h-6z' fill='%23FFC629'/%3E%3C/svg%3E">
+<script>document.documentElement.classList.remove('sem-js')</script>
+<style>
+/* Fontes das placas de rodovia (Barlow), servidas junto com o site. */
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fontes/barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("fontes/barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fontes/barlow-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 700; font-display: swap; src: url("fontes/barlow-semi-condensed-700.woff2") format("woff2"); }
+
+/* ---------- tokens: os mesmos nomes e valores de frontend/src/styles/tokens.css ---------- */
+:root {
+  color-scheme: light;
+  --cor-fundo: #FAFAF8; --cor-superficie: #FFFFFF; --cor-linha: #E6E4DF; --cor-borda-campo: #8A8F98;
+  --cor-texto: #1C1F24; --cor-texto-secundario: #5B6270;
+  --cor-faixa: #FFC629;            /* só na pista e no foco do tema escuro */
+  --cor-garantido: #007A51;        /* só dinheiro guardado ou liberado */
+  --cor-alerta: #C2410C; --cor-perigo: #C92A2A; --cor-info: #1F5FAD;
+  --cor-asfalto: #2A2F38; --cor-acostamento: transparent; --cor-marca: #2A2F38; --cor-foco: #1F5FAD;
+  --asfalto-texto: #F2F0EA; --asfalto-secundario: #A3A9B5; --asfalto-garantido: #2FBF84; --asfalto-alerta: #FB8C4B;
+  --frota-cabine: #2A2F38; --frota-bau: #FFFFFF; --frota-traco: #8A8F98; --frota-vidro: #A3A9B5; --frota-pneu: #1C1F24;
+  --frota-pneu-borda: #1C1F24; --frota-aro: #E6E4DF; --frota-farol: #E6E4DF; --frota-chassi: #5B6270; --frota-carga: #E6E4DF;
+  --frota-vao: #A3A9B5; --frota-parede: #E6E4DF; --frota-portao: #FAFAF8; --frota-base: #A3A9B5;
+  --sombra-cartao: 0 1px 2px rgb(28 31 36 / 0.06), 0 8px 24px rgb(28 31 36 / 0.08);
+
+  --fonte-placa: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif;
+  --fonte-texto: "Barlow", system-ui, sans-serif;
+  --tam-display: 2.5rem; --tam-titulo: 1.75rem; --tam-secao: 1.375rem; --tam-bloco: 1.125rem; --tam-corpo: 1rem; --tam-detalhe: 0.875rem;
+  --esp-1: 4px; --esp-2: 8px; --esp-3: 12px; --esp-4: 16px; --esp-6: 24px; --esp-8: 32px; --esp-12: 48px; --esp-18: 72px;
+  --raio-campo: 4px; --raio-controle: 12px; --raio-cartao: 16px; --raio-pilula: 999px;
+  --alvo: 48px;
+  --dur-media: 250ms; --dur-rota: 600ms; --curva: cubic-bezier(0.2, 0, 0, 1);
+  --largura-conteudo: 1120px; --largura-leitura: 68ch;
+  --escala: 0.8px;                 /* pixels por decímetro nos desenhos da estrada */
+  --tracejado: repeating-linear-gradient(90deg, var(--cor-faixa) 0 14px, transparent 14px 28px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --cor-fundo: #14171C; --cor-superficie: #1E222A; --cor-linha: #2A2F3A; --cor-borda-campo: #6B7280;
+    --cor-texto: #F2F0EA; --cor-texto-secundario: #A3A9B5;
+    --cor-garantido: #2FBF84; --cor-alerta: #FB8C4B; --cor-perigo: #FF6B6B; --cor-info: #6EA8F0;
+    --cor-asfalto: #0A0C0F; --cor-acostamento: #4A5160; --cor-marca: #F2F0EA; --cor-foco: #FFC629;
+    --frota-cabine: #F2F0EA; --frota-bau: #2A2F3A; --frota-traco: #6B7280; --frota-vidro: #4A5160; --frota-pneu: #0A0C0F;
+    --frota-pneu-borda: #6B7280; --frota-aro: #A3A9B5; --frota-farol: #6B7280; --frota-chassi: #6B7280; --frota-carga: #4A5160;
+    --frota-vao: #14171C; --frota-parede: #1E222A; --frota-portao: #2A2F3A; --frota-base: #2A2F3A;
+    --sombra-cartao: 0 0 0 1px var(--cor-linha);
+  }
+}
+@media (min-width: 900px) {
+  :root { --tam-display: 3.5rem; --tam-titulo: 2.25rem; --tam-secao: 1.75rem; --tam-bloco: 1.375rem; --escala: clamp(1.1px, 0.125vw, 2px); }
+}
+
+/* ---------- base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--cor-fundo); color: var(--cor-texto); font: 400 var(--tam-corpo) / 1.45 var(--fonte-texto); overflow-x: clip; }
+h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
+h1, h2, h3 { font-family: var(--fonte-placa); font-weight: 700; line-height: 1.1; text-wrap: balance; }
+h1 { font-size: var(--tam-display); max-width: 24ch; }
+h2 { font-size: var(--tam-titulo); }
+h3 { font-size: var(--tam-bloco); }
+h1:focus { outline: none; }        /* recebe o foco na troca de página, só para o leitor de tela anunciar */
+p { text-wrap: pretty; }
+a { color: var(--cor-info); text-underline-offset: 3px; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#pular:focus { position: fixed; top: var(--esp-2); left: var(--esp-2); z-index: 30; width: auto; height: auto; min-height: var(--alvo); padding: 0 var(--esp-6); border: 0; border-radius: var(--raio-pilula); background: var(--cor-texto); color: var(--cor-fundo); font-weight: 600; clip-path: none; }
+.apoio { color: var(--cor-texto-secundario); }
+.nota { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
+.garantido { color: var(--cor-garantido); font-weight: 600; }
+.alerta { color: var(--cor-alerta); font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- cabeçalho fixo ---------- */
+.topo { position: sticky; top: 0; z-index: 10; background: var(--cor-fundo); border-bottom: 1px solid var(--cor-linha); }
+.topo__miolo { display: flex; align-items: center; gap: var(--esp-4); max-width: calc(var(--largura-conteudo) + 2 * var(--esp-6)); min-height: 64px; margin: 0 auto; padding: 0 var(--esp-6); }
+.marca { display: inline-flex; align-items: center; gap: var(--esp-2); min-height: var(--alvo); color: var(--cor-texto); font: 700 var(--tam-bloco) / 1 var(--fonte-placa); text-decoration: none; }
+.marca path { fill: var(--cor-marca); }
+.marca .marca__faixa { fill: var(--cor-faixa); }
+.menu { position: relative; display: flex; margin-left: auto; }
+.menu a { display: flex; align-items: center; min-height: 64px; padding: 0 var(--esp-3); color: var(--cor-texto-secundario); font-weight: 500; text-decoration: none; }
+.menu a[aria-current] { color: var(--cor-texto); font-weight: 600; }
+/* A página aberta tem um trecho de pista embaixo dela; na troca, o trecho anda até a outra. */
+.menu__trecho { position: absolute; bottom: 0; left: 0; width: var(--l, 0); height: 7px; border-radius: 2px 2px 0 0; background: var(--tracejado) center / 100% 2px no-repeat var(--cor-asfalto);
+  transform: translateX(var(--x, 0)); pointer-events: none; }
+.menu.pronto .menu__trecho { transition: transform var(--dur-media) var(--curva), width var(--dur-media) var(--curva); }
+.menu .so-celular, .botao.menu-abre { display: none; }
+.botao--comecar[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+
+@media (max-width: 1023px) {
+  .botao.menu-abre { display: inline-flex; margin-left: auto; }
+  .menu .so-celular { display: flex; }
+  .topo .botao--comecar { display: none; }
+  .menu { position: absolute; inset: 100% 0 auto; display: none; margin: 0; padding: var(--esp-2) var(--esp-6) var(--esp-6); background: var(--cor-fundo); border-bottom: 1px solid var(--cor-linha); box-shadow: var(--sombra-cartao); max-height: calc(100dvh - 64px); overflow-y: auto; }
+  .menu.aberto { display: grid; }
+  .menu a { min-height: 52px; padding: 0; font-size: var(--tam-bloco); border-bottom: 1px solid var(--cor-linha); }
+  .menu a[aria-current]::after { content: ""; width: 42px; height: 7px; margin-left: auto; border-radius: 2px; background: var(--tracejado) center / 100% 2px no-repeat var(--cor-asfalto); }
+  .menu__trecho { display: none; }
+}
+
+/* ---------- botões, campos, cartões ---------- */
+.botao { display: inline-flex; align-items: center; justify-content: center; min-height: var(--alvo); padding: 0 var(--esp-6); border: 1px solid var(--cor-borda-campo); border-radius: var(--raio-pilula); background: transparent; color: var(--cor-texto); font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+.botao--cheio { border-color: var(--cor-texto); background: var(--cor-texto); color: var(--cor-fundo); }
+.botao[aria-pressed="true"] { border-color: var(--cor-texto); background: var(--cor-texto); color: var(--cor-fundo); }
+.botao:active { opacity: 0.8; }
+.botao:disabled { opacity: 0.55; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .botao:not(.botao--cheio, [aria-pressed="true"]):hover { border-color: var(--cor-texto); }
+  .menu a:hover, .rodape a:hover { color: var(--cor-texto); }
+}
+.acoes { display: flex; flex-wrap: wrap; gap: var(--esp-3); }
+.campo { display: grid; gap: var(--esp-1); align-content: start; }
+.campo > label, .campo > .rotulo { font-size: var(--tam-detalhe); font-weight: 500; }
+.campo input:not([type="range"]), .campo select { width: 100%; min-height: var(--alvo); padding: 0 var(--esp-3); border: 1px solid var(--cor-borda-campo); border-radius: var(--raio-controle); background: var(--cor-superficie); }
+.campo [aria-invalid="true"] { border-color: var(--cor-perigo); }
+.campo__erro { color: var(--cor-perigo); font-size: var(--tam-detalhe); }
+.marcar { display: flex; align-items: center; gap: var(--esp-3); min-height: var(--alvo); cursor: pointer; }
+.marcar input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--cor-texto); }
+input[type="range"] { accent-color: var(--cor-texto); }
+.cartao { padding: var(--esp-6); border-radius: var(--raio-cartao); background: var(--cor-superficie); box-shadow: var(--sombra-cartao); }
+.valor { font: 700 var(--tam-titulo) / 1.1 var(--fonte-placa); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.valor small { margin-right: 0.2em; color: var(--cor-texto-secundario); font-size: 0.55em; }
+
+/* ---------- páginas ---------- */
+.pagina { display: none; scroll-margin-top: 100vh; }
+.pagina.ativa, .sem-js .pagina { display: block; }
+/* Sem JavaScript ficam só os textos: sai o que depende dele e os links que levariam até lá. */
+.sem-js :is(#pagamento, #fretes, #frete, #calculadora, #duvidas, #comecar, #nao-encontrada, #pular, #menu-abre, .publico, #heroi-acoes, #partes, #propostas, .campo, .menu__trecho),
+.sem-js :is(a[href="#pagamento"], a[href="#fretes"], a[href="#calculadora"], a[href="#duvidas"], a[href="#comecar"], .caminhos li:has(a[href="#pagamento"], a[href="#fretes"], a[href="#calculadora"])) { display: none; }
+.pagina.ativa { animation: entra var(--dur-media) var(--curva); }
+@keyframes entra { from { opacity: 0; } }
+.miolo { max-width: calc(var(--largura-conteudo) + 2 * var(--esp-6)); margin: 0 auto; padding: 0 var(--esp-6); }
+.abre { display: grid; gap: var(--esp-4); padding-top: var(--esp-8); padding-bottom: var(--esp-8); }
+.abre p { max-width: 60ch; }
+.secao { display: grid; gap: var(--esp-6); padding-top: var(--esp-12); padding-bottom: var(--esp-12); }
+.secao > p { max-width: var(--largura-leitura); }
+.sub { font-size: var(--tam-bloco); color: var(--cor-texto-secundario); }
+@media (min-width: 900px) {
+  .abre { padding-top: var(--esp-12); }
+  .dupla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--esp-6) var(--esp-12); align-items: start; }
+  .dupla > h2 { position: sticky; top: 96px; }
+  .dupla--menor-direita { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+}
+@media (max-width: 899px) { .dupla { display: grid; gap: var(--esp-6); } }
+
+/* ---------- a estrada: rota, caminhão e dinheiro numa cena só ---------- */
+.estrada { --andado: 0; --margem: var(--esp-6); overflow: hidden; }
+.estrada--cartao { --margem: var(--esp-4); border-radius: var(--raio-cartao); background: var(--cor-superficie); box-shadow: var(--sombra-cartao); }
+.estrada--larga { --margem: max(var(--esp-6), calc((100vw - var(--largura-conteudo)) / 2)); }
+.estrada__pontas { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--esp-3); align-items: baseline; padding: var(--esp-4) var(--margem) var(--esp-3); }
+.estrada__cidade { font: 700 var(--tam-secao) / 1.1 var(--fonte-placa); }
+.estrada__cidade small, .estrada__km { color: var(--cor-texto-secundario); font: 500 var(--tam-detalhe) / 1.4 var(--fonte-texto); white-space: nowrap; }
+.estrada__cidade:last-child { text-align: right; }
+.cena { position: relative; height: calc(84 * var(--escala)); }
+.cena > * { position: absolute; bottom: 0; }
+.cena svg { display: block; overflow: visible; pointer-events: none; }
+.cena .doca { left: var(--margem); width: calc(128 * var(--escala)); height: calc(80 * var(--escala)); }
+.cena .doca + .doca { left: auto; right: var(--margem); transform: scaleX(-1); }
+.cena .caminhao { left: calc(var(--margem) + (100% - 2 * var(--margem) - var(--l) * var(--escala)) * var(--andado)); width: calc(var(--l) * var(--escala)); height: calc(46.6 * var(--escala)); }
+.anda .caminhao { transition: left var(--dur-rota) var(--curva); }
+/* O controle fica por cima da cena, do tamanho do caminhão: arrastar o caminhão é arrastar o controle. */
+.cena__controle { left: var(--margem); z-index: 1; width: calc(100% - 2 * var(--margem)); height: 100%; margin: 0; opacity: 0; appearance: none; cursor: grab; touch-action: pan-y; }
+.cena__controle:active { cursor: grabbing; }
+.cena__controle::-webkit-slider-thumb { appearance: none; width: calc(var(--l) * var(--escala)); height: calc(84 * var(--escala)); }
+.cena__controle::-moz-range-thumb { width: calc(var(--l) * var(--escala)); height: calc(84 * var(--escala)); border: 0; }
+.cena__controle:focus-visible ~ .caminhao { outline: 3px solid var(--cor-foco); outline-offset: 6px; border-radius: var(--raio-campo); }
+.asfalto { display: grid; gap: var(--esp-4); padding: var(--esp-4) var(--margem) var(--esp-6); border-top: 2px solid var(--cor-acostamento); background: var(--cor-asfalto); color: var(--asfalto-texto); }
+.asfalto__faixa { position: relative; height: 3px; }
+.asfalto__faixa::before, .asfalto__faixa::after { content: ""; position: absolute; inset: 0; background: var(--tracejado); }
+.asfalto__faixa::before { opacity: 0.32; }
+.asfalto__faixa::after { clip-path: inset(0 calc(100% - var(--andado) * 100%) 0 0); }
+.anda .asfalto__faixa::after { transition: clip-path var(--dur-rota) var(--curva); }
+.asfalto__dinheiro { display: flex; flex-wrap: wrap; gap: var(--esp-4) var(--esp-12); }
+.asfalto__dinheiro > div { min-width: 0; }
+.asfalto__dinheiro dt { font-size: var(--tam-detalhe); }
+.asfalto .valor { font-size: var(--tam-titulo); }
+.asfalto .valor small, .asfalto .nota { color: var(--asfalto-secundario); }
+.asfalto .garantido { color: var(--asfalto-garantido); font-size: var(--tam-detalhe); }
+.asfalto .alerta { color: var(--asfalto-alerta); font-size: var(--tam-detalhe); }
+.asfalto__frase { font-size: var(--tam-bloco); font-weight: 500; }
+@media (min-width: 900px) { .asfalto__linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--esp-12); align-items: center; } }
+@media (max-width: 899px) { .asfalto__linha { display: grid; gap: var(--esp-4); } .asfalto__frase { min-height: 4.4em; } }
+
+/* Peças do desenho (as formas vêm do app: frontend/src/frota) */
+.d-cabine { fill: var(--frota-cabine); }
+.d-bau, .d-lona { stroke: var(--frota-traco); stroke-width: 0.7; }
+.d-bau { fill: var(--frota-bau); } .d-lona { fill: var(--frota-chassi); }
+.d-vidro { fill: var(--frota-vidro); stroke: var(--frota-vidro); stroke-width: 0.8; stroke-linejoin: round; }
+.d-vidraca { fill: var(--frota-vidro); } .d-chassi, .d-miolo { fill: var(--frota-chassi); }
+.d-tanque { fill: var(--frota-vidro); stroke: var(--frota-chassi); stroke-width: 0.6; }
+.d-pneu { fill: var(--frota-pneu); stroke: var(--frota-pneu-borda); stroke-width: 0.7; }
+.d-aro { fill: var(--frota-aro); } .d-furo { fill: none; stroke: var(--frota-chassi); } .d-farol { fill: var(--frota-farol); }
+.d-trilho, .d-ilhos { fill: var(--frota-traco); }
+.d-vao { fill: var(--frota-vao); stroke: var(--frota-traco); stroke-width: 0.7; }
+.d-carga { fill: var(--frota-carga); stroke: var(--frota-chassi); stroke-width: 0.6; }
+.d-parede { fill: var(--frota-parede); stroke: var(--frota-traco); stroke-width: 0.7; }
+.d-portao { fill: var(--frota-portao); stroke: var(--frota-traco); stroke-width: 0.7; } .d-base { fill: var(--frota-base); }
+.d-linha, .d-friso, .d-vinco, .d-protecao, .d-refletivo { fill: none; stroke: var(--frota-traco); stroke-width: 0.5; stroke-linecap: round; }
+.d-linha { opacity: 0.62; } .d-friso { stroke-width: 0.8; } .d-vinco { stroke-width: 0.6; } .d-protecao { stroke: var(--frota-chassi); stroke-width: 1; }
+.d-refletivo { stroke: var(--frota-bau); stroke-width: 1.1; stroke-dasharray: 4 3; stroke-linecap: butt; opacity: 0.8; }
+.d-roda { transform-box: fill-box; transform-origin: center; transform: rotate(calc(var(--andado, 0) * 1440deg)); }
+.d-cortina { transform-box: fill-box; transform-origin: 100% 50%; transform: scaleX(var(--lona, 1)); transition: transform var(--dur-rota) var(--curva); }
+.d-mercadoria { opacity: var(--carga, 1); }
+
+/* ---------- início ---------- */
+.heroi { padding-top: var(--esp-8); }
+.heroi__texto { display: grid; gap: var(--esp-4); justify-items: start; padding-bottom: var(--esp-4); }
+.publico { display: inline-flex; padding: var(--esp-1); border-radius: var(--raio-pilula); background: var(--cor-linha); }
+.publico button { min-height: var(--alvo); padding: 0 var(--esp-6); border: 0; border-radius: var(--raio-pilula); background: none; font-weight: 600; cursor: pointer; }
+.publico button[aria-pressed="false"] { color: var(--cor-texto-secundario); }
+.publico button[aria-pressed="true"] { background: var(--cor-superficie); box-shadow: 0 0 0 1px var(--cor-borda-campo); }
+.arraste { padding: 0 var(--margem); color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
+@media (min-width: 900px) {
+  .heroi { padding-top: var(--esp-12); }
+  .heroi__texto { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: var(--esp-12); row-gap: var(--esp-8); align-items: start; padding-bottom: var(--esp-8); }
+  .heroi__texto .publico { grid-column: 1 / -1; }
+  .heroi__lado { display: grid; gap: var(--esp-4); }
+}
+.heroi__lado { display: grid; gap: var(--esp-4); }
+.caminhos { display: grid; list-style: none; border-top: 1px solid var(--cor-linha); }
+.caminhos a { display: grid; gap: var(--esp-1); padding: var(--esp-4) 0; border-bottom: 1px solid var(--cor-linha); color: inherit; text-decoration: none; }
+.caminhos strong { font: 700 var(--tam-secao) / 1.1 var(--fonte-placa); }
+@media (min-width: 900px) { .caminhos a { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: baseline; padding: var(--esp-6) 0; } }
+@media (hover: hover) and (pointer: fine) { .caminhos a:hover strong { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; } }
+.confere { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--esp-4); list-style: none; }
+@media (min-width: 900px) {
+  .confere { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .confere li { grid-column: span 2; }
+  .confere:has(> :nth-child(5):last-child) li:nth-child(-n+2) { grid-column: span 3; }   /* cinco itens: dois em cima, três embaixo */
+}
+.confere li { display: grid; gap: var(--esp-2); align-content: start; }
+
+/* ---------- a pista em pé: passos que são mesmo uma sequência ---------- */
+.passos { position: relative; display: grid; gap: var(--esp-8); padding: var(--esp-2) 0 var(--esp-2) 72px; list-style: none; }
+.passos::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 48px; border-radius: var(--raio-campo); box-shadow: inset 0 0 0 1px var(--cor-acostamento);
+  background: repeating-linear-gradient(180deg, var(--cor-faixa) 0 14px, transparent 14px 28px) center / 3px calc(100% - 16px) no-repeat var(--cor-asfalto); }
+.passos li { position: relative; display: grid; gap: var(--esp-1); max-width: 56ch; }
+.passos li::before { content: ""; position: absolute; left: -72px; top: 0.6em; width: 48px; height: 2px; background: var(--cor-fundo); }
+
+/* ---------- motoristas ---------- */
+.frete-exemplo { display: grid; gap: var(--esp-3); }
+.frete-exemplo > * { justify-self: start; padding: var(--esp-1) var(--esp-2); margin-left: calc(var(--esp-2) * -1); border-radius: var(--raio-campo); }
+.frete-exemplo .aceso { outline: 2px solid var(--cor-texto); outline-offset: 2px; }
+.partes { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
+.explica { display: grid; gap: var(--esp-6); min-height: 11em; align-content: start; }
+
+/* ---------- empresas ---------- */
+.propostas { display: grid; gap: var(--esp-4); }
+.proposta { display: grid; gap: var(--esp-3); align-content: start; }
+.proposta dl { display: grid; gap: var(--esp-2); }
+.proposta dl > div, .conta > div { display: flex; justify-content: space-between; gap: var(--esp-4); padding-bottom: var(--esp-2); border-bottom: 1px solid var(--cor-linha); }
+.proposta dt, .conta dt { color: var(--cor-texto-secundario); }
+.proposta dd, .conta dd { text-align: right; font-variant-numeric: tabular-nums; }
+.proposta.aceita { outline: 2px solid var(--cor-texto); }
+@media (min-width: 900px) { .propostas { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.trilha { display: grid; list-style: none; }
+.trilha li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: var(--esp-4); padding: var(--esp-3) 0; border-bottom: 1px solid var(--cor-linha); }
+.trilha time { color: var(--cor-texto-secundario); font-variant-numeric: tabular-nums; }
+@media (max-width: 599px) { .trilha li { grid-template-columns: 1fr; gap: 0; } }
+
+/* ---------- pagamento, fretes, calculadora ---------- */
+.controles { display: grid; gap: var(--esp-4); }
+@media (min-width: 900px) { .controles { grid-template-columns: 1fr 1fr 1.4fr; align-items: end; } }
+.controles input[type="range"] { width: 100%; min-height: var(--alvo); margin: 0; }
+.filtros { display: grid; gap: var(--esp-3); align-items: end; }
+@media (min-width: 900px) { .filtros { grid-template-columns: 1.6fr 1fr 1fr auto; } }
+.lista-fretes { display: grid; gap: var(--esp-4); list-style: none; }
+@media (min-width: 900px) { .lista-fretes { grid-template-columns: 1fr 1fr; } }
+.lista-fretes a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--esp-2) var(--esp-4); height: 100%; align-content: start; color: inherit; text-decoration: none; }
+.lista-fretes h2 { font-size: var(--tam-bloco); }
+.lista-fretes .valor { font-size: var(--tam-secao); text-align: right; }
+.lista-fretes .nota:nth-of-type(even) { text-align: right; }
+@media (hover: hover) and (pointer: fine) { .lista-fretes a:hover h2 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; } }
+.grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--esp-4); }
+.resultado { display: grid; gap: var(--esp-4); }
+.conta { display: grid; gap: var(--esp-2); }
+.barra { display: flex; height: 14px; overflow: hidden; border-radius: var(--raio-campo); background: var(--cor-linha); }
+.barra i { display: block; width: var(--p); transition: width var(--dur-media) var(--curva); }
+.barra .diesel { background: var(--cor-texto); } .barra .pedagio { background: var(--cor-borda-campo); }
+.falta { color: var(--cor-perigo); }
+
+/* ---------- dúvidas, começar, legal ---------- */
+.duvidas { display: grid; max-width: 78ch; }
+.duvidas details { border-bottom: 1px solid var(--cor-linha); }
+.duvidas summary { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-4); min-height: 56px; padding: var(--esp-3) 0; font-size: var(--tam-bloco); font-weight: 600; cursor: pointer; list-style: none; }
+.duvidas summary::-webkit-details-marker { display: none; }
+.duvidas summary::after { content: "+"; color: var(--cor-texto-secundario); font-weight: 400; }
+.duvidas [open] summary::after { content: "−"; }
+.duvidas p { max-width: 64ch; padding-bottom: var(--esp-4); color: var(--cor-texto-secundario); }
+.vazio { display: grid; gap: var(--esp-3); justify-items: start; padding: var(--esp-6) 0; }
+.checar { display: grid; list-style: none; }
+.checar li { border-bottom: 1px solid var(--cor-linha); }
+.checar .marcar { padding: var(--esp-3) 0; }
+.checar .marcar span { display: grid; }
+.checar :checked + span strong { text-decoration: line-through; }
+.legal { display: grid; gap: var(--esp-8); max-width: calc(var(--largura-leitura) + 2 * var(--esp-6)); padding-block: var(--esp-12); }
+.legal section { display: grid; gap: var(--esp-3); }
+.legal h2 { font-size: var(--tam-secao); }
+.legal ul, .legal ol { display: grid; gap: var(--esp-2); padding-left: 1.2em; }
+.legal dl { display: grid; gap: var(--esp-4); }
+.legal dt { font-weight: 600; }
+.legal dd, .legal .data { color: var(--cor-texto-secundario); }
+.legal .falta-dado { color: var(--cor-alerta); }
+
+/* ---------- rodapé ---------- */
+.rodape { margin-top: var(--esp-12); border-top: 1px solid var(--cor-linha); color: var(--cor-texto-secundario); }
+.rodape__miolo { display: grid; gap: var(--esp-4) var(--esp-12); padding-top: var(--esp-8); padding-bottom: var(--esp-8); }
+.rodape nav { display: flex; flex-wrap: wrap; gap: 0 var(--esp-6); }
+.rodape a:not(.marca) { display: inline-flex; align-items: center; min-height: var(--alvo); color: var(--cor-texto-secundario); }
+@media (min-width: 900px) { .rodape__miolo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } }
+.aviso { position: fixed; left: 50%; bottom: var(--esp-6); z-index: 20; max-width: calc(100vw - 32px); padding: var(--esp-3) var(--esp-6); border-radius: var(--raio-pilula); background: var(--cor-texto); color: var(--cor-fundo); font-weight: 500; transform: translateX(-50%); pointer-events: none; }
+.aviso:empty { display: none; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+@media print { .topo, .rodape, .aviso { display: none; } }
+</style>
+</head>
+<body>
+<!-- Desenhos usados com <use>: gerados de frontend/src/frota -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="v-carreta" viewBox="-2 0 182 46.6"><rect class="d-chassi" x="120" y="35.2" width="38" height="2.8"/><rect class="d-tanque" x="135.4" y="36" width="20.6" height="6" rx="1.6"/><rect class="d-chassi" x="0" y="33.6" width="149" height="2.4"/><rect class="d-vao" x="0" y="4" width="149" height="29.6" rx="0.8"/><g class="d-mercadoria"><rect class="d-carga" x="4" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M4 26.2h11M9.5 20.2v12"/><path class="d-chassi" d="M4 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="16.4" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M16.4 26.2h11M21.9 20.2v12"/><path class="d-chassi" d="M16.4 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="28.8" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M28.8 26.2h11M34.3 20.2v12"/><path class="d-chassi" d="M28.8 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="41.2" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M41.2 26.2h11M46.7 20.2v12"/><path class="d-chassi" d="M41.2 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="53.6" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M53.6 26.2h11M59.1 20.2v12"/><path class="d-chassi" d="M53.6 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="66" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M66 26.2h11M71.5 20.2v12"/><path class="d-chassi" d="M66 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="78.4" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M78.4 26.2h11M83.9 20.2v12"/><path class="d-chassi" d="M78.4 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="90.8" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M90.8 26.2h11M96.3 20.2v12"/><path class="d-chassi" d="M90.8 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="103.2" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M103.2 26.2h11M108.7 20.2v12"/><path class="d-chassi" d="M103.2 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="115.6" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M115.6 26.2h11M121.1 20.2v12"/><path class="d-chassi" d="M115.6 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/><rect class="d-carga" x="128" y="20.2" width="11" height="12" rx="0.5"/><path class="d-linha" d="M128 26.2h11M133.5 20.2v12"/><path class="d-chassi" d="M128 32.2h11v1.4h-1.6v-.7h-7.8v.7h-1.6Z"/></g><g class="d-cortina"><rect class="d-bau" x="1.6" y="5.6" width="145.8" height="28"/><path class="d-linha" d="M7.45 6.4V29"/><rect class="d-ilhos" x="6.95" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M14.9 6.4V29"/><rect class="d-ilhos" x="14.4" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M22.35 6.4V29"/><rect class="d-ilhos" x="21.85" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M29.8 6.4V29"/><rect class="d-ilhos" x="29.3" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M37.25 6.4V29"/><rect class="d-ilhos" x="36.75" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M44.7 6.4V29"/><rect class="d-ilhos" x="44.2" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M52.15 6.4V29"/><rect class="d-ilhos" x="51.65" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M59.6 6.4V29"/><rect class="d-ilhos" x="59.1" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M67.05 6.4V29"/><rect class="d-ilhos" x="66.55" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M74.5 6.4V29"/><rect class="d-ilhos" x="74" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M81.95 6.4V29"/><rect class="d-ilhos" x="81.45" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M89.4 6.4V29"/><rect class="d-ilhos" x="88.9" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M96.85 6.4V29"/><rect class="d-ilhos" x="96.35" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M104.3 6.4V29"/><rect class="d-ilhos" x="103.8" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M111.75 6.4V29"/><rect class="d-ilhos" x="111.25" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M119.2 6.4V29"/><rect class="d-ilhos" x="118.7" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M126.65 6.4V29"/><rect class="d-ilhos" x="126.15" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M134.1 6.4V29"/><rect class="d-ilhos" x="133.6" y="28.8" width="1" height="2.6"/><path class="d-linha" d="M141.55 6.4V29"/><rect class="d-ilhos" x="141.05" y="28.8" width="1" height="2.6"/></g><rect class="d-bau" x="0" y="4" width="2.2" height="29.6" rx="0.6"/><rect class="d-bau" x="146.8" y="4" width="2.2" height="29.6" rx="0.6"/><rect class="d-trilho" x="0" y="4" width="149" height="2" rx="0.6"/><path class="d-refletivo" d="M2 34.8H147"/><path class="d-chassi" d="M111 35.6h2.2v2.4h1.4v1.6h-5v-1.6h1.4Z"/><path class="d-protecao" d="M48 38H108M48 40.6H108"/><rect class="d-chassi" x="0.6" y="38.2" width="1.6" height="4.6"/><path class="d-cabine" d="M155 12V6Q155 5 156.4 5Q164.66 5.6 171.1 10Z"/><path class="d-cabine" d="M155 37.33V11.4Q155 9 157.4 9H170.41Q174.32 9 175.24 12.7L177.6 26.02Q178 26.76 178 28.24V41Q178 42.8 176.2 42.8H170.6V40.9A6.6 6.6 0 0 0 157.4 40.9V37.33Z"/><path class="d-vidro" d="M164.2 14.55H173.4L175.7 24.91H164.2Z"/><path class="d-vinco" d="M163 12.7V33.2M175.93 27.5V34.8M165.2 28.98h2.99M171.4 39.4H177.6"/><rect class="d-chassi" x="175.01" y="14.92" width="1.61" height="7.03" rx="0.6"/><rect class="d-farol" x="175.01" y="34.6" width="2.3" height="2.6" rx="0.7"/><circle class="d-pneu" cx="14" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="14" cy="40.9" r="3.06"/><circle class="d-furo" cx="14" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="26.5" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="26.5" cy="40.9" r="3.06"/><circle class="d-furo" cx="26.5" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="39" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="39" cy="40.9" r="3.06"/><circle class="d-furo" cx="39" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="128" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="128" cy="40.9" r="3.06"/><circle class="d-furo" cx="128" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="164" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="164" cy="40.9" r="3.06"/><circle class="d-furo" cx="164" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g></symbol>
+<symbol id="v-graneleiro" viewBox="-2 0 182 46.6"><rect class="d-chassi" x="120" y="35.2" width="38" height="2.8"/><rect class="d-tanque" x="135.4" y="36" width="20.6" height="6" rx="1.6"/><rect class="d-chassi" x="0" y="33.6" width="149" height="2.4"/><path class="d-lona" d="M0 14.6Q1 10.6 6 10.6H143Q148 10.6 149 14.6Z"/><rect class="d-bau" x="0" y="14.2" width="149" height="19.4"/><path class="d-linha" d="M0 29.6H149M0 25.6H149M0 21.6H149M0 17.6H149"/><rect class="d-chassi" x="13.05" y="13.6" width="1" height="20"/><rect class="d-chassi" x="26.59" y="13.6" width="1" height="20"/><rect class="d-chassi" x="40.14" y="13.6" width="1" height="20"/><rect class="d-chassi" x="53.68" y="13.6" width="1" height="20"/><rect class="d-chassi" x="67.23" y="13.6" width="1" height="20"/><rect class="d-chassi" x="80.77" y="13.6" width="1" height="20"/><rect class="d-chassi" x="94.32" y="13.6" width="1" height="20"/><rect class="d-chassi" x="107.86" y="13.6" width="1" height="20"/><rect class="d-chassi" x="121.41" y="13.6" width="1" height="20"/><rect class="d-chassi" x="134.95" y="13.6" width="1" height="20"/><rect class="d-chassi" x="0" y="13.6" width="1.2" height="20"/><rect class="d-chassi" x="147.8" y="13.6" width="1.2" height="20"/><path class="d-chassi" d="M111 35.6h2.2v2.4h1.4v1.6h-5v-1.6h1.4Z"/><path class="d-protecao" d="M48 38H108M48 40.6H108"/><rect class="d-chassi" x="0.6" y="38.2" width="1.6" height="4.6"/><path class="d-cabine" d="M155 37.33V11.4Q155 9 157.4 9H170.41Q174.32 9 175.24 12.7L177.6 26.02Q178 26.76 178 28.24V41Q178 42.8 176.2 42.8H170.6V40.9A6.6 6.6 0 0 0 157.4 40.9V37.33Z"/><path class="d-vidro" d="M164.2 14.55H173.4L175.7 24.91H164.2Z"/><path class="d-vinco" d="M163 12.7V33.2M175.93 27.5V34.8M165.2 28.98h2.99M171.4 39.4H177.6"/><rect class="d-chassi" x="175.01" y="14.92" width="1.61" height="7.03" rx="0.6"/><rect class="d-farol" x="175.01" y="34.6" width="2.3" height="2.6" rx="0.7"/><circle class="d-pneu" cx="14" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="14" cy="40.9" r="3.06"/><circle class="d-furo" cx="14" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="26.5" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="26.5" cy="40.9" r="3.06"/><circle class="d-furo" cx="26.5" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="39" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="39" cy="40.9" r="3.06"/><circle class="d-furo" cx="39" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="128" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="128" cy="40.9" r="3.06"/><circle class="d-furo" cx="128" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="164" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="164" cy="40.9" r="3.06"/><circle class="d-furo" cx="164" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g></symbol>
+<symbol id="v-truck" viewBox="-2 0 120 46.6"><rect class="d-chassi" x="1" y="34.2" width="103.7" height="2.6"/><path class="d-protecao" d="M38.6 38H95.2M38.6 40.6H95.2"/><rect class="d-chassi" x="0.6" y="38.4" width="1.6" height="4.4"/><rect class="d-bau" x="0" y="6" width="93.5" height="28.2" rx="0.8"/><path class="d-linha" d="M11.69 8V31.8"/><path class="d-linha" d="M23.38 8V31.8"/><path class="d-linha" d="M35.06 8V31.8"/><path class="d-linha" d="M46.75 8V31.8"/><path class="d-linha" d="M58.44 8V31.8"/><path class="d-linha" d="M70.13 8V31.8"/><path class="d-linha" d="M81.81 8V31.8"/><path class="d-friso" d="M0.4 7.8H93.1"/><path class="d-refletivo" d="M2 35.4H91.5"/><path class="d-cabine" d="M95.5 18V10Q95.5 9 96.9 9Q104.11 9.6 109.85 16Z"/><path class="d-cabine" d="M95.5 37.5V17.4Q95.5 15 97.9 15H109.23Q112.72 15 113.54 18.1L115.6 29.26Q116 29.88 116 31.12V41Q116 42.8 114.2 42.8H109.7V41A6.5 6.5 0 0 0 96.7 41V37.5Z"/><path class="d-vidro" d="M100.42 19.65H111.9L113.95 28.33H100.42Z"/><path class="d-vinco" d="M99.22 18.1V33.4M114.16 30.5V35M101.42 31.74h2.67M110.5 39.4H115.6"/><rect class="d-chassi" x="113.33" y="19.96" width="1.44" height="5.89" rx="0.6"/><rect class="d-farol" x="113.33" y="34.6" width="2.05" height="2.6" rx="0.7"/><circle class="d-pneu" cx="18" cy="41" r="5"/><g class="d-roda"><circle class="d-aro" cx="18" cy="41" r="3"/><circle class="d-furo" cx="18" cy="41" r="1.85" stroke-width="0.75" stroke-dasharray="1 1.33"/></g><circle class="d-pneu" cx="30.6" cy="41" r="5"/><g class="d-roda"><circle class="d-aro" cx="30.6" cy="41" r="3"/><circle class="d-furo" cx="30.6" cy="41" r="1.85" stroke-width="0.75" stroke-dasharray="1 1.33"/></g><circle class="d-pneu" cx="103.2" cy="41" r="5"/><g class="d-roda"><circle class="d-aro" cx="103.2" cy="41" r="3"/><circle class="d-furo" cx="103.2" cy="41" r="1.85" stroke-width="0.75" stroke-dasharray="1 1.33"/></g></symbol>
+<symbol id="v-toco" viewBox="-2 0 102 46.6"><rect class="d-chassi" x="1" y="34.6" width="86" height="2.6"/><path class="d-protecao" d="M31.9 38H77.5M31.9 40.6H77.5"/><rect class="d-chassi" x="0.6" y="38.4" width="1.6" height="4.4"/><g class="d-mercadoria"><circle class="d-carga" cx="20" cy="27.1" r="7"/><circle class="d-miolo" cx="20" cy="27.1" r="2.38"/><circle class="d-carga" cx="38" cy="27.1" r="7"/><circle class="d-miolo" cx="38" cy="27.1" r="2.38"/><circle class="d-carga" cx="56" cy="27.1" r="7"/><circle class="d-miolo" cx="56" cy="27.1" r="2.38"/></g><rect class="d-chassi" x="74.6" y="19.6" width="1.4" height="15"/><rect class="d-bau" x="0" y="28.6" width="76" height="6"/><path class="d-linha" d="M0 30.6H76M0 32.6H76"/><rect class="d-chassi" x="24.83" y="28" width="1" height="6.6"/><rect class="d-chassi" x="50.17" y="28" width="1" height="6.6"/><path class="d-cabine" d="M78 37.67V18.4Q78 16 80.4 16H91.4Q94.8 16 95.6 19L97.6 29.8Q98 30.4 98 31.6V41Q98 42.8 96.2 42.8H91.8V41.1A6.4 6.4 0 0 0 79 41.1V37.67Z"/><path class="d-vidro" d="M82.8 20.5H94L96 28.9H82.8Z"/><path class="d-vinco" d="M81.6 19V33.6M96.2 31V35.2M83.8 32.2h2.6M92.6 39.4H97.6"/><rect class="d-chassi" x="95.4" y="20.8" width="1.4" height="5.7" rx="0.6"/><rect class="d-farol" x="95.4" y="34.6" width="2" height="2.6" rx="0.7"/><circle class="d-pneu" cx="24" cy="41.1" r="4.9"/><g class="d-roda"><circle class="d-aro" cx="24" cy="41.1" r="2.94"/><circle class="d-furo" cx="24" cy="41.1" r="1.81" stroke-width="0.73" stroke-dasharray="0.98 1.3"/></g><circle class="d-pneu" cx="85.4" cy="41.1" r="4.9"/><g class="d-roda"><circle class="d-aro" cx="85.4" cy="41.1" r="2.94"/><circle class="d-furo" cx="85.4" cy="41.1" r="1.81" stroke-width="0.73" stroke-dasharray="0.98 1.3"/></g></symbol>
+<symbol id="v-bitrem" viewBox="-2 0 206 46.6"><rect class="d-chassi" x="134.4" y="35.2" width="47.6" height="2.8"/><rect class="d-tanque" x="162.4" y="36" width="17.6" height="6" rx="1.6"/><rect class="d-chassi" x="90" y="33.6" width="83" height="2.4"/><path class="d-lona" d="M90 14.6Q91 10.6 96 10.6H167Q172 10.6 173 14.6Z"/><rect class="d-bau" x="90" y="14.2" width="83" height="19.4"/><path class="d-linha" d="M90 29.6H173M90 25.6H173M90 21.6H173M90 17.6H173"/><rect class="d-chassi" x="103.33" y="13.6" width="1" height="20"/><rect class="d-chassi" x="117.17" y="13.6" width="1" height="20"/><rect class="d-chassi" x="131" y="13.6" width="1" height="20"/><rect class="d-chassi" x="144.83" y="13.6" width="1" height="20"/><rect class="d-chassi" x="158.67" y="13.6" width="1" height="20"/><rect class="d-chassi" x="90" y="13.6" width="1.2" height="20"/><rect class="d-chassi" x="171.8" y="13.6" width="1.2" height="20"/><path class="d-chassi" d="M125.4 35.6h2.2v2.4h1.4v1.6h-5v-1.6h1.4Z"/><rect class="d-chassi" x="0" y="33.6" width="85" height="2.4"/><path class="d-lona" d="M0 14.6Q1 10.6 6 10.6H79Q84 10.6 85 14.6Z"/><rect class="d-bau" x="0" y="14.2" width="85" height="19.4"/><path class="d-linha" d="M0 29.6H85M0 25.6H85M0 21.6H85M0 17.6H85"/><rect class="d-chassi" x="13.67" y="13.6" width="1" height="20"/><rect class="d-chassi" x="27.83" y="13.6" width="1" height="20"/><rect class="d-chassi" x="42" y="13.6" width="1" height="20"/><rect class="d-chassi" x="56.17" y="13.6" width="1" height="20"/><rect class="d-chassi" x="70.33" y="13.6" width="1" height="20"/><rect class="d-chassi" x="0" y="13.6" width="1.2" height="20"/><rect class="d-chassi" x="83.8" y="13.6" width="1.2" height="20"/><rect class="d-chassi" x="0.6" y="38.2" width="1.6" height="4.6"/><path class="d-cabine" d="M179 37.33V11.4Q179 9 181.4 9H194.41Q198.32 9 199.24 12.7L201.6 26.02Q202 26.76 202 28.24V41Q202 42.8 200.2 42.8H194.6V40.9A6.6 6.6 0 0 0 181.4 40.9V37.33Z"/><path class="d-vidro" d="M188.2 14.55H197.4L199.7 24.91H188.2Z"/><path class="d-vinco" d="M187 12.7V33.2M199.93 27.5V34.8M189.2 28.98h2.99M195.4 39.4H201.6"/><rect class="d-chassi" x="199.01" y="14.92" width="1.61" height="7.03" rx="0.6"/><rect class="d-farol" x="199.01" y="34.6" width="2.3" height="2.6" rx="0.7"/><circle class="d-pneu" cx="96" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="96" cy="40.9" r="3.06"/><circle class="d-furo" cx="96" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="108.6" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="108.6" cy="40.9" r="3.06"/><circle class="d-furo" cx="108.6" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="12" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="12" cy="40.9" r="3.06"/><circle class="d-furo" cx="12" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="24.6" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="24.6" cy="40.9" r="3.06"/><circle class="d-furo" cx="24.6" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="155" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="155" cy="40.9" r="3.06"/><circle class="d-furo" cx="155" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="142.4" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="142.4" cy="40.9" r="3.06"/><circle class="d-furo" cx="142.4" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g><circle class="d-pneu" cx="188" cy="40.9" r="5.1"/><g class="d-roda"><circle class="d-aro" cx="188" cy="40.9" r="3.06"/><circle class="d-furo" cx="188" cy="40.9" r="1.89" stroke-width="0.76" stroke-dasharray="1.02 1.35"/></g></symbol>
+<symbol id="doca" viewBox="-2 0 128 80"><path class="d-parede" d="M0 80V17L62 5L124 17V80Z"/><path class="d-chassi" d="M-1.6 18.4V15.4L62 3L125.6 15.4V18.4L62 6.2Z"/><path class="d-linha" d="M8 22.1V30M16 21.2V30M24 20.3V30M32 19.4V30M40 18.5V30M48 17.6V30M56 16.7V30M64 16.7V30M72 17.6V30M80 18.5V30M88 19.4V30M96 20.3V30M104 21.2V30M112 22.1V30"/><rect class="d-vidraca" x="8" y="32" width="108" height="5"/><rect class="d-portao" x="16" y="44" width="34" height="24"/><path class="d-linha" d="M16 48h34M16 52h34M16 56h34M16 60h34M16 64h34"/><rect class="d-chassi" x="17" y="68" width="3" height="5"/><rect class="d-chassi" x="46" y="68" width="3" height="5"/><rect class="d-portao" x="70" y="44" width="34" height="24"/><path class="d-linha" d="M70 48h34M70 52h34M70 56h34M70 60h34M70 64h34"/><rect class="d-chassi" x="71" y="68" width="3" height="5"/><rect class="d-chassi" x="100" y="68" width="3" height="5"/><path class="d-base" d="M10 68H110V80H10Z"/><path class="d-linha" d="M10 68H110"/></symbol>
+</svg>
+
+<button type="button" class="oculto" id="pular">Pular para o conteúdo</button>
+
+<header class="topo">
+  <div class="topo__miolo">
+    <a class="marca" href="#inicio" aria-label="Fretaí, página inicial"><svg viewBox="8 56 240 156" width="37" height="24" aria-hidden="true"><path d="M28 64H158A12 12 0 0 1 170 76V150A12 12 0 0 1 158 162H28A12 12 0 0 1 16 150V76A12 12 0 0 1 28 64Z"/><path class="marca__faixa" d="M34 106H56V120H34Z M68 106H90V120H68Z M102 106H124V120H102Z M136 106H158V120H136Z"/><path fill-rule="evenodd" d="M178 92H212Q218 92 222 97L238 120Q240 123 240 127V162H178Z M192 104L210 104L224 124L192 124Z"/><path d="M34 186A18 18 0 1 0 70 186A18 18 0 1 0 34 186Z M78 186A18 18 0 1 0 114 186A18 18 0 1 0 78 186Z M190 186A18 18 0 1 0 226 186A18 18 0 1 0 190 186Z"/></svg>Fretaí</a>
+    <button type="button" class="botao menu-abre" id="menu-abre" aria-expanded="false" aria-controls="menu">Menu</button>
+    <nav class="menu" id="menu" aria-label="Principal">
+      <a href="#inicio">Início</a>
+      <a href="#motoristas">Motoristas</a>
+      <a href="#empresas">Empresas</a>
+      <a href="#pagamento">Pagamento</a>
+      <a href="#fretes">Fretes</a>
+      <a href="#calculadora">Calculadora</a>
+      <a href="#duvidas">Dúvidas</a>
+      <a class="so-celular" href="#comecar">Começar</a>
+      <span class="menu__trecho" aria-hidden="true"></span>
+    </nav>
+    <a class="botao botao--cheio botao--comecar" href="#comecar">Começar</a>
+  </div>
+</header>
+
+<main id="conteudo">
+  <noscript><p class="miolo" style="padding-block:var(--esp-4)"><strong>Seu navegador está com o JavaScript desligado.</strong> Aqui ficam os textos, a Privacidade e os Termos de uso. O simulador, a calculadora, os fretes de exemplo e as dúvidas precisam dele.</p></noscript>
+
+  <!-- ==================== INÍCIO ==================== -->
+  <section class="pagina" id="inicio" data-titulo="Frete com pagamento garantido">
+    <div class="heroi">
+      <div class="miolo heroi__texto">
+        <div class="publico" role="group" aria-label="Você é">
+          <button type="button" data-publico="motorista" aria-pressed="true">Sou motorista</button>
+          <button type="button" data-publico="empresa" aria-pressed="false">Tenho carga</button>
+        </div>
+        <h1 tabindex="-1" id="heroi-titulo">Frete com o dinheiro guardado antes de você carregar.</h1>
+        <div class="heroi__lado">
+          <p class="sub" id="heroi-texto">A empresa paga por Pix quando aceita. Antes de topar, você vê o valor, o R$/km, o piso da ANTT e quantos saldos ela pagou em dia.</p>
+          <div class="acoes" id="heroi-acoes"></div>
+        </div>
+      </div>
+      <div id="estrada-inicio"></div>
+    </div>
+
+    <div class="miolo secao">
+      <h2>Escolha por onde começar</h2>
+      <ul class="caminhos">
+        <li><a href="#motoristas"><strong>Para motoristas</strong><span class="apoio">O que você vê antes de topar um frete, e o caminho do cadastro até o dinheiro na conta.</span></a></li>
+        <li><a href="#empresas"><strong>Para empresas</strong><span class="apoio">Propostas lado a lado, e o registro de quem dirigiu, o que chegou e quanto foi pago.</span></a></li>
+        <li><a href="#pagamento"><strong>Onde está o dinheiro</strong><span class="apoio">Coloque o valor do seu frete e veja quanto sai na saída, na entrega e se alguém contestar.</span></a></li>
+        <li><a href="#fretes"><strong>Fretes de exemplo</strong><span class="apoio">Procure por cidade, filtre pelo caminhão e abra um frete para ver como ele aparece.</span></a></li>
+        <li><a href="#calculadora"><strong>Esse frete paga a viagem?</strong><span class="apoio">Diesel, volta vazio e pedágio contra o valor oferecido.</span></a></li>
+      </ul>
+    </div>
+
+    <div class="miolo secao">
+      <h2>O que o Fretaí confere por você</h2>
+      <ul class="confere">
+        <li class="cartao"><h3>Piso da ANTT conferido</h3><p class="apoio">Nos fretes de empresa, o mínimo da lei aparece ao lado do valor.</p><p>Abaixo dele, o frete não publica nem fecha.</p></li>
+        <li class="cartao"><h3>Valor alto demais</h3><p class="apoio">Oferta muito acima da média da rota é golpe comum. O frete vem marcado.</p><p class="alerta">Muito acima da média desta rota. Confira a empresa.</p></li>
+        <li class="cartao"><h3>Reputação dos dois lados</h3><p class="apoio">Nota, fretes feitos e, da empresa, quantos saldos foram pagos em dia.</p><p><strong>Cerâmica Paulista</strong> ★ 4,8, 96% dos saldos em dia</p></li>
+        <li class="cartao"><h3>Rosto conferido</h3><p class="apoio">Uma selfie é comparada com a foto da CNH, e uma pessoa confere se a CNH é da conta.</p><p>Quem dirige é quem fechou o frete.</p></li>
+        <li class="cartao"><h3>RNTRC e seguros em dia</h3><p class="apoio">Frete de empresa só fecha com motorista que tem CNH, CRLV, RNTRC e os seguros obrigatórios valendo.</p><p>Venceu um deles, o app avisa o que falta.</p></li>
+        <li class="cartao"><h3>Documentos sem WhatsApp</h3><p class="apoio">CNH e CRLV abrem por um link que expira, e fica registrado quem abriu.</p><p>Só quem contratou o motorista e o suporte do Fretaí veem.</p></li>
+      </ul>
+      <p class="nota">Nomes, notas e valores desta página são exemplos.</p>
+    </div>
+  </section>
+
+  <!-- ==================== MOTORISTAS ==================== -->
+  <section class="pagina" id="motoristas" data-titulo="Para motoristas">
+    <div class="miolo abre">
+      <h1 tabindex="-1">Antes de topar, você já sabe se vale a pena.</h1>
+      <p class="sub">Toque em cada parte do frete para ver o que ela diz.</p>
+    </div>
+    <div class="miolo dupla">
+      <div class="cartao frete-exemplo" id="frete-exemplo" aria-label="Frete de exemplo">
+        <p class="nota">Frete de exemplo</p>
+        <p data-parte="valor"><span class="valor"><small>R$</small>4.850</span></p>
+        <p data-parte="km" class="num">R$&nbsp;11,28 por km, 430 km</p>
+        <h2>Campinas para Rio de Janeiro</h2>
+        <p data-parte="piso" class="num">Piso ANTT R$&nbsp;3.920</p>
+        <p data-parte="garantia"><span class="garantido">Pagamento garantido</span> <span class="nota">depois do Pix da empresa</span></p>
+        <p data-parte="empresa"><strong>Cerâmica Paulista</strong> ★ 4,8, 96% dos saldos pagos em dia</p>
+      </div>
+      <div class="explica">
+        <div class="partes" id="partes" role="group" aria-label="Parte do frete">
+          <button type="button" class="botao" data-ver="valor">Valor</button>
+          <button type="button" class="botao" data-ver="km">R$ por km</button>
+          <button type="button" class="botao" data-ver="piso">Piso</button>
+          <button type="button" class="botao" data-ver="garantia">Garantia</button>
+          <button type="button" class="botao" data-ver="empresa">Empresa</button>
+        </div>
+        <div aria-live="polite" id="parte-texto"></div>
+      </div>
+    </div>
+
+    <div class="miolo secao dupla">
+      <h2>Do cadastro ao dinheiro na conta</h2>
+      <ol class="passos">
+        <li><h3>Crie a conta</h3><p class="apoio">Nome, CPF, e-mail e celular.</p></li>
+        <li><h3>Confira o rosto</h3><p class="apoio">Foto da CNH e uma selfie na hora. Sem essa conferência ninguém negocia, e é ela que afasta quem usa conta dos outros.</p></li>
+        <li><h3>Cadastre o caminhão, os documentos e o Pix</h3><p class="apoio">Placa, tipo e carroceria, para você só receber frete que o seu caminhão leva. Para frete de empresa, também CRLV, RNTRC e os seguros obrigatórios.</p></li>
+        <li><h3>Aceite o valor ou mande a sua proposta</h3><p class="apoio">O preço é negociável dos dois lados. Quando a empresa aceita, ela paga o frete inteiro por Pix.</p></li>
+        <li><h3>Saia com a carga</h3><p class="apoio">O adiantamento combinado cai na sua conta.</p></li>
+        <li><h3>Registre o canhoto</h3><p class="apoio">Foto, assinatura de quem recebeu na tela do celular e GPS a até 500 m do destino. Passado o prazo de contestação, o saldo cai.</p></li>
+      </ol>
+    </div>
+
+    <div class="miolo secao">
+      <h2>Faça a conta antes de sair</h2>
+      <p class="apoio">A calculadora mostra quanto sobra depois do diesel, da volta vazio e do pedágio.</p>
+      <div class="acoes"><a class="botao botao--cheio" href="#calculadora">Abrir a calculadora</a><a class="botao" href="#comecar" data-perfil="motorista">Ver o que preciso para começar</a></div>
+    </div>
+  </section>
+
+  <!-- ==================== EMPRESAS ==================== -->
+  <section class="pagina" id="empresas" data-titulo="Para empresas">
+    <div class="miolo abre">
+      <h1 tabindex="-1">Compare os motoristas linha por linha e escolha.</h1>
+      <p class="sub">Três propostas de exemplo para o mesmo frete, Campinas para Rio de Janeiro, oferecido por R$&nbsp;4.850. Aceite uma para ver o que acontece depois.</p>
+    </div>
+    <div class="miolo secao" style="padding-top:0">
+      <div class="campo" style="max-width:320px"><label for="ordem-propostas">Ordenar por</label>
+        <select id="ordem-propostas"><option value="valor">Menor valor</option><option value="nota">Melhor nota</option><option value="fretes">Mais fretes feitos</option><option value="adiantamento">Menor adiantamento</option></select></div>
+      <div class="propostas" id="propostas"></div>
+      <div class="cartao" id="aceite" role="status" hidden></div>
+      <p class="apoio">Os três passaram pela mesma conferência: rosto, CNH, CRLV, RNTRC e seguros em dia. Sem isso, ninguém manda proposta para frete de empresa.</p>
+    </div>
+
+    <div class="miolo secao dupla">
+      <div class="secao" style="padding:0"><h2>O que fica provado</h2>
+        <p class="apoio">Cada passo do frete entra no histórico com data e hora. É o que a empresa mostra quando perguntam quem levou, o que chegou e quanto pagou.</p>
+        <p class="nota">Histórico de exemplo.</p></div>
+      <ol class="trilha">
+        <li><time>seg, 09h12</time><span>Proposta de Marcos Vinícius Rocha aceita por R$&nbsp;4.600</span></li>
+        <li><time>seg, 09h20</time><span>Pix confirmado, valor guardado</span></li>
+        <li><time>seg, 10h05</time><span>CNH e CRLV abertos por quem publicou o frete</span></li>
+        <li><time>ter, 06h40</time><span>Saída com a carga, adiantamento de R$&nbsp;1.380 liberado</span></li>
+        <li><time>ter, 15h47</time><span>Canhoto registrado a 60 m do endereço, com foto e assinatura</span></li>
+        <li><time>qua, 15h47</time><span>Prazo de contestação encerrado, saldo de R$&nbsp;3.220 liberado</span></li>
+      </ol>
+    </div>
+
+    <div class="miolo secao">
+      <h2>Para publicar, você informa cinco coisas</h2>
+      <ul class="confere">
+        <li><h3>De onde para onde</h3><p class="apoio">Só o CEP. A cidade, a distância e o piso da ANTT aparecem na hora.</p></li>
+        <li><h3>O que vai</h3><p class="apoio">Carga, peso e o tipo da tabela da ANTT.</p></li>
+        <li><h3>Qual caminhão serve</h3><p class="apoio">Tipos e carrocerias aceitos. Só quem tem caminhão compatível manda proposta.</p></li>
+        <li><h3>Quanto</h3><p class="apoio">Valor fechado ou a combinar. O resumo compara com o piso antes de publicar.</p></li>
+        <li><h3>Quando</h3><p class="apoio">Data de coleta, com aviso de feriado.</p></li>
+      </ul>
+      <div class="acoes"><a class="botao botao--cheio" href="#comecar" data-perfil="empresa">Ver o que preciso para começar</a><a class="botao" href="#pagamento">Ver para onde vai o dinheiro</a></div>
+    </div>
+  </section>
+
+  <!-- ==================== PAGAMENTO ==================== -->
+  <section class="pagina" id="pagamento" data-titulo="Onde está o dinheiro">
+    <div class="miolo abre">
+      <h1 tabindex="-1">Onde está o dinheiro, em cada parada.</h1>
+      <p class="sub">Coloque o valor de um frete e ande com o caminhão. A soma é sempre o valor inteiro.</p>
+    </div>
+    <div class="miolo controles">
+      <div class="campo"><label for="sim-valor">Valor do frete (R$)</label><input id="sim-valor" inputmode="decimal" autocomplete="off" value="4.850" aria-describedby="sim-erro"><span class="campo__erro" id="sim-erro" hidden>Digite um valor maior que zero.</span></div>
+      <div class="campo"><label for="sim-adiantamento">Adiantamento na saída: <output id="sim-pct">40%</output></label><input id="sim-adiantamento" type="range" min="0" max="100" step="5" value="40"></div>
+      <div class="campo"><label for="sim-caso">E se...</label><select id="sim-caso"><option value="certo">Deu tudo certo</option><option value="contestou">A entrega foi contestada</option><option value="cancelou">O frete foi cancelado antes da saída</option></select></div>
+    </div>
+    <div class="miolo secao" style="padding-top:var(--esp-6)">
+      <div class="acoes" id="paradas" role="group" aria-label="Parada do frete"></div>
+      <div id="estrada-pagamento"></div>
+    </div>
+    <div class="miolo secao">
+      <h2>As regras por trás</h2>
+      <ul class="confere">
+        <li><h3>O frete inteiro entra antes</h3><p class="apoio">A empresa paga por Pix no aceite. O saldo sai desse dinheiro guardado, não do bolso dela no fim da viagem.</p></li>
+        <li><h3>Cancelar, só até a saída</h3><p class="apoio">Depois que o caminhão sai com a carga, o frete segue até a entrega.</p></li>
+        <li><h3>Contestação para o relógio</h3><p class="apoio">O saldo fica parado até a decisão. Ele pode ir para o motorista, voltar para a empresa ou ser dividido.</p></li>
+      </ul>
+      <div class="acoes"><a class="botao" href="#duvidas" data-busca="saldo">Ver dúvidas sobre o saldo</a></div>
+    </div>
+  </section>
+
+  <!-- ==================== FRETES ==================== -->
+  <section class="pagina" id="fretes" data-titulo="Fretes de exemplo">
+    <div class="miolo abre">
+      <h1 tabindex="-1">Fretes de exemplo</h1>
+      <p class="sub">É assim que um frete aparece no app. Os dados são inventados; o jeito de procurar é o mesmo.</p>
+    </div>
+    <div class="miolo secao" style="padding-top:0">
+      <form class="filtros" id="filtros" role="search">
+        <div class="campo"><label for="f-cidade">Cidade de coleta ou entrega</label><input id="f-cidade" type="search" autocomplete="off" placeholder="Santos"></div>
+        <div class="campo"><label for="f-caminhao">Caminhão</label><select id="f-caminhao"><option value="">Todos</option><option>Carreta</option><option>Bitrem</option></select></div>
+        <div class="campo"><label for="f-ordem">Ordenar por</label><select id="f-ordem"><option value="porkm">Maior R$ por km</option><option value="valor">Maior valor</option><option value="perto">Menor distância</option></select></div>
+        <label class="marcar"><input type="checkbox" id="f-alerta"><span>Esconder os com alerta</span></label>
+      </form>
+      <p class="nota" id="fretes-conta" role="status"></p>
+      <ul class="lista-fretes" id="lista-fretes"></ul>
+      <div class="vazio" id="fretes-vazio" hidden><p>Nenhum frete de exemplo com esses filtros. Tente outra cidade ou limpe os filtros.</p><button type="button" class="botao" id="limpar-filtros">Limpar os filtros</button></div>
+    </div>
+  </section>
+
+  <!-- O detalhe de cada frete abre em #frete-origem-destino -->
+  <section class="pagina" id="frete" data-titulo="Frete" data-menu="fretes"><div class="miolo secao" id="frete-detalhe"></div></section>
+
+  <!-- ==================== CALCULADORA ==================== -->
+  <section class="pagina" id="calculadora" data-titulo="Calculadora">
+    <div class="miolo abre">
+      <h1 tabindex="-1">Esse frete paga a viagem?</h1>
+      <p class="sub" id="calc-origem">Os números são de exemplo. Troque pelos seus e a conta muda enquanto você digita.</p>
+    </div>
+    <div class="miolo dupla dupla--menor-direita">
+      <form id="calc" class="controles" style="grid-template-columns:1fr">
+        <div class="grade-campos">
+          <div class="campo"><label for="c-valor">Valor do frete (R$)</label><input id="c-valor" inputmode="decimal" autocomplete="off" aria-describedby="c-valor-erro"><span class="campo__erro" id="c-valor-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-km">Distância (km)</label><input id="c-km" inputmode="decimal" autocomplete="off" aria-describedby="c-km-erro"><span class="campo__erro" id="c-km-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-consumo">Consumo (km por litro)</label><input id="c-consumo" inputmode="decimal" autocomplete="off" aria-describedby="c-consumo-erro"><span class="campo__erro" id="c-consumo-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-diesel">Diesel (R$ por litro)</label><input id="c-diesel" inputmode="decimal" autocomplete="off" aria-describedby="c-diesel-erro"><span class="campo__erro" id="c-diesel-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-pedagio">Pedágio (R$)</label><input id="c-pedagio" inputmode="decimal" autocomplete="off" aria-describedby="c-pedagio-erro"><span class="campo__erro" id="c-pedagio-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-outros">Outros custos (R$)</label><input id="c-outros" inputmode="decimal" autocomplete="off" aria-describedby="c-outros-erro"><span class="campo__erro" id="c-outros-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+        </div>
+        <label class="marcar"><input type="checkbox" id="c-volta"><span>Contar a volta vazio</span></label>
+        <div class="acoes"><button type="button" class="botao" id="c-limpar">Limpar os números</button><button type="button" class="botao" id="c-exemplo">Voltar ao exemplo</button></div>
+        <p class="nota">Os números ficam guardados só neste navegador.</p>
+      </form>
+      <div class="cartao resultado"><h2>Resultado</h2><div id="calc-resultado" role="status"></div></div>
+    </div>
+  </section>
+
+  <!-- ==================== DÚVIDAS ==================== -->
+  <section class="pagina" id="duvidas" data-titulo="Dúvidas">
+    <div class="miolo abre">
+      <h1 tabindex="-1">Dúvidas</h1>
+      <div class="campo" style="max-width:520px"><label for="d-busca">Procure por uma palavra</label><input id="d-busca" type="search" autocomplete="off" placeholder="saldo, documento, cancelar"></div>
+      <div class="partes" id="d-assuntos" role="group" aria-label="Assunto"></div>
+      <p class="nota" id="d-conta" role="status"></p>
+    </div>
+    <div class="miolo"><div class="duvidas" id="lista-duvidas"></div>
+      <div class="vazio" id="d-vazio" hidden><p>Nenhuma dúvida com essa palavra. Tente outra ou veja todas.</p><button type="button" class="botao" id="d-limpar">Ver todas</button></div></div>
+  </section>
+
+  <!-- ==================== COMEÇAR ==================== -->
+  <section class="pagina" id="comecar" data-titulo="Começar">
+    <div class="miolo abre">
+      <h1 tabindex="-1">Deixe tudo à mão para começar.</h1>
+      <p class="sub">Escolha o seu perfil e marque o que já tem. Assim o cadastro sai de uma vez.</p>
+      <div class="partes" id="perfis" role="group" aria-label="Perfil">
+        <button type="button" class="botao" data-escolhe="motorista">Sou motorista</button>
+        <button type="button" class="botao" data-escolhe="empresa">Tenho uma empresa com carga</button>
+        <button type="button" class="botao" data-escolhe="pessoa">Quero levar uma mudança</button>
+      </div>
+    </div>
+    <div class="miolo dupla dupla--menor-direita">
+      <ul class="checar" id="checar"></ul>
+      <div class="cartao resultado">
+        <div role="status"><h2 id="checar-conta"></h2></div>
+        <p class="apoio" id="checar-texto"></p>
+        <div class="acoes" id="checar-acoes"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== LEGAL ==================== -->
+  <section class="pagina" id="privacidade" data-titulo="Privacidade"><div class="miolo legal">
+    <h1 tabindex="-1">Privacidade</h1>
+    <p class="data">Atualizada em 24 de dezembro de 2026.</p>
+    <p>Rascunho escrito a partir do que o sistema faz hoje. Ainda precisa da revisão de um advogado.</p>
+    <section>
+    <h2>Quem cuida dos seus dados</h2>
+    <p class="falta-dado"><strong>Falta preencher:</strong> o nome da empresa que opera o Fretaí (razão social), o CNPJ e o endereço. Esta página não está completa sem isso.</p>
+    <p class="falta-dado"><strong>Falta preencher:</strong> o e-mail para pedidos sobre seus dados e o nome do encarregado (DPO). Esta página não está completa sem isso.</p></section>
+    <section>
+    <h2>O que a gente guarda e por quê</h2>
+    <dl>
+    <div>
+    <dt>Nome, CPF, e-mail e telefone</dt>
+    <dd>Para criar sua conta, saber que é você e avisar sobre seus fretes. O CPF fica cifrado no nosso banco. Base: execução do contrato (LGPD, art. 7, V).</dd></div>
+    <div>
+    <dt>Senha</dt>
+    <dd>Guardada só como código embaralhado (hash). Ninguém da equipe consegue ler.</dd></div>
+    <div>
+    <dt>Conta Google, se você entrar com ela</dt>
+    <dd>O Google manda para a gente seu e-mail, seu nome e um número que identifica sua conta. A gente não recebe sua senha do Google.</dd></div>
+    <div>
+    <dt>Motorista: placa, tipo de caminhão, CNH, CRLV, RNTRC e categoria na ANTT, apólices de seguro, como recebe (autônomo, MEI ou empresa) e chave Pix</dt>
+    <dd>Para conferir se ele pode levar frete de empresa, para quem contrata saber quem vai levar a carga, e para o dinheiro do frete cair na sua chave Pix, que fica cifrada no nosso banco. Base: execução do contrato.</dd></div>
+    <div>
+    <dt>Empresa: CNPJ, razão social, nome fantasia e telefone</dt>
+    <dd>Para o motorista saber com quem está negociando. Os dados do CNPJ são conferidos na base pública da Receita, pela BrasilAPI.</dd></div>
+    <div>
+    <dt>Fotos da carga, se você mandar no pedido</dt>
+    <dd>Até cinco fotos do que vai no veículo. Os motoristas que veem o pedido veem as fotos antes de aceitar, para decidir se o veículo leva. Base: execução do contrato.</dd></div>
+    <div>
+    <dt>Seu e-mail, quando você pede uma senha nova</dt>
+    <dd>Mandamos para ele um link que vale por pouco tempo e serve uma vez só. Base: execução do contrato e segurança.</dd></div>
+    <div>
+    <dt>Seu telefone para o outro lado do frete</dt>
+    <dd>O motorista e quem contratou só recebem o telefone um do outro depois que o frete fecha, para combinar a coleta e a entrega pelo WhatsApp. Antes disso, ninguém vê. Endereço completo e quem recebe também só aparecem depois de fechar.</dd></div>
+    <div>
+    <dt>Nome e celular de quem recebe a carga, em frete de pessoa física</dt>
+    <dd>Quem pede o frete informa. Servem para o motorista achar a pessoa na entrega e para ela receber, por WhatsApp, o código para contestar. O motorista só vê depois que o frete fecha.</dd></div>
+    <div>
+    <dt>Sua localização, quando você toca em "Usar minha localização"</dt>
+    <dd>Só para mostrar fretes perto de você. O navegador pede sua permissão antes.</dd></div>
+    <div>
+    <dt>Motorista: sua localização, quando você marca que chegou</dt>
+    <dd>Para conferir que você está perto da coleta ou da entrega e contar a estadia. Fica guardada só a hora, não o ponto no mapa. Base: execução do contrato.</dd></div>
+    <div>
+    <dt>Numa ocorrência: o relato e, se você deixar, sua localização</dt>
+    <dd>Para o suporte saber o que aconteceu e onde. Ficam guardados com o frete, e o outro lado também vê. Base: execução do contrato e exercício de direitos.</dd></div>
+    <div>
+    <dt>Motorista: o CEP e a distância que você escolhe para os avisos</dt>
+    <dd>Para avisar quando sai um frete perto de você.</dd></div>
+    <div>
+    <dt>No canhoto: foto, assinatura, nome de quem recebeu e o GPS</dt>
+    <dd>Para provar que a carga chegou ao destino (a até 500 m do endereço) e liberar o saldo do motorista. Base: execução do contrato e exercício de direitos.</dd></div>
+    <div>
+    <dt>Quem abriu cada documento, quando e de qual endereço de internet (IP)</dt>
+    <dd>Para saber quem viu CNH, CRLV, comprovantes e as fotos do cadastro facial, e investigar acesso indevido. Base: legítimo interesse e segurança.</dd></div>
+    <div>
+    <dt>Motorista: biometria do rosto (a selfie comparada com a foto da CNH)</dt>
+    <dd>Para as empresas saberem que quem dirige é o dono da conta: no cadastro e, nos fretes que pedirem, na saída da carga. No cadastro, um administrador do Fretaí vê a CNH e a selfie para conferir se as duas são suas, e a selfie é apagada assim que ele decide. Ficam o resultado, a nota da comparação, a data e um desenho do seu rosto, cifrado, usado só para conferir de novo na saída. A selfie da saída não fica guardada. Quando você desativa a conta, o desenho do rosto e a selfie são apagados. A comparação roda no próprio Fretaí: a foto não vai para outra empresa. Base: prevenção à fraude na identificação (LGPD, art. 11, II, "g").</dd></div>
+    <div>
+    <dt>Fretes, propostas, pagamentos e avaliações</dt>
+    <dd>É o próprio serviço: o histórico de cada frete e a reputação dos dois lados.</dd></div>
+    <div>
+    <dt>Comprovante de renda, se o motorista emitir</dt>
+    <dd>Quem tem o código do comprovante, como um banco, abre sem conta uma página com seu nome, o CPF com parte escondida, o período, o total recebido e quantos fretes foram. O CPF inteiro e a lista de fretes não aparecem ali.</dd></div></dl></section>
+    <section>
+    <h2>Quem mais recebe</h2>
+    <ul>
+    <li><strong>Asaas</strong> (pagamentos): nome e CPF ou CNPJ de quem paga, e a chave Pix de quem recebe.</li>
+    <li><strong>Google</strong>: só se você escolher entrar com o Google.</li>
+    <li><strong>Cloudflare</strong>: dados do seu navegador e o endereço de internet (IP), ao criar conta ou pedir senha nova, para saber que não é um robô, quando essa verificação estiver ligada.</li>
+    <li><strong>WhatsApp (Meta)</strong>: seu telefone e o de quem recebe a carga, para os avisos de frete, quando os avisos estiverem ligados.</li>
+    <li><strong>Armazenamento de arquivos</strong> (S3 ou compatível): fotos de documentos e do canhoto.</li>
+    <li><strong>BrasilAPI</strong>: o CNPJ da empresa, para buscar os dados públicos dela, e o CEP, quando o ViaCEP não responde.</li>
+    <li><strong>ViaCEP</strong>: o CEP que você digita, para completar o endereço.</li>
+    <li><strong>OpenStreetMap</strong>: a rua, o número e a cidade da coleta e da entrega, para achar os pontos no mapa. Sem nome nem telefone.</li>
+    <li><strong>GraphHopper</strong>: os pontos da coleta e da entrega, para calcular a distância de estrada, quando essa consulta estiver ligada.</li>
+    <li><strong>Have I Been Pwned</strong>: um pedaço de 5 letras do código embaralhado da sua senha nova, para saber se ela já vazou. A senha não sai daqui.</li>
+    <li><strong>Serviço de e-mail</strong>: seu e-mail, para mandar o link de senha nova, quando o envio estiver ligado.</li></ul>
+    <p class="falta-dado"><strong>Falta preencher:</strong> onde o sistema fica hospedado, qual empresa guarda os arquivos e qual manda os e-mails. Esta página não está completa sem isso.</p>
+    <p>A gente não vende seus dados e não usa seus dados para treinar inteligência artificial.</p></section>
+    <section>
+    <h2>Por quanto tempo</h2>
+    <p>Você fica conectado por até 30 dias sem precisar entrar de novo. Ao sair, essa conexão é cancelada.</p>
+    <p class="falta-dado"><strong>Falta preencher:</strong> por quanto tempo a conta, os fretes, os pagamentos, os documentos e as fotos do canhoto ficam guardados depois que o frete acaba ou a conta é fechada. Esta página não está completa sem isso.</p></section>
+    <section>
+    <h2>No seu navegador</h2>
+    <p>Neste site, os números da calculadora, o perfil que você escolhe e a lista de Começar ficam só no seu navegador. Nada disso é enviado.</p>
+    <p>O Fretaí guarda no seu navegador só o que precisa para funcionar: sua sessão, num cookie que só o servidor do Fretaí lê, qual é a sua conta, o tema (claro ou escuro) e, para o motorista, o consumo e o diesel da calculadora.</p>
+    <p>Enquanto o motorista não envia o canhoto, a foto, o nome e a assinatura de quem recebeu também ficam no aparelho dele, para não se perderem se o app fechar. São apagados quando ele envia, quando sai da conta ou quando abre o app depois de 3 dias.</p>
+    <p>Não tem propaganda nem rastreamento de terceiros, e as fontes vêm do próprio Fretaí. As exceções ficam nas telas de entrar e de criar conta: o botão "Entrar com Google", carregado do Google, que pode ler os cookies dele no seu navegador, e a verificação contra robôs da Cloudflare, quando estiver ligada.</p></section>
+    <section>
+    <h2>Seus direitos</h2>
+    <p>Pela LGPD (art. 18), você pode pedir:</p>
+    <ul>
+    <li>se a gente tem dados seus, e uma cópia deles;</li>
+    <li>correção do que estiver errado;</li>
+    <li>que dados desnecessários sejam apagados ou anonimizados;</li>
+    <li>levar seus dados para outro serviço;</li>
+    <li>saber com quem seus dados foram compartilhados;</li>
+    <li>apagar seus dados e retirar o consentimento, quando o uso depender dele.</li></ul>
+    <p>Parte disso você mesmo corrige no app: o cliente muda o nome e o celular em Meus dados, o motorista muda o celular no Perfil e a empresa muda o nome fantasia e o telefone em Empresa.</p>
+    <p>Você também pode reclamar na Autoridade Nacional de Proteção de Dados (ANPD).</p>
+    <p class="falta-dado"><strong>Falta preencher:</strong> o canal para fazer esses pedidos e em quantos dias a resposta chega. Esta página não está completa sem isso.</p></section></div></section>
+  <section class="pagina" id="termos" data-titulo="Termos de uso"><div class="miolo legal">
+    <h1 tabindex="-1">Termos de uso</h1>
+    <p class="data">Atualizada em 24 de dezembro de 2026.</p>
+    <p>Rascunho escrito a partir do que o sistema faz hoje. Ainda precisa da revisão de um advogado.</p>
+    <section>
+    <h2>Quem oferece o serviço</h2>
+    <p class="falta-dado"><strong>Falta preencher:</strong> o nome da empresa que opera o Fretaí (razão social), o CNPJ e o endereço. Esta página não está completa sem isso.</p></section>
+    <section>
+    <h2>O que o Fretaí faz</h2>
+    <p>Liga empresas que têm carga a motoristas que levam. A empresa publica o frete, o motorista aceita ou faz uma proposta, e a empresa escolhe. O Fretaí não transporta nada: quem transporta é o motorista.</p></section>
+    <section>
+    <h2>Como o dinheiro anda</h2>
+    <ol>
+    <li>No aceite, a empresa paga o frete por Pix. O dinheiro fica guardado, e o motorista vê que está garantido antes de carregar.</li>
+    <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
+    <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino.</li>
+    <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li></ol>
+    <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
+    <p class="falta-dado"><strong>Falta preencher:</strong> se o Fretaí cobra alguma taxa, de quem e quanto. Esta página não está completa sem isso.</p></section>
+    <section>
+    <h2>O que cada um precisa fazer</h2>
+    <ul>
+    <li>Dar dados verdadeiros e manter a conta só sua. Não passe sua senha para ninguém.</li>
+    <li>Motorista: ter CNH e documento do veículo válidos e levar a carga como combinado.</li>
+    <li>Empresa: descrever a carga como ela é e pagar no aceite.</li>
+    <li>Os dois: avaliar com honestidade. A reputação é o que dá confiança para o outro lado.</li></ul>
+    <p>Conta com dados falsos, golpe ou calote pode ser suspensa.</p></section>
+    <section>
+    <h2>Fechar a conta</h2>
+    <p class="falta-dado"><strong>Falta preencher:</strong> como pedir o fechamento da conta e o que acontece com fretes e pagamentos em andamento. Esta página não está completa sem isso.</p></section>
+    <section>
+    <h2>Limites</h2>
+    <p class="falta-dado"><strong>Falta preencher:</strong> até onde vai a responsabilidade do Fretaí por carga, atraso e dano. Esta parte precisa ser escrita por um advogado. Esta página não está completa sem isso.</p></section>
+    <section>
+    <h2>Mudanças e lei</h2>
+    <p>Quando estes termos mudarem, a data no topo muda.</p>
+    <p class="falta-dado"><strong>Falta preencher:</strong> como quem já tem conta fica sabendo de uma mudança. Esta página não está completa sem isso.</p>
+    <p class="falta-dado"><strong>Falta preencher:</strong> a cidade do foro. Esta página não está completa sem isso.</p>
+    <p>Vale a lei brasileira.</p></section></div></section>
+
+  <!-- Endereço que não existe -->
+  <section class="pagina" id="nao-encontrada" data-titulo="Página não encontrada">
+    <div class="miolo abre">
+      <h1 tabindex="-1">Essa página não existe.</h1>
+      <p class="sub">O endereço pode ter mudado ou vindo com uma letra errada. O menu lá em cima leva a todas as páginas.</p>
+      <div class="acoes"><a class="botao botao--cheio" href="#inicio">Voltar ao início</a><a class="botao" href="#duvidas">Ver as dúvidas</a></div>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="miolo rodape__miolo">
+    <div><a class="marca" href="#inicio">Fretaí</a><p>Frete com pagamento garantido antes de carregar.</p><p class="nota">Em pré-lançamento.</p></div>
+    <nav aria-label="Todas as páginas">
+      <a href="#motoristas">Motoristas</a><a href="#empresas">Empresas</a><a href="#pagamento">Pagamento</a><a href="#fretes">Fretes</a><a href="#calculadora">Calculadora</a><a href="#duvidas">Dúvidas</a><a href="#comecar">Começar</a><a href="#privacidade">Privacidade</a><a href="#termos">Termos de uso</a>
+    </nav>
+  </div>
+</footer>
+<p class="aviso" id="aviso" role="status"></p>
+
+<script>
+/* Endereço do app. Vazio enquanto o cadastro não abre; preenchido (ex.: 'https://app.seudominio.com.br'), o site
+   ganha o botão "Criar conta" em Começar. */
+const APP = ''
+
+const $ = (s, raiz = document) => raiz.querySelector(s)
+const $$ = (s, raiz = document) => [...raiz.querySelectorAll(s)]
+const inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
+const centavos = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+/** Valor redondo sem centavos; quebrado, com eles, para as partes somarem o total. */
+const reais = (v) => (Number.isInteger(Math.round(v * 100) / 100) ? inteiro : centavos).format(v)
+const valor = (v) => `<span class="valor"><small>R$</small>${reais(v)}</span>`
+const semAcento = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** "4.850", "4850,50" ou "R$ 27.000" em número; vazio ou ilegível vira null. */
+function numero(texto) {
+  const limpo = texto.replace(/R\$|\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')
+  return limpo && Number.isFinite(Number(limpo)) ? Number(limpo) : null
+}
+/** Navegador sem armazenamento (aba anônima): o site funciona igual, só não lembra na próxima visita. */
+const guardado = {
+  ler(chave, padrao) { try { return JSON.parse(localStorage.getItem('fretai.site.' + chave)) ?? padrao } catch { return padrao } },
+  gravar(chave, v) { try { localStorage.setItem('fretai.site.' + chave, JSON.stringify(v)) } catch { /* segue sem lembrar */ } },
+}
+
+/* ==================== navegação ==================== */
+
+const menu = $('#menu')
+const botaoMenu = $('#menu-abre')
+let primeira = true
+let relogioRolagem
+
+function abrirMenu(aberto) {
+  menu.classList.toggle('aberto', aberto)
+  botaoMenu.setAttribute('aria-expanded', aberto)
+  botaoMenu.textContent = aberto ? 'Fechar' : 'Menu'
+}
+
+/** Qual página o endereço pede. #frete-campinas-santos abre o detalhe daquele frete. */
+function paginaDoEndereco() {
+  let nome = location.hash.slice(1)
+  try { nome = decodeURIComponent(nome) } catch { nome = '?' }
+  if (!nome) return { id: 'inicio' }
+  const frete = nome.startsWith('frete-') && FRETES.find((f) => f.id === nome.slice(6))
+  if (frete) return { id: 'frete', frete }
+  const existe = $$('.pagina').some((p) => p.id === nome) && !['frete', 'nao-encontrada'].includes(nome)
+  return { id: existe ? nome : 'nao-encontrada' }
+}
+
+function mostrarPagina() {
+  clearTimeout(relogioRolagem)
+  const { id, frete } = paginaDoEndereco()
+  if (frete) desenharFrete(frete)
+  for (const p of $$('.pagina')) p.classList.toggle('ativa', p.id === id)
+  const pagina = $('#' + id)
+  document.title = `${frete ? `${frete.de[0]} para ${frete.para[0]}` : pagina.dataset.titulo} | Fretaí`
+
+  const noMenu = pagina.dataset.menu ?? id
+  for (const a of $$('.menu a, .botao--comecar')) {
+    if (a.hash === '#' + noMenu) a.setAttribute('aria-current', a.hash === '#' + id ? 'page' : 'true')
+    else a.removeAttribute('aria-current')
+  }
+  moverTrecho()
+  abrirMenu(false)
+  // Voltar e Avançar devolvem a altura em que a pessoa estava; página nova começa do topo.
+  scrollTo(0, history.state?.rolagem ?? 0)
+  // Quem usa leitor de tela ouve o título da página nova.
+  if (!primeira) $('h1', pagina)?.focus({ preventScroll: true })
+  primeira = false
+}
+
+/** O trecho de pista vai para baixo do item aberto. */
+function moverTrecho() {
+  const item = $('.menu a[aria-current]:not(.so-celular)')
+  const trecho = $('.menu__trecho')
+  if (item) trecho.style.setProperty('--x', `${item.offsetLeft}px`)
+  trecho.style.setProperty('--l', `${item?.offsetWidth ?? 0}px`)
+}
+
+function lembrarRolagem() {
+  try { history.replaceState({ rolagem: Math.round(scrollY) }, '') } catch { /* sem histórico, volta para o topo */ }
+}
+
+try { history.scrollRestoration = 'manual' } catch { /* o navegador decide */ }
+addEventListener('hashchange', mostrarPagina)
+addEventListener('resize', moverTrecho)
+addEventListener('scroll', () => { clearTimeout(relogioRolagem); relogioRolagem = setTimeout(lembrarRolagem, 120) }, { passive: true })
+document.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) lembrarRolagem() }, true)
+botaoMenu.addEventListener('click', () => abrirMenu(!menu.classList.contains('aberto')))
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('aberto')) { abrirMenu(false); botaoMenu.focus() } })
+document.addEventListener('click', (e) => { if (!e.target.closest('.topo')) abrirMenu(false) })
+// Tocar no link da página em que já se está fecha o menu e volta ao topo.
+menu.addEventListener('click', (e) => { if (e.target.closest('a')?.hash === location.hash) { abrirMenu(false); scrollTo(0, 0) } })
+$('#pular').addEventListener('click', () => $('.pagina.ativa h1').focus())
+
+let relogioAviso
+function avisar(texto) {
+  clearTimeout(relogioAviso)
+  $('#aviso').textContent = texto
+  relogioAviso = setTimeout(() => { $('#aviso').textContent = '' }, 3500)
+}
+
+/* ==================== a estrada ==================== */
+
+const CAMINHAO = { Carreta: { desenho: 'v-carreta', l: 182 }, Bitrem: { desenho: 'v-bitrem', l: 206 } }
+const uso = (id, classe, caixa) => `<svg class="${classe}" viewBox="${caixa}" aria-hidden="true"><use href="#${id}"/></svg>`
+
+/** Desenha a rota numa caixa. O dinheiro e a posição do caminhão mudam depois, por andar(). */
+function desenharEstrada(caixa, { de, para, km, caminhao = 'Carreta', classe, controle }) {
+  const { desenho, l } = CAMINHAO[caminhao]
+  caixa.innerHTML = `<div class="estrada ${classe}" style="--l:${l}">
+    <div class="estrada__pontas"><p class="estrada__cidade">${de[0]} <small>${de[1]}</small></p><p class="estrada__km">${inteiro.format(km)} km</p><p class="estrada__cidade">${para[0]} <small>${para[1]}</small></p></div>
+    <div class="cena">${uso('doca', 'doca', '-2 0 128 80').repeat(2)}
+      ${controle ? `<input class="cena__controle" id="volante" type="range" min="0" max="100" value="0" aria-label="${controle}">` : ''}
+      ${uso(desenho, 'caminhao', `-2 0 ${l} 46.6`)}</div>
+    <div class="asfalto"><div class="asfalto__faixa" aria-hidden="true"></div><div class="asfalto__linha"><p class="asfalto__frase" aria-live="polite"></p><dl class="asfalto__dinheiro"></dl></div></div></div>`
+  return $('.estrada', caixa)
+}
+
+/** partes: [nome, valor, situação, 'garantido' | 'alerta' | 'nota'] */
+function andar(estrada, { posicao, frase, partes, descarregado = false }) {
+  estrada.style.setProperty('--andado', posicao)
+  estrada.style.setProperty('--lona', descarregado ? 0.07 : 1)
+  estrada.style.setProperty('--carga', descarregado ? 0 : 1)
+  const linha = $('.asfalto__frase', estrada)
+  if (linha.textContent !== frase) linha.textContent = frase
+  $('.asfalto__dinheiro', estrada).innerHTML = partes.map(([nome, v, situacao, tom]) => `<div><dt>${nome}</dt><dd>${valor(v)}<br><span class="${tom}">${situacao}</span></dd></div>`).join('')
+}
+
+/** Reparte em centavos inteiros: adiantamento + saldo dá sempre o total. */
+function repartir(total, porcento) {
+  const adiantamento = Math.round(total * porcento) / 100
+  return { adiantamento, saldo: Math.round((total - adiantamento) * 100) / 100 }
+}
+
+/* ==================== início ==================== */
+
+const PUBLICO = {
+  motorista: {
+    titulo: 'Frete com o dinheiro guardado antes de você carregar.',
+    texto: 'A empresa paga por Pix quando aceita. Antes de topar, você vê o valor, o R$/km, o piso da ANTT e quantos saldos ela pagou em dia.',
+    acoes: [['#fretes', 'Ver fretes de exemplo'], ['#comecar', 'O que preciso para começar']],
+  },
+  empresa: {
+    titulo: 'Sua carga com motorista conferido e entrega com prova.',
+    texto: 'Você paga por Pix no aceite e o valor fica guardado. O saldo só sai com o canhoto: foto, assinatura de quem recebeu e GPS no destino.',
+    acoes: [['#empresas', 'Comparar propostas'], ['#comecar', 'O que preciso para começar']],
+  },
+}
+function mostrarPublico(quem) {
+  const { titulo, texto, acoes } = PUBLICO[quem]
+  $('#heroi-titulo').textContent = titulo
+  $('#heroi-texto').textContent = texto
+  $('#heroi-acoes').innerHTML = acoes.map(([href, rotulo], i) => `<a class="botao${i ? '' : ' botao--cheio'}" href="${href}"${href === '#comecar' ? ` data-perfil="${quem}"` : ''}>${rotulo}</a>`).join('')
+  for (const b of $$('[data-publico]')) b.setAttribute('aria-pressed', b.dataset.publico === quem)
+}
+for (const b of $$('[data-publico]')) b.addEventListener('click', () => mostrarPublico(b.dataset.publico))
+mostrarPublico('motorista')
+
+const estradaInicio = desenharEstrada($('#estrada-inicio'), { de: ['Campinas', 'SP'], para: ['Rio de Janeiro', 'RJ'], km: 430, classe: 'estrada--larga', controle: 'Posição do caminhão entre a coleta e a entrega' })
+$('.estrada__pontas', estradaInicio).insertAdjacentHTML('beforebegin', '<p class="arraste">Exemplo. Arraste o caminhão até a entrega e veja o dinheiro andar.</p>')
+const volante = $('.cena__controle', estradaInicio)
+function dirigir() {
+  const p = Number(volante.value)
+  const { adiantamento, saldo } = repartir(4850, 40)
+  const etapa = p < 3 ? 'coleta' : p > 97 ? 'entrega' : 'estrada'
+  const cena = {
+    coleta: { frase: 'A empresa já pagou o frete inteiro. Pode carregar.', partes: [['Frete inteiro', 4850, 'Guardado', 'garantido']] },
+    estrada: { frase: 'O caminhão saiu com a carga e o adiantamento caiu na conta do motorista.', partes: [['Adiantamento', adiantamento, 'Na conta do motorista', 'garantido'], ['Saldo', saldo, 'Guardado', 'garantido']] },
+    entrega: { frase: 'Canhoto registrado. O saldo cai quando passa o prazo de contestação.', partes: [['Adiantamento', adiantamento, 'Na conta do motorista', 'garantido'], ['Saldo', saldo, 'Guardado até o fim do prazo', 'garantido']] },
+  }[etapa]
+  andar(estradaInicio, { posicao: p / 100, descarregado: etapa === 'entrega', ...cena })
+  volante.setAttribute('aria-valuetext', { coleta: 'Na coleta', estrada: 'Na estrada', entrega: 'Na entrega' }[etapa])
+}
+volante.addEventListener('input', dirigir)
+dirigir()
+
+/* ==================== motoristas ==================== */
+
+const PARTES = {
+  valor: ['Quanto o frete paga', 'É o valor inteiro, já com o que sai na saída e o que sai na entrega. Se achar pouco, você manda a sua proposta em vez de aceitar.'],
+  km: ['R$ por km', 'O valor dividido pela distância, pronto. Serve para comparar uma viagem curta com uma longa sem fazer conta de cabeça.'],
+  piso: ['O mínimo da lei', 'O piso da ANTT (Lei 13.703/2018) para a distância, a carga e os eixos. Abaixo dele, frete de empresa não publica nem fecha.'],
+  garantia: ['O dinheiro já entrou', 'O selo aparece quando a empresa aceita você e paga o Pix. Enquanto ele não estiver no frete, ainda não carregue.'],
+  empresa: ['Com quem você está fechando', 'A nota dada por outros motoristas e quantos saldos a empresa pagou em dia. Empresa nova aparece como sem histórico.'],
+}
+function verParte(nome) {
+  for (const b of $$('[data-ver]')) b.setAttribute('aria-pressed', b.dataset.ver === nome)
+  for (const p of $$('[data-parte]')) p.classList.toggle('aceso', p.dataset.parte === nome)
+  $('#parte-texto').innerHTML = `<h3>${PARTES[nome][0]}</h3><p class="apoio">${PARTES[nome][1]}</p>`
+}
+$('#partes').addEventListener('click', (e) => { const b = e.target.closest('[data-ver]'); if (b) verParte(b.dataset.ver) })
+$('#frete-exemplo').addEventListener('click', (e) => { const p = e.target.closest('[data-parte]'); if (p) verParte(p.dataset.parte) })
+verParte('valor')
+
+/* ==================== empresas ==================== */
+
+const PROPOSTAS = [
+  { id: 'joao', nome: 'João Batista Ferreira', caminhao: 'Carreta sider', valor: 4850, adiantamento: 40, nota: 4.9, fretes: 61, prazo: 'terça', recado: '' },
+  { id: 'marcos', nome: 'Marcos Vinícius Rocha', caminhao: 'Carreta LS sider', valor: 4600, adiantamento: 30, nota: 4.6, fretes: 23, prazo: 'terça', recado: 'Posso carregar amanhã cedo.' },
+  { id: 'ana', nome: 'Ana Paula Siqueira', caminhao: 'Carreta sider', valor: 4390, adiantamento: 50, nota: 5, fretes: 1, prazo: 'quarta', recado: '' },
+]
+const OFERTA = 4850
+let aceita = null
+function mostrarPropostas() {
+  const ordem = { valor: (a, b) => a.valor - b.valor, nota: (a, b) => b.nota - a.nota, fretes: (a, b) => b.fretes - a.fretes, adiantamento: (a, b) => a.adiantamento - b.adiantamento }[$('#ordem-propostas').value]
+  $('#propostas').innerHTML = [...PROPOSTAS].sort(ordem).map((p) => {
+    const { adiantamento, saldo } = repartir(p.valor, p.adiantamento)
+    return `<article class="cartao proposta${aceita === p ? ' aceita' : ''}"><h2 style="font-size:var(--tam-bloco)">${p.nome}</h2><p class="nota">★ ${p.nota.toFixed(1).replace('.', ',')}, ${p.fretes} ${p.fretes === 1 ? 'frete' : 'fretes'}</p><p>${valor(p.valor)}<br><span class="nota">${p.valor === OFERTA ? 'Igual à oferta' : `R$\u00a0${reais(OFERTA - p.valor)} a menos que a oferta`}</span></p>
+      <dl><div><dt>Na saída</dt><dd>R$\u00a0${reais(adiantamento)} (${p.adiantamento}%)</dd></div><div><dt>Na entrega</dt><dd>R$\u00a0${reais(saldo)}</dd></div><div><dt>Caminhão</dt><dd>${p.caminhao}</dd></div><div><dt>Entrega até</dt><dd>${p.prazo}</dd></div><div><dt>Recado</dt><dd>${p.recado || 'Sem recado'}</dd></div></dl>
+      <button type="button" class="botao${aceita === p ? '' : ' botao--cheio'}" data-aceitar="${p.id}">${aceita === p ? 'Desfazer' : `Aceitar por R$\u00a0${reais(p.valor)}`}</button></article>`
+  }).join('')
+  const caixa = $('#aceite')
+  caixa.hidden = !aceita
+  if (!aceita) return
+  const { adiantamento, saldo } = repartir(aceita.valor, aceita.adiantamento)
+  caixa.innerHTML = `<h3>No app, o próximo passo seria pagar o Pix de R$\u00a0${reais(aceita.valor)}</h3><p class="apoio" style="margin:var(--esp-2) 0 var(--esp-4)">O valor fica guardado. Na saída vão R$\u00a0${reais(adiantamento)} para ${aceita.nome.split(' ')[0]}, e R$\u00a0${reais(saldo)} depois da entrega. As outras duas propostas são recusadas.</p><a class="botao" href="#pagamento" data-simular="${aceita.valor},${aceita.adiantamento}">Acompanhar esse dinheiro</a>`
+}
+$('#ordem-propostas').addEventListener('change', mostrarPropostas)
+$('#propostas').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-aceitar]')?.dataset.aceitar
+  if (!id) return
+  const p = PROPOSTAS.find((x) => x.id === id)
+  aceita = aceita === p ? null : p
+  mostrarPropostas()
+  $(`[data-aceitar="${id}"]`).focus({ preventScroll: true })
+  $('#aceite').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+})
+mostrarPropostas()
+
+/* ==================== pagamento ==================== */
+
+const sim = { parada: 0 }
+const estradaPagamento = desenharEstrada($('#estrada-pagamento'), { de: ['Coleta', ''], para: ['Entrega', ''], km: 430, classe: 'estrada--cartao anda' })
+$('.estrada__km', estradaPagamento).textContent = ''
+function paradasDoCaso(caso, total, porcento) {
+  const { adiantamento, saldo } = repartir(total, porcento)
+  const pago = ['Adiantamento', adiantamento, 'Na conta do motorista', 'garantido']
+  const aceite = { nome: 'Aceite', posicao: 0, frase: 'A empresa pagou por Pix. O motorista já pode carregar.', partes: [['Frete inteiro', total, 'Guardado', 'garantido']] }
+  const saida = { nome: 'Saída', posicao: 0.5, frase: 'O motorista saiu com a carga e o adiantamento caiu.', partes: [pago, ['Saldo', saldo, 'Guardado', 'garantido']] }
+  if (caso === 'cancelou') return [aceite, { nome: 'Cancelado', posicao: 0, frase: 'Cancelado antes da saída. O Pix volta inteiro para quem pagou.', partes: [['Devolvido para a empresa', total, 'O frete termina aqui', 'nota']] }]
+  if (caso === 'contestou') return [aceite, saida,
+    { nome: 'Entrega contestada', posicao: 1, descarregado: true, frase: 'Alguém contestou a entrega dentro do prazo. O saldo fica parado.', partes: [pago, ['Saldo', saldo, 'Parado até a decisão', 'alerta']] },
+    { nome: 'Decisão', posicao: 1, descarregado: true, frase: 'Um administrador vê a foto, a assinatura e o GPS e decide: o saldo vai para o motorista, volta para a empresa ou é dividido.', partes: [pago, ['Saldo', saldo, 'Vai para quem a decisão disser', 'nota']] }]
+  return [aceite, saida,
+    { nome: 'Entrega', posicao: 1, descarregado: true, frase: 'Canhoto registrado. Agora corre o prazo de contestação.', partes: [pago, ['Saldo', saldo, 'Guardado até o fim do prazo', 'garantido']] },
+    { nome: 'Saldo liberado', posicao: 1, descarregado: true, frase: 'Ninguém contestou. O frete está pago por inteiro.', partes: [pago, ['Saldo', saldo, 'Na conta do motorista', 'garantido']] }]
+}
+function simular() {
+  const total = numero($('#sim-valor').value)
+  const vale = total != null && total > 0
+  $('#sim-valor').setAttribute('aria-invalid', !vale)
+  $('#sim-erro').hidden = vale
+  $('#sim-pct').textContent = $('#sim-adiantamento').value + '%'
+  if (!vale) return
+  const paradas = paradasDoCaso($('#sim-caso').value, total, Number($('#sim-adiantamento').value))
+  sim.parada = Math.min(sim.parada, paradas.length - 1)
+  const comFoco = document.activeElement?.dataset?.parada
+  $('#paradas').innerHTML = paradas.map((p, i) => `<button type="button" class="botao" data-parada="${i}" aria-pressed="${i === sim.parada}">${p.nome}</button>`).join('')
+  if (comFoco) $(`[data-parada="${sim.parada}"]`)?.focus({ preventScroll: true })
+  andar(estradaPagamento, paradas[sim.parada])
+}
+$('#paradas').addEventListener('click', (e) => { const b = e.target.closest('[data-parada]'); if (b) { sim.parada = Number(b.dataset.parada); simular() } })
+for (const id of ['#sim-valor', '#sim-adiantamento']) $(id).addEventListener('input', simular)
+// Trocar o caso leva direto à parada em que ele muda a história.
+$('#sim-caso').addEventListener('change', (e) => { sim.parada = { certo: 0, contestou: 2, cancelou: 1 }[e.target.value]; simular() })
+simular()
+
+/* ==================== fretes ==================== */
+
+const FRETES = [
+  { id: 'campinas-rio-de-janeiro', de: ['Campinas', 'SP'], para: ['Rio de Janeiro', 'RJ'], km: 430, valor: 4850, piso: 3920, caminhao: 'Carreta', carga: 'Pisos cerâmicos paletizados', peso: '27 t', empresa: 'Cerâmica Paulista', historico: '★ 4,8, 96% dos saldos pagos em dia' },
+  { id: 'sorocaba-belo-horizonte', de: ['Sorocaba', 'SP'], para: ['Belo Horizonte', 'MG'], km: 600, valor: 11900, piso: 5180, media: 8.9, caminhao: 'Carreta', carga: 'Eletrônicos', peso: '27 t', empresa: 'Rota Norte (agenciador)', historico: '★ 3,9, 71% dos saldos pagos em dia' },
+  { id: 'limeira-sao-jose-dos-campos', de: ['Limeira', 'SP'], para: ['São José dos Campos', 'SP'], km: 240, valor: 2640, piso: 2380, caminhao: 'Carreta', carga: 'Pisos cerâmicos paletizados', peso: '27 t', empresa: 'Cerâmica Paulista', historico: '★ 4,8, 96% dos saldos pagos em dia' },
+  { id: 'cuiaba-belem', de: ['Cuiabá', 'MT'], para: ['Belém', 'PA'], km: 2940, valor: null, piso: 24890, caminhao: 'Bitrem', carga: 'Soja em grãos', peso: '37 t', empresa: 'Grãos do Cerrado', historico: 'Empresa nova, sem histórico de pagamento' },
+  { id: 'araucaria-joinville', de: ['Araucária', 'PR'], para: ['Joinville', 'SC'], km: 140, valor: 2650, piso: 1720, caminhao: 'Carreta', carga: 'Bobinas de papel', peso: '27 t', empresa: 'Grãos do Cerrado', historico: 'Empresa nova, sem histórico de pagamento' },
+  { id: 'santos-campinas', de: ['Santos', 'SP'], para: ['Campinas', 'SP'], km: 160, valor: 2250, piso: 1810, caminhao: 'Carreta', carga: 'Contêiner de 20 pés vazio', peso: '2,3 t', empresa: 'Cerâmica Paulista', historico: '★ 4,8, 96% dos saldos pagos em dia' },
+  { id: 'campinas-santos', de: ['Campinas', 'SP'], para: ['Santos', 'SP'], km: 170, valor: 3400, piso: 2980, caminhao: 'Bitrem', carga: 'Farelo de soja', peso: '36 t', empresa: 'Grãos do Cerrado', historico: 'Empresa nova, sem histórico de pagamento' },
+  { id: 'campinas-curitiba', de: ['Campinas', 'SP'], para: ['Curitiba', 'PR'], km: 510, valor: 5600, piso: 4560, caminhao: 'Carreta', carga: 'Revestimentos cerâmicos', peso: '27 t', empresa: 'Cerâmica Paulista', historico: '★ 4,8, 96% dos saldos pagos em dia' },
+]
+const porKm = (f) => (f.valor == null ? 0 : f.valor / f.km)
+/** O aviso que o app daria: mais que o dobro da média da rota (o golpe do "fretão"). Abaixo do piso o frete nem publica. */
+function alertaDoFrete(f) {
+  if (f.valor == null) return null
+  if (f.media && porKm(f) > f.media * 2) return { curto: 'Alto demais para a rota', longo: `Fretes nesta rota pagam em média R$\u00a0${centavos.format(f.media)} por km, e este paga R$\u00a0${centavos.format(porKm(f))}. Valor muito acima da média é golpe comum: confira a empresa.` }
+  return null
+}
+const precoDoFrete = (f) => (f.valor == null ? '<span class="valor">A combinar</span>' : valor(f.valor))
+
+function listarFretes() {
+  const cidade = semAcento($('#f-cidade').value.trim())
+  const caminhao = $('#f-caminhao').value
+  const ordem = { porkm: (a, b) => porKm(b) - porKm(a), valor: (a, b) => (b.valor ?? 0) - (a.valor ?? 0), perto: (a, b) => a.km - b.km }[$('#f-ordem').value]
+  const achados = FRETES.filter((f) => (!cidade || semAcento(`${f.de.join(' ')} ${f.para.join(' ')}`).includes(cidade)) && (!caminhao || f.caminhao === caminhao) && !($('#f-alerta').checked && alertaDoFrete(f))).sort(ordem)
+  $('#fretes-conta').textContent = achados.length === FRETES.length ? `${FRETES.length} fretes de exemplo` : `${achados.length} de ${FRETES.length} fretes de exemplo`
+  $('#fretes-vazio').hidden = achados.length > 0
+  $('#lista-fretes').innerHTML = achados.map((f) => {
+    const alerta = alertaDoFrete(f)
+    return `<li><a class="cartao" href="#frete-${f.id}"><h2>${f.de[0]} para ${f.para[0]}</h2>${precoDoFrete(f)}
+      <span class="apoio">${f.caminhao}, ${inteiro.format(f.km)} km</span><span class="apoio num" style="text-align:right">${f.valor == null ? 'Mande a sua proposta' : `R$\u00a0${centavos.format(porKm(f))} por km`}</span>
+      <span class="apoio">${f.carga}, ${f.peso}</span><span class="${alerta ? 'alerta' : 'apoio'} num" style="text-align:right">${alerta ? alerta.curto : `Piso R$\u00a0${reais(f.piso)}`}</span></a></li>`
+  }).join('')
+}
+$('#filtros').addEventListener('input', listarFretes)
+$('#filtros').addEventListener('submit', (e) => e.preventDefault())
+$('#limpar-filtros').addEventListener('click', () => { $('#filtros').reset(); listarFretes(); $('#f-cidade').focus() })
+listarFretes()
+
+function desenharFrete(f) {
+  const alerta = alertaDoFrete(f)
+  const caixa = $('#frete-detalhe')
+  caixa.innerHTML = `<p><a href="#fretes">Todos os fretes</a></p><h1 tabindex="-1">${f.de[0]} para ${f.para[0]}</h1><div id="estrada-frete"></div>
+    <div class="dupla"><div class="secao" style="padding:0"><h2>O frete</h2><dl class="conta">
+      <div><dt>Carga</dt><dd>${f.carga}, ${f.peso}</dd></div><div><dt>Caminhão</dt><dd>${f.caminhao}</dd></div><div><dt>Distância</dt><dd>${inteiro.format(f.km)} km</dd></div>
+      ${f.valor == null ? '' : `<div><dt>Por km</dt><dd>R$\u00a0${centavos.format(porKm(f))}</dd></div>`}<div><dt>Piso ANTT (exemplo)</dt><dd>R$\u00a0${reais(f.piso)}</dd></div></dl></div>
+    <div class="secao" style="padding:0"><h2>A empresa</h2><p><strong>${f.empresa}</strong><br><span class="apoio">${f.historico}</span></p>
+      ${alerta ? `<p class="alerta">${alerta.longo}</p>` : ''}
+      <div class="acoes"><a class="botao botao--cheio" href="#calculadora" data-conta="${f.id}">Fazer a conta deste frete</a>${f.valor == null ? '' : `<a class="botao" href="#pagamento" data-simular="${f.valor},40">Ver para onde vai o dinheiro</a>`}</div></div></div>
+    <p class="nota">Frete de exemplo, com dados inventados. No app, daqui você aceita o valor ou manda a sua proposta.</p>`
+  andar(desenharEstrada($('#estrada-frete'), { ...f, classe: 'estrada--cartao' }), {
+    posicao: 0, frase: f.valor == null ? 'Esta empresa quer ouvir a sua proposta.' : 'O valor só fica guardado quando a empresa aceita um motorista e paga o Pix.',
+    partes: [f.valor == null ? ['Piso ANTT', f.piso, 'O mínimo para esta rota', 'nota'] : ['Valor oferecido', f.valor, alerta ? alerta.curto : `Piso ANTT R$\u00a0${reais(f.piso)}`, alerta ? 'alerta' : 'nota']],
+  })
+}
+
+/* ==================== calculadora ==================== */
+
+const CAMPOS = ['valor', 'km', 'consumo', 'diesel', 'pedagio', 'outros']
+const EXEMPLO = { valor: '4.850', km: '430', consumo: '2,5', diesel: '6,19', pedagio: '320', outros: '', volta: true }
+const TEXTO_EXEMPLO = $('#calc-origem').textContent
+/** A mesma conta do app: diesel = distância (ida e volta, se voltar vazio) ÷ consumo × preço do litro. */
+function contaDaViagem(c) {
+  const [total, km, consumo, litro, pedagio, outros] = CAMPOS.map((k) => { const n = numero(c[k]); return n != null && n > 0 ? n : null })
+  if (km == null || consumo == null || litro == null) return null
+  const rodados = km * (c.volta ? 2 : 1)
+  const diesel = (rodados / consumo) * litro
+  const extras = (pedagio ?? 0) + (outros ?? 0)
+  return { total, km, rodados, diesel, extras, custo: diesel + extras, sobra: total == null ? null : total - diesel - extras }
+}
+const lerCampos = () => ({ ...Object.fromEntries(CAMPOS.map((k) => [k, $('#c-' + k).value])), volta: $('#c-volta').checked })
+function preencherCampos(c) { for (const k of CAMPOS) $('#c-' + k).value = c[k]; $('#c-volta').checked = c.volta; calcular() }
+function calcular() {
+  const campos = lerCampos()
+  guardado.gravar('calculadora', campos)
+  const errados = CAMPOS.filter((k) => campos[k].trim() !== '' && (numero(campos[k]) ?? -1) < 0)
+  for (const k of CAMPOS) { $('#c-' + k).setAttribute('aria-invalid', errados.includes(k)); $(`#c-${k}-erro`).hidden = !errados.includes(k) }
+  if (errados.length) { $('#calc-resultado').innerHTML = `<p class="apoio">${errados.length === 1 ? 'Corrija o campo marcado' : 'Corrija os campos marcados'} para ver a conta.</p>`; return }
+  const c = contaDaViagem(campos)
+  if (!c) { $('#calc-resultado').innerHTML = '<p class="apoio">Coloque a distância, o consumo e o preço do diesel.</p>'; return }
+  const base = Math.max(c.total ?? 0, c.custo)
+  const falta = c.sobra != null && c.sobra < 0
+  $('#calc-resultado').innerHTML = `<div class="resultado">
+    <div class="${falta ? 'falta' : ''}"><p>${c.sobra == null ? 'A viagem custa' : falta ? 'Falta' : 'Sobra'}</p><p class="valor" style="font-size:var(--tam-display)"><small>R$</small>${centavos.format(Math.abs(c.sobra ?? c.custo))}</p></div>
+    <div class="barra" aria-hidden="true"><i class="diesel" style="--p:${(c.diesel / base) * 100}%"></i><i class="pedagio" style="--p:${(c.extras / base) * 100}%"></i></div>
+    <dl class="conta"><div><dt>Diesel, ${inteiro.format(c.rodados)} km rodados</dt><dd>R$\u00a0${centavos.format(c.diesel)}</dd></div><div><dt>Pedágio e outros</dt><dd>R$\u00a0${centavos.format(c.extras)}</dd></div><div><dt>Custo da viagem</dt><dd>R$\u00a0${centavos.format(c.custo)}</dd></div>${c.total == null ? '' : `<div><dt>Por km com carga</dt><dd>R$\u00a0${centavos.format(c.total / c.km)}</dd></div>`}</dl>
+    ${c.total == null ? '<p class="nota">Coloque o valor do frete para ver quanto sobra.</p>' : ''}</div>`
+}
+$('#calc').addEventListener('input', calcular)
+$('#calc').addEventListener('submit', (e) => e.preventDefault())
+$('#c-limpar').addEventListener('click', () => { preencherCampos({ ...Object.fromEntries(CAMPOS.map((k) => [k, ''])), volta: true }); $('#calc-origem').textContent = 'Coloque os números da sua viagem.'; $('#c-valor').focus() })
+$('#c-exemplo').addEventListener('click', () => { preencherCampos(EXEMPLO); $('#calc-origem').textContent = TEXTO_EXEMPLO })
+preencherCampos({ ...EXEMPLO, ...guardado.ler('calculadora', {}) })
+if (CAMPOS.every((k) => !lerCampos()[k])) $('#calc-origem').textContent = 'Coloque os números da sua viagem.'
+else if (JSON.stringify(lerCampos()) !== JSON.stringify(EXEMPLO)) $('#calc-origem').textContent = 'Estes são os números que você deixou aqui da última vez. A conta muda enquanto você digita.'
+
+/* ==================== dúvidas ==================== */
+
+const DUVIDAS = [
+  ['Pagamento', 'E se a empresa não pagar o saldo?', 'O frete inteiro já foi pago por Pix no aceite e fica guardado. O saldo sai desse dinheiro, não do bolso da empresa no fim da viagem.'],
+  ['Pagamento', 'Quando o motorista recebe?', 'O adiantamento cai quando ele sai com a carga. O saldo cai depois do canhoto, passado o prazo de contestação. Contestação ou ocorrência aberta segura o saldo até a análise.'],
+  ['Pagamento', 'Quanto é o adiantamento?', 'É combinado na proposta, em porcentagem do valor. Pode ser zero e pode ser o frete inteiro.'],
+  ['Pagamento', 'O que acontece se o frete for cancelado?', 'Dá para cancelar até a saída. Se o Pix já tiver sido pago, ele volta inteiro para quem pagou.'],
+  ['Preço', 'O que é o piso da ANTT?', 'É o valor mínimo de frete definido pela Lei 13.703/2018. Ele muda com a distância, o tipo de carga e o número de eixos. O Fretaí calcula o piso dos fretes de empresa e não deixa publicar nem fechar por menos. Em frete pedido por pessoa física, o piso não aparece.'],
+  ['Preço', 'Dá para negociar o valor?', 'Dá, dos dois lados. O motorista aceita o valor publicado ou manda a proposta dele, e a empresa escolhe.'],
+  ['Preço', 'Por que um frete vem marcado como alto demais?', 'Oferta muito acima da média de rotas parecidas é um golpe comum, usado para atrair o motorista. O aviso pede para conferir a empresa antes.'],
+  ['Documentos', 'Quem vê a CNH e o CRLV do motorista?', 'Quem contratou aquele motorista naquele frete, por um link que expira, e o suporte do Fretaí, que confere os documentos. Fica registrado quem abriu e quando.'],
+  ['Documentos', 'Por que pedem uma selfie?', 'Para saber que quem dirige é o dono da conta. A selfie é comparada com a foto da CNH, e uma pessoa confere. Depois da decisão, a selfie é apagada.'],
+  ['Documentos', 'O que o motorista precisa para levar frete de empresa?', 'Rosto conferido, CNH, CRLV e RNTRC em dia, os seguros RCTR-C, RC-DC e RC-V valendo e uma chave Pix. O app mostra o que falta em cada um. Para mudança de pessoa física em veículo menor, bastam o rosto conferido e nenhum documento vencido.'],
+  ['Entrega', 'Como o motorista prova que entregou?', 'Com o canhoto no celular: foto, nome e assinatura de quem recebeu e GPS a até 500 m do endereço.'],
+  ['Entrega', 'E se quem recebeu discordar da entrega?', 'Quem contratou contesta no app. Também vai um código por WhatsApp, que vale sem criar conta: em frete de pessoa física, para quem recebeu; em frete de empresa, para a empresa. O saldo fica parado até a análise.'],
+  ['Entrega', 'Tem conversa dentro do app?', 'Não. Depois que o frete fecha, cada lado recebe um botão para chamar o outro no WhatsApp. O telefone só aparece nessa hora.'],
+]
+const ASSUNTOS = ['Todas', ...new Set(DUVIDAS.map((d) => d[0]))]
+let assunto = 'Todas'
+$('#d-assuntos').innerHTML = ASSUNTOS.map((a) => `<button type="button" class="botao" data-assunto="${a}">${a}</button>`).join('')
+$('#lista-duvidas').innerHTML = DUVIDAS.map(([, p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')
+function filtrarDuvidas() {
+  const palavra = semAcento($('#d-busca').value.trim())
+  let achadas = 0
+  $$('#lista-duvidas details').forEach((d, i) => {
+    const mostra = (assunto === 'Todas' || DUVIDAS[i][0] === assunto) && semAcento(DUVIDAS[i].join(' ')).includes(palavra)
+    d.hidden = !mostra
+    achadas += mostra
+  })
+  for (const b of $$('[data-assunto]')) b.setAttribute('aria-pressed', b.dataset.assunto === assunto)
+  $('#d-conta').textContent = achadas === 1 ? '1 dúvida' : `${achadas} dúvidas`
+  $('#d-vazio').hidden = achadas > 0
+}
+$('#d-busca').addEventListener('input', filtrarDuvidas)
+$('#d-assuntos').addEventListener('click', (e) => { const b = e.target.closest('[data-assunto]'); if (b) { assunto = b.dataset.assunto; filtrarDuvidas() } })
+$('#d-limpar').addEventListener('click', () => { assunto = 'Todas'; $('#d-busca').value = ''; filtrarDuvidas(); $('#d-busca').focus() })
+filtrarDuvidas()
+
+/* ==================== começar ==================== */
+
+const PERFIS = {
+  motorista: { app: 'motorista', nome: 'motorista', itens: [
+    ['CPF, e-mail e celular', 'O celular recebe os avisos de frete.'], ['CNH válida', 'A foto dela é comparada com a sua selfie.'], ['CRLV do caminhão', 'O documento do ano, em foto ou PDF.'],
+    ['Placa e RNTRC ativo', 'Com a categoria: TAC, ETC ou CTC.'], ['Seguros RCTR-C, RC-DC e RC-V', 'A lei exige os três de quem leva carga de empresa.'], ['Chave Pix', 'É nela que caem o adiantamento e o saldo.']] },
+  empresa: { app: 'empresa', nome: 'empresa', itens: [
+    ['CNPJ', 'A razão social é buscada na base pública da Receita.'], ['CPF, e-mail e celular de quem vai usar', 'A conta é da pessoa que representa a empresa.'], ['CEP de coleta e de entrega', 'A distância e o piso saem deles.'],
+    ['Carga, peso e caminhão que serve', 'Só quem tem caminhão compatível manda proposta.'], ['Conta para pagar o Pix no aceite', 'O frete inteiro é pago antes de a carga sair.']] },
+  pessoa: { app: 'cliente', nome: 'mudança', itens: [
+    ['CPF, e-mail e celular', 'O motorista só vê o celular depois que o frete fecha.'], ['CEP, número e complemento dos dois endereços', 'O endereço completo também só aparece depois de fechar.'], ['O que vai, com fotos', 'Até cinco. Ajudam o motorista a saber se cabe.'],
+    ['Nome e celular de quem recebe', 'É quem assina a entrega.']] },
+}
+const marcados = guardado.ler('comecar', {})
+let perfil = guardado.ler('perfil', 'motorista')
+function mostrarPerfil(quem = perfil) {
+  perfil = PERFIS[quem] ? quem : 'motorista'
+  guardado.gravar('perfil', perfil)
+  const { itens, app } = PERFIS[perfil]
+  for (const b of $$('[data-escolhe]')) b.setAttribute('aria-pressed', b.dataset.escolhe === perfil)
+  $('#checar').innerHTML = itens.map(([nome, porque], i) => `<li><label class="marcar"><input type="checkbox" id="tem-${perfil}-${i}" data-item="${perfil}-${i}"${marcados[`${perfil}-${i}`] ? ' checked' : ''}><span><strong>${nome}</strong><span class="apoio">${porque}</span></span></label></li>`).join('')
+  $('#checar-acoes').innerHTML = `${APP ? `<a class="botao botao--cheio" href="${APP}/cadastro?perfil=${app}">Criar conta</a>` : ''}<button type="button" class="botao" id="copiar">Copiar a lista</button><button type="button" class="botao" id="desmarcar">Desmarcar tudo</button>`
+  contarItens()
+}
+function contarItens() {
+  const total = PERFIS[perfil].itens.length
+  const tem = $$('#checar input:checked').length
+  $('#checar-conta').textContent = tem === total ? 'Tudo pronto' : `${tem} de ${total} separados`
+  $('#checar-texto').textContent = APP ? 'O cadastro leva só o que está nesta lista.' : 'O Fretaí está em pré-lançamento e o cadastro ainda não abriu. O que você marcar fica guardado neste navegador até lá.'
+}
+$('#perfis').addEventListener('click', (e) => { const b = e.target.closest('[data-escolhe]'); if (b) mostrarPerfil(b.dataset.escolhe) })
+$('#checar').addEventListener('change', (e) => { marcados[e.target.dataset.item] = e.target.checked; guardado.gravar('comecar', marcados); contarItens() })
+$('#checar-acoes').addEventListener('click', async (e) => {
+  if (e.target.id === 'desmarcar') { for (const c of $$('#checar input')) { c.checked = false; delete marcados[c.dataset.item] } guardado.gravar('comecar', marcados); contarItens() }
+  if (e.target.id !== 'copiar') return
+  const lista = PERFIS[perfil].itens.map(([nome], i) => `${marcados[`${perfil}-${i}`] ? '[x]' : '[ ]'} ${nome}`).join('\n')
+  try { await navigator.clipboard.writeText(`Fretaí, o que preciso para começar:\n${lista}`); avisar('Lista copiada.') } catch { avisar('O navegador não deixou copiar. Selecione a lista e copie.') }
+})
+mostrarPerfil()
+
+/* ==================== links que levam um dado junto ==================== */
+
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a')
+  if (!a) return
+  if (a.dataset.perfil) mostrarPerfil(a.dataset.perfil)
+  if (a.dataset.busca) { assunto = 'Todas'; $('#d-busca').value = a.dataset.busca; filtrarDuvidas() }
+  if (a.dataset.simular) {
+    const [total, porcento] = a.dataset.simular.split(',').map(Number)
+    $('#sim-valor').value = reais(total); $('#sim-adiantamento').value = porcento; $('#sim-caso').value = 'certo'; sim.parada = 0; simular()
+  }
+  if (a.dataset.conta) {
+    const f = FRETES.find((x) => x.id === a.dataset.conta)
+    preencherCampos({ ...lerCampos(), valor: f.valor == null ? '' : reais(f.valor), km: String(f.km), pedagio: '', outros: '' })
+    $('#calc-origem').textContent = `Valor e distância vieram do frete ${f.de[0]} para ${f.para[0]}. Coloque o consumo e o diesel do seu caminhão.`
+  }
+})
+
+const alturaGuardada = history.state?.rolagem ?? 0
+let mexeu = false
+for (const tipo of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange']) addEventListener(tipo, () => { mexeu = true }, { once: true, passive: true })
+mostrarPagina()
+document.fonts.ready.then(() => {
+  // A fonte muda a altura do texto: sem isto, cada atualização da tela voltaria um pouco mais acima.
+  if (!mexeu) scrollTo(0, alturaGuardada)
+  // O trecho de pista só anda quando a pessoa troca de página, nunca na abertura.
+  moverTrecho()
+  void $('.menu__trecho').offsetWidth
+  menu.classList.add('pronto')
+})
+</script>
+</body>
+</html>

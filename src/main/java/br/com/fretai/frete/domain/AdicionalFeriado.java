@@ -12,10 +12,10 @@ final class AdicionalFeriado {
     }
 
     /**
-     * Ex.: valor 1500.00 e percentual 20 → 300.00.
+     * Ex.: valor 1500.00 e percentual 13.5 → 202.50.
      *
      * @param valor      o que o cliente ofereceu, em reais
-     * @param percentual 20 significa 20%
+     * @param percentual 13.5 significa 13,5%
      * @return o adicional em reais, com 2 casas decimais
      */
     static BigDecimal calcular(BigDecimal valor, BigDecimal percentual) {
