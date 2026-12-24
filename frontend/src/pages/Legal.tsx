@@ -11,7 +11,7 @@ import { useTitulo } from '../useTitulo'
  */
 
 /** Cada página tem a sua data: os termos prometem que ela muda quando o texto deles muda, não o da outra. */
-const PRIVACIDADE_ATUALIZADA_EM = '20 de dezembro de 2026'
+const PRIVACIDADE_ATUALIZADA_EM = '24 de dezembro de 2026'
 const TERMOS_ATUALIZADOS_EM = '24 de dezembro de 2026'
 
 /** Fato que falta. Fica visível de propósito: a página não está pronta sem ele. */
@@ -72,8 +72,8 @@ export function Privacidade() {
             <dd>O Google manda para a gente seu e-mail, seu nome e um número que identifica sua conta. A gente não recebe sua senha do Google.</dd>
           </div>
           <div>
-            <dt>Motorista: placa, RNTRC, tipo de caminhão, CNH, CRLV e chave Pix</dt>
-            <dd>Para a empresa saber quem vai levar a carga, e para o dinheiro do frete cair na sua chave Pix, que fica cifrada no nosso banco. Base: execução do contrato.</dd>
+            <dt>Motorista: placa, tipo de caminhão, CNH, CRLV, RNTRC e categoria na ANTT, apólices de seguro, como recebe (autônomo, MEI ou empresa) e chave Pix</dt>
+            <dd>Para conferir se ele pode levar frete de empresa, para quem contrata saber quem vai levar a carga, e para o dinheiro do frete cair na sua chave Pix, que fica cifrada no nosso banco. Base: execução do contrato.</dd>
           </div>
           <div>
             <dt>Empresa: CNPJ, razão social, nome fantasia e telefone</dt>
@@ -92,8 +92,24 @@ export function Privacidade() {
             <dd>O motorista e quem contratou só recebem o telefone um do outro depois que o frete fecha, para combinar a coleta e a entrega pelo WhatsApp. Antes disso, ninguém vê. Endereço completo e quem recebe também só aparecem depois de fechar.</dd>
           </div>
           <div>
+            <dt>Nome e celular de quem recebe a carga, em frete de pessoa física</dt>
+            <dd>Quem pede o frete informa. Servem para o motorista achar a pessoa na entrega e para ela receber, por WhatsApp, o código para contestar. O motorista só vê depois que o frete fecha.</dd>
+          </div>
+          <div>
             <dt>Sua localização, quando você toca em "Usar minha localização"</dt>
             <dd>Só para mostrar fretes perto de você. O navegador pede sua permissão antes.</dd>
+          </div>
+          <div>
+            <dt>Motorista: sua localização, quando você marca que chegou</dt>
+            <dd>Para conferir que você está perto da coleta ou da entrega e contar a estadia. Fica guardada só a hora, não o ponto no mapa. Base: execução do contrato.</dd>
+          </div>
+          <div>
+            <dt>Numa ocorrência: o relato e, se você deixar, sua localização</dt>
+            <dd>Para o suporte saber o que aconteceu e onde. Ficam guardados com o frete, e o outro lado também vê. Base: execução do contrato e exercício de direitos.</dd>
+          </div>
+          <div>
+            <dt>Motorista: o CEP e a distância que você escolhe para os avisos</dt>
+            <dd>Para avisar quando sai um frete perto de você.</dd>
           </div>
           <div>
             <dt>No canhoto: foto, assinatura, nome de quem recebeu e o GPS</dt>
@@ -118,22 +134,14 @@ export function Privacidade() {
             <dt>Fretes, propostas, pagamentos e avaliações</dt>
             <dd>É o próprio serviço: o histórico de cada frete e a reputação dos dois lados.</dd>
           </div>
+          <div>
+            <dt>Comprovante de renda, se o motorista emitir</dt>
+            <dd>Quem tem o código do comprovante, como um banco, abre sem conta uma página com seu nome, o CPF com parte escondida, o período, o total recebido e quantos fretes foram. O CPF inteiro e a lista de fretes não aparecem ali.</dd>
+          </div>
         </dl>
       </section>
 
-      <section>
-        <h2>Quem mais recebe</h2>
-        <ul className="legal__itens">
-          <li><strong>Asaas</strong> (pagamentos): nome e CPF ou CNPJ de quem paga, e a chave Pix de quem recebe.</li>
-          <li><strong>Google</strong>: só se você escolher entrar com o Google.</li>
-          <li><strong>Cloudflare</strong>: dados do seu navegador e o endereço de internet (IP), ao criar conta ou pedir senha nova, para saber que não é um robô, quando essa verificação estiver ligada.</li>
-          <li><strong>WhatsApp (Meta)</strong>: seu telefone, para os avisos de frete, quando os avisos estiverem ligados.</li>
-          <li><strong>Armazenamento de arquivos</strong> (S3 ou compatível): fotos de documentos e do canhoto.</li>
-          <li><strong>BrasilAPI</strong>: o CNPJ da empresa, para buscar os dados públicos dela.</li>
-        </ul>
-        <Lacuna>onde o sistema fica hospedado e qual empresa guarda os arquivos.</Lacuna>
-        <p>A gente não vende seus dados e não usa seus dados para treinar inteligência artificial.</p>
-      </section>
+      <QuemMaisRecebe />
 
       <section>
         <h2>Por quanto tempo</h2>
@@ -178,6 +186,29 @@ export function Privacidade() {
         <Lacuna>o canal para fazer esses pedidos e em quantos dias a resposta chega.</Lacuna>
       </section>
     </Pagina>
+  )
+}
+
+function QuemMaisRecebe() {
+  return (
+    <section>
+      <h2>Quem mais recebe</h2>
+      <ul className="legal__itens">
+        <li><strong>Asaas</strong> (pagamentos): nome e CPF ou CNPJ de quem paga, e a chave Pix de quem recebe.</li>
+        <li><strong>Google</strong>: só se você escolher entrar com o Google.</li>
+        <li><strong>Cloudflare</strong>: dados do seu navegador e o endereço de internet (IP), ao criar conta ou pedir senha nova, para saber que não é um robô, quando essa verificação estiver ligada.</li>
+        <li><strong>WhatsApp (Meta)</strong>: seu telefone e o de quem recebe a carga, para os avisos de frete, quando os avisos estiverem ligados.</li>
+        <li><strong>Armazenamento de arquivos</strong> (S3 ou compatível): fotos de documentos e do canhoto.</li>
+        <li><strong>BrasilAPI</strong>: o CNPJ da empresa, para buscar os dados públicos dela, e o CEP, quando o ViaCEP não responde.</li>
+        <li><strong>ViaCEP</strong>: o CEP que você digita, para completar o endereço.</li>
+        <li><strong>OpenStreetMap</strong>: a rua, o número e a cidade da coleta e da entrega, para achar os pontos no mapa. Sem nome nem telefone.</li>
+        <li><strong>GraphHopper</strong>: os pontos da coleta e da entrega, para calcular a distância de estrada, quando essa consulta estiver ligada.</li>
+        <li><strong>Have I Been Pwned</strong>: um pedaço de 5 letras do código embaralhado da sua senha nova, para saber se ela já vazou. A senha não sai daqui.</li>
+        <li><strong>Serviço de e-mail</strong>: seu e-mail, para mandar o link de senha nova, quando o envio estiver ligado.</li>
+      </ul>
+      <Lacuna>onde o sistema fica hospedado, qual empresa guarda os arquivos e qual manda os e-mails.</Lacuna>
+      <p>A gente não vende seus dados e não usa seus dados para treinar inteligência artificial.</p>
+    </section>
   )
 }
 
