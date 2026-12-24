@@ -57,6 +57,12 @@ export function telefone(t: string) {
   return t
 }
 
+/** Link que disca o telefone. O +55 vale de qualquer lugar; 0800 e número curto só completam sem ele. */
+export function linkDeLigacao(t: string) {
+  const d = t.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+  return /^[1-9]\d{9,10}$/.test(d) ? `tel:+55${d}` : `tel:${d}`
+}
+
 /** Hoje no fuso de quem está preenchendo, como o campo de data quer: a API recusa coleta no passado. */
 export function hoje() {
   const d = new Date()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { contar, faixaDoPeso, iniciais, lerReais, suportaPeso, telefone } from '../src/formato.ts'
+import { contar, faixaDoPeso, iniciais, lerReais, linkDeLigacao, suportaPeso, telefone } from '../src/formato.ts'
 
 describe('contar: o número com a palavra no singular ou no plural', () => {
   it('um é singular: "1 frete", nunca "1 fretes"', () => {
@@ -77,5 +77,18 @@ describe('suportaPeso: o teto de cada tamanho, igual ao CategoriaVeiculo.suporta
     assert.equal(suportaPeso('VAN', 1501), false)
     assert.equal(suportaPeso('CAMINHAO', 30000), true)
     assert.equal(suportaPeso('UTILITARIO', null), true)
+  })
+})
+
+describe('linkDeLigacao: o botão disca o mesmo número que a tela mostra', () => {
+  it('com ou sem o 55, com ou sem máscara, sai com o +55', () => {
+    for (const t of ['71988771234', '(71) 98877-1234', '5571988771234', '+55 71 98877-1234'])
+      assert.equal(linkDeLigacao(t), 'tel:+5571988771234')
+    assert.equal(linkDeLigacao('(19) 3210-4400'), 'tel:+551932104400')
+  })
+
+  it('0800 e número curto são discados como estão: com +55 a ligação não completa', () => {
+    assert.equal(linkDeLigacao('0800 777 1234'), 'tel:08007771234')
+    assert.equal(linkDeLigacao('4004-1234'), 'tel:40041234')
   })
 })

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { Contato, Endereco, EventoFrete, Frete, Pagamento } from '../../../api/tipos'
 import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
 import { BaseDaConta, ParadaDaEstadia } from '../../../components/ResumoEstadia'
-import { contratante, diaMes, maiuscula, reais, reaisCentavos, telefone as comMascara } from '../../../formato'
+import { contratante, diaMes, linkDeLigacao, maiuscula, reais, reaisCentavos, telefone as comMascara } from '../../../formato'
 import { Icone } from '../../../icones/Icone'
 import { linkMapa } from '../../../passo'
 import { recebimentos } from '../../../recebimentos'
@@ -112,7 +112,7 @@ function QuemRecebe({ nome, telefone }: { nome: string; telefone: string | null 
     <div className="frete-m__linha">
       <p><strong>Quem recebe</strong><span>{nome}</span>{telefone && <span>{comMascara(telefone)}</span>}</p>
       {telefone && (
-        <a className="botao botao--secundario" href={`tel:${telefone.replace(/\D/g, '')}`} aria-label={`Ligar para ${nome}`}>
+        <a className="botao botao--secundario" href={linkDeLigacao(telefone)} aria-label={`Ligar para ${nome}`}>
           <Icone nome="telefone" />
           Ligar
         </a>
