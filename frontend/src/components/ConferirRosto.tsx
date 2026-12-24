@@ -129,8 +129,9 @@ function PassoDaFolha({ passo, preparando, enviando, resultado, comecar, escolhe
         <p className="folha__texto">Você manda a foto da CNH e uma selfie, e um administrador confere se as duas são suas. É assim que as empresas sabem que quem dirige é você.</p>
         <p className="folha__aviso">
           A selfie é apagada depois dessa conferência. Fica o resultado e o desenho do seu rosto, cifrado, para conferir
-          de novo na saída dos fretes que pedirem. Se você desativar a conta, ele é apagado. <Link to="/privacidade">Política de privacidade</Link>
+          de novo na saída dos fretes que pedirem. Se você desativar a conta, ele é apagado.
         </p>
+        <Link to="/privacidade" className="link-acao">Política de privacidade</Link>
         <button type="button" className="botao botao--primario botao--largo" onClick={comecar}>Começar</button>
       </>
     )
