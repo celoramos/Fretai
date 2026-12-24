@@ -1010,8 +1010,10 @@ ol.legal__itens { list-style: decimal; }
 .meus-m__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--esp-3); }
 .meus-m__cartao { display: grid; gap: var(--esp-3); padding: var(--esp-4); border-radius: var(--raio-cartao); background: var(--cor-superficie); box-shadow: var(--sombra-cartao), inset 0 0 0 var(--borda) var(--cor-linha); color: var(--cor-texto); text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { a.meus-m__cartao:hover .card-m__titulo, .meus-m__cartao a.card-m__titulo:hover { text-decoration: underline; } }
-/* O nome abre o frete: a área de toque passa do texto, sem afastar as linhas em volta. */
-.meus-m__cartao a.card-m__titulo { display: flex; align-items: center; min-height: var(--alvo); margin-block: calc(var(--esp-3) * -1); color: var(--cor-texto); text-decoration: none; }
+/* O nome abre o frete: a área de toque passa do texto por cima e por baixo, e o texto ocupa só o que ocupa,
+   com uma linha ou com três. */
+.meus-m__cartao a.card-m__titulo { position: relative; color: var(--cor-texto); text-decoration: none; }
+.meus-m__cartao a.card-m__titulo::after { content: ''; position: absolute; top: 50%; inset-inline: 0; height: max(100%, var(--alvo)); transform: translateY(-50%); }
 .meus-m__situacao { color: var(--cor-info); font-weight: var(--peso-forte); }
 .meus-m__situacao--garantido { color: var(--cor-garantido); }
 .meus-m__propos { color: var(--cor-info); font-weight: var(--peso-forte); }
