@@ -188,7 +188,7 @@ const rotasDoFrete: RotaDoFrete[] = [
     responder: (f) => {
       const existente = pagamentos.find((x) => x.freteId === f.id)
       if (existente) return json(existente)
-      const total = f.valorAcordado ?? f.valor ?? 0
+      const total = f.valorAcordado ?? f.valorTotal ?? 0
       const novo = { ...pagamento(f.id, total, f.adiantamentoPercentual ?? 0, 'PENDENTE'), pixCopiaECola: `00020126580014br.gov.bcb.pix0136demo-${f.id}-fretai5204000053039865406${total.toFixed(2)}5802BR6304ABCD` }
       pagamentos.push(novo)
       return json(novo, 201)
@@ -217,7 +217,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       encerrarPropostas(f.id)
       const v = veiculos.find((x) => x.id === b.veiculoId) ?? veiculos[0]
       Object.assign(f, {
-        status: 'ACEITO', aceitoEm: iso(0), valorAcordado: f.valor, veiculo: resumoVeiculo(v.id),
+        status: 'ACEITO', aceitoEm: iso(0), valorAcordado: f.valorTotal, veiculo: resumoVeiculo(v.id),
         motorista: { id: M1, nome: perfisMotorista[M1].nome, tipoVeiculo: v.categoria, placa: v.placa },
       })
       return json(f)

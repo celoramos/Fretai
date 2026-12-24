@@ -1,7 +1,7 @@
 /** As contas e validações que a API faz: calculadora, piso ANTT, publicar e pedir frete. */
 import type { Coeficiente, Endereco, Frete } from '../tipos'
-import { verificarData } from './calendario.ts'
-import { data, distanciaReta, ev, eventos, frete, freteCliente, fretes, iso } from './semente'
+import { precoNoDia, verificarData } from './calendario.ts'
+import { data, distanciaReta, ev, eventos, frete, freteCliente, fretes, iso } from './semente.ts'
 
 /** A mesma conta da API (precificacao): diesel pelo consumo, mais pedágio e outros; piso com o coeficiente de exemplo. */
 function errosDaConta(km: number, consumo: number, diesel: number) {
@@ -126,14 +126,15 @@ export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
   const { eixos, pisoMinimo } = precoDaPublicacao(tipos, distanciaKm, mesmaRota, anterior)
   const valor = b.valorACombinar ? null : Number(b.valor)
   const dia = verificarData(String(b.dataColeta))
+  const noDia = precoNoDia(valor, dia.feriado)
   return {
     coleta, entrega, dataColeta: String(b.dataColeta),
     descricaoCarga: String(b.descricaoCarga), especieCarga: String(b.especieCarga), tipoCargaAntt: String(b.tipoCargaAntt), pesoKg: Number(b.pesoKg),
-    valor, valorTotal: valor, valorACombinar: Boolean(b.valorACombinar), veiculosAceitos: tipos,
+    valor, ...noDia, valorACombinar: Boolean(b.valorACombinar), veiculosAceitos: tipos,
     carroceriasAceitas: (b.carroceriasAceitas as string[] | undefined) ?? [], exigeRastreador: Boolean(b.exigeRastreador), complemento: Boolean(b.complemento),
     exigirRostoNaSaida: Boolean(b.exigirRostoNaSaida),
     feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo, distanciaKm, distanciaEstimada: mesmaRota ? anterior.distanciaEstimada : true,
-    preco: { coeficientesDeExemplo: true, eixosConsiderados: eixos, pisoMinimo, abaixoDoPiso: valor != null && valor < pisoMinimo, acimaDaMedia: false, mediaRotaPorKm: null },
+    preco: { coeficientesDeExemplo: true, eixosConsiderados: eixos, pisoMinimo, abaixoDoPiso: noDia.valorTotal != null && noDia.valorTotal < pisoMinimo, acimaDaMedia: false, mediaRotaPorKm: null },
   } satisfies Partial<Frete>
 }
 export function publicar(b: Record<string, unknown>): Frete {
@@ -169,21 +170,19 @@ function conferirCargaEData(b: Record<string, unknown>, erros: Record<string, st
   if (!['UTILITARIO', 'VAN', 'CAMINHAO'].includes(String(b.categoriaVeiculo))) erros.categoriaVeiculo = 'Escolha o tamanho do veículo.'
   if (!['MUDANCA', 'MOVEIS', 'CAIXAS', 'OBRA', 'OUTRO'].includes(String(b.tipoCarga))) erros.tipoCarga = 'Escolha o que vai levar.'
 }
-/** Feriado na coleta soma 20% ao valor, o adicional-feriado-percentual da API. */
 export function pedir(b: Record<string, unknown>): Frete {
   const coleta = enderecoDoCep(b.coleta as Record<string, unknown>)
   const entrega = enderecoDoCep(b.entrega as Record<string, unknown>)
   const reta = distanciaReta(coleta, entrega)
   const valor = Number(b.valor)
   const dia = verificarData(String(b.dataColeta))
-  const adicionalFeriado = dia.feriado ? Math.round(valor * 20) / 100 : null
   const novo = freteCliente({
     id: `f${fretes.length + 1}`, status: 'PUBLICADO', criadoEm: iso(0), coleta, entrega, dataColeta: String(b.dataColeta),
     nomeDestinatario: String(b.nomeDestinatario).trim(), telefoneDestinatario: String(b.telefoneDestinatario).trim(),
-    descricaoCarga: String(b.descricaoCarga).trim(), pesoKg: Number(b.pesoKg), valor, adicionalFeriado,
+    descricaoCarga: String(b.descricaoCarga).trim(), pesoKg: Number(b.pesoKg), valor,
     categoriaVeiculo: b.categoriaVeiculo as Frete['categoriaVeiculo'], tipoCarga: b.tipoCarga as Frete['tipoCarga'],
     exigirRostoNaSaida: Boolean(b.exigirRostoNaSaida),
-    valorTotal: valor + (adicionalFeriado ?? 0), feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo,
+    feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo,
     distanciaKm: Math.max(5, Math.round(reta * 1.25)), distanciaEstimada: true,
   })
   fretes.push(novo)

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { verificarData } from '../src/api/demo/calendario.ts'
 import { documentos } from '../src/api/demo/cadastros.ts'
+import { montarFrete, pedir } from '../src/api/demo/regras.ts'
 import { data, frete, fretes, M1, perfisMotorista } from '../src/api/demo/semente.ts'
+
+// O CI roda em UTC, onde um dia lido no fuso errado ainda parece certo. Quem usa o app está a oeste de lá.
+process.env.TZ = 'America/Sao_Paulo'
 
 const cidade = { cep: null, logradouro: null, numero: null, complemento: null, bairro: null, cidade: 'Santos', uf: 'SP', pontoReferencia: null, enderecoCompleto: null, latitude: null, longitude: null }
 
@@ -19,7 +23,23 @@ describe('os dados da demonstração', () => {
     for (const f of fretes) {
       const dia = verificarData(f.dataColeta)
       assert.deepEqual([f.feriado, f.nomeFeriado, f.domingo], [dia.feriado, dia.nomeFeriado, dia.domingo], `${f.id} em ${f.dataColeta}`)
+      assert.equal(f.adicionalFeriado != null, dia.feriado && f.valor != null, `${f.id}: adicional`)
+      assert.equal(f.valorTotal, f.valor == null ? null : f.valor + (f.adicionalFeriado ?? 0), `${f.id}: total`)
     }
+  })
+
+  it('feriado soma 13,5% ao valor, seja frete da semente, publicado, editado ou pedido', () => {
+    const preco = (f: { adicionalFeriado?: number | null; valorTotal?: number | null }) => [f.adicionalFeriado, f.valorTotal]
+    const daSemente = (dataColeta: string, valor: number | null) => preco(frete({ id: 'x', coleta: cidade, entrega: cidade, dataColeta, valor }))
+    assert.deepEqual(daSemente('2026-12-25', 2250), [303.75, 2553.75])
+    assert.deepEqual(daSemente('2026-12-25', 99.99), [13.5, 113.49])
+    assert.deepEqual(daSemente('2026-12-26', 2250), [null, 2250])
+    assert.deepEqual(daSemente('2026-12-25', null), [null, null])
+
+    const corpo = { coleta: { cep: '13069-380' }, entrega: { cep: '20040-002' }, dataColeta: '2027-01-01', valor: 1000, veiculosAceitos: ['CARRETA'] }
+    assert.deepEqual(preco(montarFrete(corpo)), [135, 1135])
+    assert.deepEqual(preco(montarFrete({ ...corpo, dataColeta: '2027-01-04' }, frete({ id: 'x', coleta: cidade, entrega: cidade, dataColeta: '2027-01-01', valor: 1000 }))), [null, 1000])
+    assert.deepEqual(preco(pedir(corpo)), [135, 1135])
   })
 
   it('documento que o perfil diz conferido existe, conferido e dentro da validade', () => {
