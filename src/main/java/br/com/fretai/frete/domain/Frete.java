@@ -411,7 +411,7 @@ public class Frete {
      * Como mexe no preço, também só vale antes de um motorista aceitar.
      *
      * @param nomeFeriado nome do feriado nacional da data de coleta
-     * @param percentual  adicional sobre o valor oferecido (20 = 20%)
+     * @param percentual  adicional sobre o valor oferecido (13.5 = 13,5%)
      */
     public void registrarFeriado(String nomeFeriado, BigDecimal percentual) {
         Objects.requireNonNull(nomeFeriado, "Nome do feriado não pode ser nulo.");

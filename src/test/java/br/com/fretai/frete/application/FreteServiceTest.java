@@ -79,7 +79,7 @@ class FreteServiceTest {
         freteService = new FreteService(freteRepository, clienteRepository, motoristaRepository,
                 veiculoRepository, propostaRepository,
                 new PreparacaoFrete(enderecoGateway, geocodificacaoGateway, rotaGateway, calendarioService,
-                        new BigDecimal("20"), avaliacaoPreco), garantia, identidade,
+                        new BigDecimal("13.5"), avaliacaoPreco), garantia, identidade,
                 new DocumentosEmDia(semDocumentos), new HabilitacaoAntt(motoristaRepository, semDocumentos, identidade, false),
                 eventos);
         cliente = new Cliente("52998224725", "Carlos Silva", "carlos@email.com", "hash", "11999998888");
@@ -116,7 +116,7 @@ class FreteServiceTest {
     }
 
     @Test
-    @DisplayName("Coleta no feriado → grava o feriado e soma 20% ao valor oferecido")
+    @DisplayName("Coleta no feriado → grava o feriado e soma 13,5% ao valor oferecido")
     void coletaNoFeriado() {
         LocalDate finados = LocalDate.of(2026, 11, 2);
         when(clienteRepository.findById(clienteId)).thenReturn(Optional.of(cliente));
@@ -131,8 +131,8 @@ class FreteServiceTest {
         assertTrue(resposta.feriado());
         assertEquals("Finados", resposta.nomeFeriado());
         assertEquals(new BigDecimal("1500.00"), resposta.valor());
-        assertEquals(new BigDecimal("300.00"), resposta.adicionalFeriado());
-        assertEquals(new BigDecimal("1800.00"), resposta.valorTotal());
+        assertEquals(new BigDecimal("202.50"), resposta.adicionalFeriado());
+        assertEquals(new BigDecimal("1702.50"), resposta.valorTotal());
     }
 
     @Test
