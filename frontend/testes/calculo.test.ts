@@ -49,19 +49,19 @@ describe('"Esse frete paga a viagem?"', () => {
 
 describe('o pedido do piso da ANTT', () => {
   it('o piso da ANTT não depende do diesel: pede com consumo e diesel neutros, que a API exige acima de zero', () => {
-    assert.deepEqual(pedidoDoPiso({ km: 430, valor: 4850, tipoCarga: 'GERAL', eixos: '5' }), {
+    assert.deepEqual(pedidoDoPiso({ km: 430, valor: 4850, tipoCarga: 'CARGA_GERAL', eixos: '5' }), {
       distanciaKm: 430, consumoKmPorLitro: 1, precoDieselLitro: 1, pedagio: null, outrosCustos: null,
-      tipoCargaAntt: 'GERAL', numeroEixos: 5, valorOferecido: 4850,
+      tipoCargaAntt: 'CARGA_GERAL', numeroEixos: 5, valorOferecido: 4850,
     })
   })
 
   it('valor do frete vazio ou zero não vai no pedido do piso: a API recusa zero', () => {
-    assert.equal(pedidoDoPiso({ km: 430, valor: 0, tipoCarga: 'GERAL', eixos: '5' })?.valorOferecido, null)
-    assert.equal(pedidoDoPiso({ km: 430, valor: null, tipoCarga: 'GERAL', eixos: '5' })?.valorOferecido, null)
+    assert.equal(pedidoDoPiso({ km: 430, valor: 0, tipoCarga: 'CARGA_GERAL', eixos: '5' })?.valorOferecido, null)
+    assert.equal(pedidoDoPiso({ km: 430, valor: null, tipoCarga: 'CARGA_GERAL', eixos: '5' })?.valorOferecido, null)
   })
 
   it('sem distância, carga ou eixos não há pedido de piso', () => {
-    const inteiro = { km: 430, valor: null, tipoCarga: 'GERAL', eixos: '5' }
+    const inteiro = { km: 430, valor: null, tipoCarga: 'CARGA_GERAL', eixos: '5' }
     assert.equal(pedidoDoPiso({ ...inteiro, km: null }), null)
     assert.equal(pedidoDoPiso({ ...inteiro, km: 0 }), null)
     assert.equal(pedidoDoPiso({ ...inteiro, tipoCarga: '' }), null)

@@ -25,7 +25,8 @@ describe('o conjunto de ícones', () => {
   })
 
   it('não guarda ícone que nenhuma tela usa', () => {
-    const tudo = telas.map(ler).join('\n')
-    assert.deepEqual(Object.keys(TRACOS).filter((n) => !tudo.includes(`'${n}'`) && !tudo.includes(`nome="${n}"`)), [])
+    // Só conta o nome que vai para um <Icone>: "telefone" e "estrela" também são palavras comuns no código.
+    const usos = telas.flatMap((a) => ler(a).match(/<Icone [^>]*?nome=("[a-zA-Z]+"|\{[^}]*\})|\bicone: '[a-zA-Z]+'/g) ?? []).join('\n')
+    assert.deepEqual(Object.keys(TRACOS).filter((n) => !usos.includes(`'${n}'`) && !usos.includes(`"${n}"`)), [])
   })
 })
