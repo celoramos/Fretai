@@ -6,10 +6,11 @@ export const FERIADOS: Record<string, string> = {
 }
 /** Quanto o feriado soma ao valor, em %: o adicional-feriado-percentual da API. */
 const ADICIONAL_FERIADO = 13.5
-/** O adicional e o total, arredondados ao centavo como na API. Frete a combinar não tem valor sobre o qual somar. */
+/** O adicional e o total, arredondados ao centavo como na API. Sem feriado ou sem valor, o
+ *  adicional é zero, nunca vazio. */
 export function precoNoDia(valor: number | null, feriado: boolean) {
-  const adicionalFeriado = feriado && valor != null ? Math.round(valor * ADICIONAL_FERIADO) / 100 : null
-  return { adicionalFeriado, valorTotal: valor == null ? null : Math.round((valor + (adicionalFeriado ?? 0)) * 100) / 100 }
+  const adicionalFeriado = feriado && valor != null ? Math.round(valor * ADICIONAL_FERIADO) / 100 : 0
+  return { adicionalFeriado, valorTotal: valor == null ? null : Math.round((valor + adicionalFeriado) * 100) / 100 }
 }
 export function verificarData(dataIso: string) {
   const d = new Date(`${dataIso}T12:00:00`)

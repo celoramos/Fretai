@@ -23,7 +23,7 @@ describe('os dados da demonstração', () => {
     for (const f of fretes) {
       const dia = verificarData(f.dataColeta)
       assert.deepEqual([f.feriado, f.nomeFeriado, f.domingo], [dia.feriado, dia.nomeFeriado, dia.domingo], `${f.id} em ${f.dataColeta}`)
-      assert.equal(f.adicionalFeriado != null, dia.feriado && f.valor != null, `${f.id}: adicional`)
+      assert.equal(Number(f.adicionalFeriado) > 0, dia.feriado && f.valor != null, `${f.id}: adicional`)
       assert.equal(f.valorTotal, f.valor == null ? null : f.valor + (f.adicionalFeriado ?? 0), `${f.id}: total`)
     }
   })
@@ -33,12 +33,12 @@ describe('os dados da demonstração', () => {
     const daSemente = (dataColeta: string, valor: number | null) => preco(frete({ id: 'x', coleta: cidade, entrega: cidade, dataColeta, valor }))
     assert.deepEqual(daSemente('2026-12-25', 2250), [303.75, 2553.75])
     assert.deepEqual(daSemente('2026-12-25', 99.99), [13.5, 113.49])
-    assert.deepEqual(daSemente('2026-12-26', 2250), [null, 2250])
-    assert.deepEqual(daSemente('2026-12-25', null), [null, null])
+    assert.deepEqual(daSemente('2026-12-26', 2250), [0, 2250], 'fora de feriado a API devolve zero, não vazio')
+    assert.deepEqual(daSemente('2026-12-25', null), [0, null])
 
     const corpo = { coleta: { cep: '13069-380' }, entrega: { cep: '20040-002' }, dataColeta: '2027-01-01', valor: 1000, veiculosAceitos: ['CARRETA'] }
     assert.deepEqual(preco(montarFrete(corpo)), [135, 1135])
-    assert.deepEqual(preco(montarFrete({ ...corpo, dataColeta: '2027-01-04' }, frete({ id: 'x', coleta: cidade, entrega: cidade, dataColeta: '2027-01-01', valor: 1000 }))), [null, 1000])
+    assert.deepEqual(preco(montarFrete({ ...corpo, dataColeta: '2027-01-04' }, frete({ id: 'x', coleta: cidade, entrega: cidade, dataColeta: '2027-01-01', valor: 1000 }))), [0, 1000])
     assert.deepEqual(preco(pedir(corpo)), [135, 1135])
   })
 

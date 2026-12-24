@@ -12,7 +12,7 @@ import { DocumentosParaContratante } from '../../components/Documentos'
 import { LiberarSaida } from '../../components/LiberarSaida'
 import { Estrada } from '../../components/Estrada'
 import { Aviso, ErroCarga, Esqueleto, Indicador, StatusFreteEtiqueta, Vazio } from '../../components/ui'
-import { dataHora, PAPEL, reais, reaisCentavos, STATUS_FRETE, telefone } from '../../formato'
+import { dataHora, PAPEL, paraDigitar, reais, reaisCentavos, STATUS_FRETE, telefone } from '../../formato'
 import { useTitulo } from '../../useTitulo'
 import { useListaAoLado } from '../empresa/listaAoLado'
 import { Comparador } from './Comparador'
@@ -180,21 +180,14 @@ function AvaliacaoDoMotorista({ frete }: { frete: Frete }) {
 }
 
 /**
- * O pedido do cliente de volta, para conferir sem abrir nada: o que vai, quem recebe e o adicional de feriado,
- * que entrou no valor sem o cliente digitar.
+ * O pedido do cliente de volta, para conferir sem abrir nada: o que vai e quem recebe.
  */
 function Pedido({ frete }: { frete: Frete }) {
   return (
     <dl className="ficha ficha--compacta">
-      <div><dt>O que vai</dt><dd>{frete.descricaoCarga}{frete.pesoKg != null && `, ${reais(frete.pesoKg)} kg`}</dd></div>
+      <div><dt>O que vai</dt><dd>{frete.descricaoCarga}{frete.pesoKg != null && `, ${paraDigitar(frete.pesoKg)} kg`}</dd></div>
       {frete.nomeDestinatario && (
         <div><dt>Quem recebe</dt><dd>{frete.nomeDestinatario}{frete.telefoneDestinatario && ` · ${telefone(frete.telefoneDestinatario)}`}</dd></div>
-      )}
-      {frete.adicionalFeriado != null && frete.valor != null && (
-        <div>
-          <dt>Feriado</dt>
-          <dd>{frete.nomeFeriado ?? 'Coleta em feriado'}: R$&nbsp;{reais(frete.valor)} mais R$&nbsp;{reais(frete.adicionalFeriado)} de adicional</dd>
-        </div>
       )}
     </dl>
   )
