@@ -5,7 +5,7 @@ import type { ResultadoCalculo } from '../../api/tipos'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { Valor } from '../../components/Dinheiro'
 import { Aviso, Campo } from '../../components/ui'
-import { calcularViagem } from '../../calculo'
+import { calcularViagem, pedidoDoPiso } from '../../calculo'
 import { guardarCustos, lerCustos, numero } from '../../custosDoMotorista'
 import { CARGAS_ANTT, carga, reais, reaisCentavos } from '../../formato'
 import { useComputador } from '../../largura'
@@ -96,33 +96,30 @@ export function Calculadora() {
         </section>
       </div>
 
-      <PisoAntt km={numero(c.km)} valor={numero(c.valor)} consumo={numero(c.consumo)} diesel={numero(c.diesel)} cargaInicial={params.get('carga') ?? ''} eixosIniciais={params.get('eixos') ?? ''} />
+      <PisoAntt km={numero(c.km)} valor={numero(c.valor)} cargaInicial={params.get('carga') ?? ''} eixosIniciais={params.get('eixos') ?? ''} />
     </div>
   )
 }
 
 /** O piso ANTT, opcional: com o tipo de carga e os eixos, a API diz o mínimo da tabela para a distância. */
-function PisoAntt({ km, valor, consumo, diesel, cargaInicial, eixosIniciais }: {
-  km: number | null; valor: number | null; consumo: number | null; diesel: number | null; cargaInicial: string; eixosIniciais: string
-}) {
+function PisoAntt({ km, valor, cargaInicial, eixosIniciais }: { km: number | null; valor: number | null; cargaInicial: string; eixosIniciais: string }) {
   const [tipoCarga, setTipoCarga] = useState(cargaInicial)
   const [eixos, setEixos] = useState(eixosIniciais)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [r, setR] = useState<ResultadoCalculo | null>(null)
-  const pronto = Boolean(tipoCarga && eixos && km)
+  const pedido = pedidoDoPiso({ km, valor, tipoCarga, eixos })
 
   async function consultar() {
-    if (!pronto) return
+    if (!pedido) return
     setEnviando(true)
     setErro(null)
     try {
-      setR(await api<ResultadoCalculo>('POST', '/api/calculadora/frete', {
-        distanciaKm: km, consumoKmPorLitro: consumo ?? 1, precoDieselLitro: diesel ?? 0, pedagio: null, outrosCustos: null,
-        tipoCargaAntt: tipoCarga, numeroEixos: Number(eixos), valorOferecido: valor,
-      }))
+      setR(await api<ResultadoCalculo>('POST', '/api/calculadora/frete', pedido))
     } catch (e) {
-      setErro(comoProblema(e).detail)
+      // Os campos desta parte não têm onde marcar o erro: a mensagem do campo vai no aviso.
+      const { erros, detail } = comoProblema(e)
+      setErro(Object.values(erros ?? {})[0] ?? detail)
       setR(null)
     } finally {
       setEnviando(false)
@@ -146,7 +143,7 @@ function PisoAntt({ km, valor, consumo, diesel, cargaInicial, eixosIniciais }: {
           </select>
         </Campo>
       </div>
-      <button type="button" className="botao botao--secundario" onClick={consultar} disabled={!pronto || enviando}>{enviando ? 'Consultando…' : 'Ver o piso'}</button>
+      <button type="button" className="botao botao--secundario" onClick={consultar} disabled={!pedido || enviando}>{enviando ? 'Consultando…' : 'Ver o piso'}</button>
       {!km && <p className="frete-c__texto--menor">Coloque a distância lá em cima.</p>}
       {erro && <Aviso tom="perigo" titulo="Não deu para consultar.">{erro}</Aviso>}
       {r?.piso && (
