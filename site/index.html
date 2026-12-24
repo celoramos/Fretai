@@ -147,6 +147,9 @@ input[type="range"] { accent-color: var(--cor-texto); }
 /* ---------- páginas ---------- */
 .pagina { display: none; scroll-margin-top: 100vh; }
 .pagina.ativa, .sem-js .pagina { display: block; }
+/* Sem JavaScript ficam só os textos: sai o que depende dele e os links que levariam até lá. */
+.sem-js :is(#pagamento, #fretes, #frete, #calculadora, #duvidas, #comecar, #nao-encontrada, #pular, #menu-abre, .publico, #heroi-acoes, #partes, #propostas, .campo, .menu__trecho),
+.sem-js :is(a[href="#pagamento"], a[href="#fretes"], a[href="#calculadora"], a[href="#duvidas"], a[href="#comecar"], .caminhos li:has(a[href="#pagamento"], a[href="#fretes"], a[href="#calculadora"])) { display: none; }
 .pagina.ativa { animation: entra var(--dur-media) var(--curva); }
 @keyframes entra { from { opacity: 0; } }
 .miolo { max-width: calc(var(--largura-conteudo) + 2 * var(--esp-6)); margin: 0 auto; padding: 0 var(--esp-6); }
@@ -368,6 +371,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
 </header>
 
 <main id="conteudo">
+  <noscript><p class="miolo" style="padding-block:var(--esp-4)"><strong>Seu navegador está com o JavaScript desligado.</strong> Aqui ficam os textos, a Privacidade e os Termos de uso. O simulador, a calculadora, os fretes de exemplo e as dúvidas precisam dele.</p></noscript>
 
   <!-- ==================== INÍCIO ==================== -->
   <section class="pagina" id="inicio" data-titulo="Frete com pagamento garantido">
@@ -556,12 +560,12 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <div class="miolo dupla dupla--menor-direita">
       <form id="calc" class="controles" style="grid-template-columns:1fr">
         <div class="grade-campos">
-          <div class="campo"><label for="c-valor">Valor do frete (R$)</label><input id="c-valor" inputmode="decimal" autocomplete="off"></div>
-          <div class="campo"><label for="c-km">Distância (km)</label><input id="c-km" inputmode="decimal" autocomplete="off"></div>
-          <div class="campo"><label for="c-consumo">Consumo (km por litro)</label><input id="c-consumo" inputmode="decimal" autocomplete="off"></div>
-          <div class="campo"><label for="c-diesel">Diesel (R$ por litro)</label><input id="c-diesel" inputmode="decimal" autocomplete="off"></div>
-          <div class="campo"><label for="c-pedagio">Pedágio (R$)</label><input id="c-pedagio" inputmode="decimal" autocomplete="off"></div>
-          <div class="campo"><label for="c-outros">Outros custos (R$)</label><input id="c-outros" inputmode="decimal" autocomplete="off"></div>
+          <div class="campo"><label for="c-valor">Valor do frete (R$)</label><input id="c-valor" inputmode="decimal" autocomplete="off" aria-describedby="c-valor-erro"><span class="campo__erro" id="c-valor-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-km">Distância (km)</label><input id="c-km" inputmode="decimal" autocomplete="off" aria-describedby="c-km-erro"><span class="campo__erro" id="c-km-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-consumo">Consumo (km por litro)</label><input id="c-consumo" inputmode="decimal" autocomplete="off" aria-describedby="c-consumo-erro"><span class="campo__erro" id="c-consumo-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-diesel">Diesel (R$ por litro)</label><input id="c-diesel" inputmode="decimal" autocomplete="off" aria-describedby="c-diesel-erro"><span class="campo__erro" id="c-diesel-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-pedagio">Pedágio (R$)</label><input id="c-pedagio" inputmode="decimal" autocomplete="off" aria-describedby="c-pedagio-erro"><span class="campo__erro" id="c-pedagio-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
+          <div class="campo"><label for="c-outros">Outros custos (R$)</label><input id="c-outros" inputmode="decimal" autocomplete="off" aria-describedby="c-outros-erro"><span class="campo__erro" id="c-outros-erro" hidden>Digite só o número, como 320 ou 320,50.</span></div>
         </div>
         <label class="marcar"><input type="checkbox" id="c-volta"><span>Contar a volta vazio</span></label>
         <div class="acoes"><button type="button" class="botao" id="c-limpar">Limpar os números</button><button type="button" class="botao" id="c-exemplo">Voltar ao exemplo</button></div>
@@ -597,7 +601,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <div class="miolo dupla dupla--menor-direita">
       <ul class="checar" id="checar"></ul>
       <div class="cartao resultado">
-        <h2 id="checar-conta" role="status"></h2>
+        <div role="status"><h2 id="checar-conta"></h2></div>
         <p class="apoio" id="checar-texto"></p>
         <div class="acoes" id="checar-acoes"></div>
       </div>
@@ -994,7 +998,7 @@ $('#propostas').addEventListener('click', (e) => {
   aceita = aceita === p ? null : p
   mostrarPropostas()
   $(`[data-aceitar="${id}"]`).focus({ preventScroll: true })
-  $('#aceite').scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  $('#aceite').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 })
 mostrarPropostas()
 
@@ -1112,7 +1116,9 @@ function preencherCampos(c) { for (const k of CAMPOS) $('#c-' + k).value = c[k];
 function calcular() {
   const campos = lerCampos()
   guardado.gravar('calculadora', campos)
-  for (const k of CAMPOS) $('#c-' + k).setAttribute('aria-invalid', campos[k].trim() !== '' && (numero(campos[k]) ?? -1) < 0)
+  const errados = CAMPOS.filter((k) => campos[k].trim() !== '' && (numero(campos[k]) ?? -1) < 0)
+  for (const k of CAMPOS) { $('#c-' + k).setAttribute('aria-invalid', errados.includes(k)); $(`#c-${k}-erro`).hidden = !errados.includes(k) }
+  if (errados.length) { $('#calc-resultado').innerHTML = `<p class="apoio">${errados.length === 1 ? 'Corrija o campo marcado' : 'Corrija os campos marcados'} para ver a conta.</p>`; return }
   const c = contaDaViagem(campos)
   if (!c) { $('#calc-resultado').innerHTML = '<p class="apoio">Coloque a distância, o consumo e o preço do diesel.</p>'; return }
   const base = Math.max(c.total ?? 0, c.custo)
@@ -1128,6 +1134,8 @@ $('#calc').addEventListener('submit', (e) => e.preventDefault())
 $('#c-limpar').addEventListener('click', () => { preencherCampos({ ...Object.fromEntries(CAMPOS.map((k) => [k, ''])), volta: true }); $('#calc-origem').textContent = 'Coloque os números da sua viagem.'; $('#c-valor').focus() })
 $('#c-exemplo').addEventListener('click', () => { preencherCampos(EXEMPLO); $('#calc-origem').textContent = TEXTO_EXEMPLO })
 preencherCampos({ ...EXEMPLO, ...guardado.ler('calculadora', {}) })
+if (CAMPOS.every((k) => !lerCampos()[k])) $('#calc-origem').textContent = 'Coloque os números da sua viagem.'
+else if (JSON.stringify(lerCampos()) !== JSON.stringify(EXEMPLO)) $('#calc-origem').textContent = 'Estes são os números que você deixou aqui da última vez. A conta muda enquanto você digita.'
 
 /* ==================== dúvidas ==================== */
 
