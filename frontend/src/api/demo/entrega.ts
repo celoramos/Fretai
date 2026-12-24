@@ -1,7 +1,7 @@
 /** Canhoto, fotos da carga, contato, Pix e avaliações dos fretes de exemplo. */
 import type { Avaliacao, Canhoto, Endereco, FotoCarga, Frete } from '../tipos'
-import { json, problema } from './resposta'
-import { M1, M2, M3, U_CLIENTE, anhangabau, iso, joinville, pagamentos, santos } from './semente'
+import { json, problema } from './resposta.ts'
+import { M1, M2, M3, U_CLIENTE, anhangabau, iso, joinville, pagamentos, santos } from './semente.ts'
 
 // ---------- canhoto ----------
 

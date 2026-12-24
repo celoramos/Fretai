@@ -1,4 +1,5 @@
 /** Os dados de exemplo da demonstração: pessoas, veículos, fretes, propostas, pagamentos e eventos. */
+import { verificarData } from './calendario.ts'
 import type { Endereco, EventoFrete, Frete, Pagamento, PerfilEmpresa, PerfilMotorista, Proposta, StatusFrete, Veiculo } from '../tipos'
 
 export const E1 = 'e1000000-0000-0000-0000-000000000001'
@@ -83,14 +84,16 @@ export const resumoVeiculo = (id: string) => {
 
 export function frete(parcial: Partial<Frete> & Pick<Frete, 'id' | 'coleta' | 'entrega'>): Frete {
   const status = parcial.status ?? 'PUBLICADO'
+  const dataColeta = parcial.dataColeta ?? data(2)
+  const { feriado, nomeFeriado, domingo } = verificarData(dataColeta)
   return {
     status, statusDescricao: status, cliente: null, empresa: empresas[E1], motorista: null, veiculo: null,
     nomeDestinatario: 'Recebimento - Doca 3', telefoneDestinatario: '(21) 3333-4410',
     descricaoCarga: 'Pisos cerâmicos paletizados', especieCarga: 'Paletes', tipoCargaAntt: 'CARGA_GERAL', categoriaVeiculo: null, tipoCarga: null, pesoKg: 27000,
     valor: null, valorACombinar: false, adicionalFeriado: null, valorTotal: null,
     veiculosAceitos: ['CARRETA', 'CARRETA_LS'], carroceriasAceitas: ['SIDER', 'BAU'], exigeRastreador: true,
-    complemento: false, exigirRostoNaSaida: false, publicadoPorAgenciador: false, dataColeta: data(2), feriado: false, nomeFeriado: null,
-    domingo: false, distanciaKm: null, distanciaEstimada: false, valorAcordado: null, adiantamentoPercentual: null,
+    complemento: false, exigirRostoNaSaida: false, publicadoPorAgenciador: false, dataColeta, feriado, nomeFeriado,
+    domingo, distanciaKm: null, distanciaEstimada: false, valorAcordado: null, adiantamentoPercentual: null,
     prazoEntrega: null, preco: null, motivoCancelamento: null, criadoEm: iso(-1), aceitoEm: null, concluidoEm: null,
     pagoEm: null, ...parcial,
   }
@@ -139,7 +142,6 @@ export const fretes: Frete[] = [
     distanciaKm: 600, descricaoCarga: 'Eletrônicos', exigeRastreador: false, complemento: true,
     preco: { ...exemplo, pisoMinimo: 5180, abaixoDoPiso: false, acimaDaMedia: true, mediaRotaPorKm: 10.2 } }),
   frete({ id: 'f5', coleta: limeira, entrega: sjc, valor: 2100, valorTotal: 2100, distanciaKm: 240, dataColeta: data(3),
-    feriado: true, nomeFeriado: 'Proclamação da República',
     preco: { ...exemplo, pisoMinimo: 2380, abaixoDoPiso: true, acimaDaMedia: false, mediaRotaPorKm: 10.4 } }),
   frete({ id: 'f6', exigirRostoNaSaida: true, coleta: piracicaba, entrega: santos, valor: 2900, valorTotal: 2900, valorAcordado: 2900, adiantamentoPercentual: 50,
     distanciaKm: 260, status: 'ACEITO', motorista: { id: M1, nome: 'João Batista Ferreira', tipoVeiculo: 'CAMINHAO', placa: 'ABC1D23' },

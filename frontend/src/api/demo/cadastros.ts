@@ -1,7 +1,7 @@
 /** Cadastros da demonstração: motorista, cliente, veículos, conferência facial, documentos e empresa. */
 import type { AcessoDocumento, Cliente, Documento, Empresa, Frete, IdentidadePendente, Motorista, SituacaoIdentidade, StatusFrete, Veiculo } from '../tipos'
-import { telefones } from './entrega'
-import { E1, M1, M2, M3, U_CLIENTE, U_EMPRESA, clientes, empresas, fretes, iso } from './semente'
+import { telefones } from './entrega.ts'
+import { E1, M1, M2, M3, U_CLIENTE, U_EMPRESA, clientes, empresas, fretes, iso } from './semente.ts'
 
 // ---------- perfil do motorista ----------
 
@@ -80,6 +80,7 @@ export const documentos: (Documento & { url: string })[] = [
   { id: 'd4', motoristaId: M1, freteId: 'f8', tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 48_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, ...emDia, criadoEm: iso(-2.6), url: DOC_EXEMPLO('CNH') },
   { id: 'd5', motoristaId: M1, freteId: 'f8', tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 52_000, verificado: true, verificadoEm: iso(-200), ...semRecusa, ...emDia, criadoEm: iso(-2.6), url: DOC_EXEMPLO('CRLV') },
   { id: 'd6', motoristaId: M3, freteId: 'f1', tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 61_000, verificado: false, verificadoEm: null, ...semRecusa, ...semValidade, criadoEm: iso(-0.1), url: DOC_EXEMPLO('CRLV') },
+  { id: 'd17', motoristaId: M3, freteId: 'f1', tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 46_000, verificado: true, verificadoEm: iso(-20), ...semRecusa, ...emDia, criadoEm: iso(-0.1), url: DOC_EXEMPLO('CNH') },
   { id: 'd7', motoristaId: M1, freteId: 'f2', tipo: 'COMPROVANTE', contentType: 'image/png', tamanhoBytes: 233_000, verificado: false, verificadoEm: null, ...semRecusa, ...semValidade, criadoEm: iso(-1.8), url: DOC_EXEMPLO('Comprovante de residência') },
   { id: 'd8', motoristaId: M1, freteId: 'f6', tipo: 'CRLV', contentType: 'image/jpeg', tamanhoBytes: 38_000, verificado: false, verificadoEm: null,
     recusadoEm: iso(-0.05), motivoRecusa: 'A foto cortou a placa e o ano do licenciamento. Mande o documento inteiro.', criadoEm: iso(-0.15), ...semValidade, url: DOC_EXEMPLO('CRLV') },
@@ -89,6 +90,8 @@ export const documentos: (Documento & { url: string })[] = [
   { id: 'd13', motoristaId: M1, freteId: null, tipo: 'APOLICE_RCDC', contentType: 'application/pdf', tamanhoBytes: 290_000, verificado: true, verificadoEm: iso(-30), ...semRecusa, criadoEm: iso(-31), ...emDia, url: DOC_EXEMPLO('Apólice') },
   { id: 'd14', motoristaId: M1, freteId: null, tipo: 'APOLICE_RCV', contentType: 'application/pdf', tamanhoBytes: 290_000, verificado: true, verificadoEm: iso(-30), ...semRecusa, criadoEm: iso(-31), ...emDia, url: DOC_EXEMPLO('Apólice') },
   { id: 'd9', motoristaId: M1, freteId: null, tipo: 'CNH', contentType: 'image/png', tamanhoBytes: 48_000, verificado: true, verificadoEm: iso(-30), ...semRecusa, criadoEm: iso(-31), ...emDia, url: DOC_EXEMPLO('CNH') },
+  { id: 'd16', motoristaId: M2, freteId: 'f7', tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 47_000, verificado: true, verificadoEm: iso(-90), ...semRecusa, criadoEm: iso(-11), ...emDia, url: DOC_EXEMPLO('CRLV') },
+  { id: 'd15', motoristaId: M1, freteId: null, tipo: 'CRLV', contentType: 'image/png', tamanhoBytes: 52_000, verificado: true, verificadoEm: iso(-30), ...semRecusa, criadoEm: iso(-31), ...emDia, url: DOC_EXEMPLO('CRLV') },
   { id: 'd10', motoristaId: M1, freteId: null, tipo: 'RNTRC', contentType: 'application/pdf', tamanhoBytes: 120_000, verificado: true, verificadoEm: iso(-30), ...semRecusa, criadoEm: iso(-31), validoAte: dataDaqui(18), vencido: false, url: DOC_EXEMPLO('RNTRC') },
   { id: 'd11', motoristaId: M1, freteId: null, tipo: 'APOLICE_RCTRC', contentType: 'application/pdf', tamanhoBytes: 310_000, verificado: false, verificadoEm: null, ...semRecusa, criadoEm: iso(-0.2), ...semValidade, url: DOC_EXEMPLO('Apólice RCTR-C') },
 ]
