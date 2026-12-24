@@ -64,15 +64,15 @@ const CHAMADA: Record<Publico, { titulo: string; texto: string; acao: string }> 
 const ETAPAS = [
   { marco: 'km 0', titulo: 'Aceite', texto: 'A empresa paga o frete inteiro por Pix. O dinheiro fica guardado, fora do alcance dela.' },
   { marco: 'saída', titulo: 'Adiantamento', texto: 'Quando você sai com a carga, a parte combinada de adiantamento cai na sua conta.' },
-  { marco: 'entrega', titulo: 'Saldo', texto: 'Na entrega você registra o canhoto: foto, assinatura na tela e GPS a até 500 m do destino. Passado o prazo para o recebedor contestar, o saldo cai.' },
+  { marco: 'entrega', titulo: 'Saldo', texto: 'Na entrega você registra o canhoto: foto, assinatura na tela e GPS a até 500 m do destino. Passado o prazo de contestação, o saldo cai.' },
 ]
 
 const PERGUNTAS = [
   { p: 'E se a empresa não pagar o saldo?', r: 'O frete inteiro já foi pago por Pix no aceite e fica retido. O saldo sai desse dinheiro guardado, não do bolso da empresa no fim da viagem.' },
-  { p: 'Quando eu recebo?', r: 'O adiantamento cai quando você sai com a carga. O saldo cai depois do canhoto, passado o prazo para o recebedor contestar.' },
-  { p: 'O que é o piso da ANTT?', r: 'É o valor mínimo de frete definido pela Lei 13.703/2018. O Fretaí calcula o piso de cada frete e avisa quando a oferta está abaixo dele.' },
-  { p: 'Quem vê meus documentos?', r: 'Só a empresa que aceitou você naquele frete, por um link que expira. Fica registrado quem abriu.' },
-  { p: 'E se o recebedor discordar da entrega?', r: 'Ele recebe um código por WhatsApp e pode contestar. Enquanto a contestação é analisada, o saldo fica parado.',
+  { p: 'Quando eu recebo?', r: 'O adiantamento cai quando você sai com a carga. O saldo cai depois do canhoto, passado o prazo de contestação. Contestação ou ocorrência aberta segura o saldo até a análise.' },
+  { p: 'O que é o piso da ANTT?', r: 'É o valor mínimo de frete definido pela Lei 13.703/2018. O Fretaí calcula o piso dos fretes de empresa e não deixa publicar nem fechar por menos.' },
+  { p: 'Quem vê meus documentos?', r: 'Quem contratou você naquele frete, por um link que expira, e o suporte do Fretaí, que confere os documentos. Fica registrado quem abriu.' },
+  { p: 'E se alguém discordar da entrega?', r: 'Quem contratou contesta no app, e um código por WhatsApp permite contestar sem conta. Enquanto a contestação é analisada, o saldo fica parado.',
     link: { para: '/contestar', texto: 'Contestar uma entrega' } },
 ]
 
@@ -177,9 +177,9 @@ export function Inicio() {
           <h2 id="protecao-titulo" className="inicio__h2">O que o Fretaí confere por você</h2>
           <ul className="inicio__protecoes">
             <li className="inicio__cartao">
-              <h3 className="inicio__h3">Piso da ANTT em todo frete</h3>
-              <p>Você vê o mínimo da lei ao lado do valor. Abaixo dele, aparece o aviso.</p>
-              <ChipPiso preco={{ ...EXEMPLO.preco, abaixoDoPiso: true }} valor={2100} />
+              <h3 className="inicio__h3">Piso da ANTT conferido</h3>
+              <p>Nos fretes de empresa, você vê o mínimo da lei ao lado do valor. Abaixo dele, o frete não publica nem fecha.</p>
+              <ChipPiso preco={EXEMPLO.preco} valor={EXEMPLO.valor} />
             </li>
             <li className="inicio__cartao">
               <h3 className="inicio__h3">Alerta de valor alto demais</h3>

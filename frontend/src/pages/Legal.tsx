@@ -12,7 +12,7 @@ import { useTitulo } from '../useTitulo'
 
 /** Cada página tem a sua data: os termos prometem que ela muda quando o texto deles muda, não o da outra. */
 const PRIVACIDADE_ATUALIZADA_EM = '20 de dezembro de 2026'
-const TERMOS_ATUALIZADOS_EM = '7 de novembro de 2026'
+const TERMOS_ATUALIZADOS_EM = '24 de dezembro de 2026'
 
 /** Fato que falta. Fica visível de propósito: a página não está pronta sem ele. */
 function Lacuna({ children }: { children: ReactNode }) {
@@ -203,9 +203,9 @@ export function Termos() {
           <li>No aceite, a empresa paga o frete por Pix. O dinheiro fica guardado, e o motorista vê que está garantido antes de carregar.</li>
           <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
           <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino.</li>
-          <li>Quem recebeu a carga tem um prazo para contestar a entrega. Com contestação, o saldo fica parado até a análise.</li>
+          <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li>
         </ol>
-        <p>Todo frete mostra o piso mínimo da ANTT para a rota. Proposta abaixo do piso aparece marcada.</p>
+        <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
         <Lacuna>se o Fretaí cobra alguma taxa, de quem e quanto.</Lacuna>
       </section>
 

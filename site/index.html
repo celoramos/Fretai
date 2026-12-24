@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Frete com pagamento garantido | Fretaí</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Fretes com o dinheiro guardado por Pix antes de o motorista carregar, o piso da ANTT em todo frete e a entrega provada com foto, assinatura e GPS.">
+<meta name="description" content="Fretes com o dinheiro guardado por Pix antes de o motorista carregar, o piso da ANTT nos fretes de empresa e a entrega provada com foto, assinatura e GPS.">
 <meta property="og:title" content="Fretaí, frete com pagamento garantido">
 <meta property="og:description" content="O dinheiro guardado por Pix antes de o motorista carregar, e a entrega provada com foto, assinatura e GPS.">
 <meta property="og:type" content="website">
@@ -400,12 +400,12 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <div class="miolo secao">
       <h2>O que o Fretaí confere por você</h2>
       <ul class="confere">
-        <li class="cartao"><h3>Piso da ANTT em todo frete</h3><p class="apoio">O mínimo da lei aparece ao lado do valor. Se a oferta estiver abaixo, vem o aviso.</p><p class="alerta">Abaixo do piso ANTT: R$&nbsp;2.380</p></li>
+        <li class="cartao"><h3>Piso da ANTT conferido</h3><p class="apoio">Nos fretes de empresa, o mínimo da lei aparece ao lado do valor.</p><p>Abaixo dele, o frete não publica nem fecha.</p></li>
         <li class="cartao"><h3>Valor alto demais</h3><p class="apoio">Oferta muito acima da média da rota é golpe comum. O frete vem marcado.</p><p class="alerta">Muito acima da média desta rota. Confira a empresa.</p></li>
         <li class="cartao"><h3>Reputação dos dois lados</h3><p class="apoio">Nota, fretes feitos e, da empresa, quantos saldos foram pagos em dia.</p><p><strong>Cerâmica Paulista</strong> ★ 4,8, 96% dos saldos em dia</p></li>
         <li class="cartao"><h3>Rosto conferido</h3><p class="apoio">Uma selfie é comparada com a foto da CNH, e uma pessoa confere se a CNH é da conta.</p><p>Quem dirige é quem fechou o frete.</p></li>
         <li class="cartao"><h3>RNTRC e seguros em dia</h3><p class="apoio">Frete de empresa só fecha com motorista que tem CNH, CRLV, RNTRC e os seguros obrigatórios valendo.</p><p>Venceu um deles, o app avisa o que falta.</p></li>
-        <li class="cartao"><h3>Documentos sem WhatsApp</h3><p class="apoio">CNH e CRLV abrem por um link que expira, e fica registrado quem abriu.</p><p>Só a empresa que aceitou o motorista vê.</p></li>
+        <li class="cartao"><h3>Documentos sem WhatsApp</h3><p class="apoio">CNH e CRLV abrem por um link que expira, e fica registrado quem abriu.</p><p>Só quem contratou o motorista e o suporte do Fretaí veem.</p></li>
       </ul>
       <p class="nota">Nomes, notas e valores desta página são exemplos.</p>
     </div>
@@ -447,7 +447,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
         <li><h3>Cadastre o caminhão, os documentos e o Pix</h3><p class="apoio">Placa, tipo e carroceria, para você só receber frete que o seu caminhão leva. Para frete de empresa, também CRLV, RNTRC e os seguros obrigatórios.</p></li>
         <li><h3>Aceite o valor ou mande a sua proposta</h3><p class="apoio">O preço é negociável dos dois lados. Quando a empresa aceita, ela paga o frete inteiro por Pix.</p></li>
         <li><h3>Saia com a carga</h3><p class="apoio">O adiantamento combinado cai na sua conta.</p></li>
-        <li><h3>Registre o canhoto</h3><p class="apoio">Foto, assinatura de quem recebeu na tela do celular e GPS a até 500 m do destino. Passado o prazo para o recebedor contestar, o saldo cai.</p></li>
+        <li><h3>Registre o canhoto</h3><p class="apoio">Foto, assinatura de quem recebeu na tela do celular e GPS a até 500 m do destino. Passado o prazo de contestação, o saldo cai.</p></li>
       </ol>
     </div>
 
@@ -491,9 +491,9 @@ input[type="range"] { accent-color: var(--cor-texto); }
       <ul class="confere">
         <li><h3>De onde para onde</h3><p class="apoio">Só o CEP. A cidade, a distância e o piso da ANTT aparecem na hora.</p></li>
         <li><h3>O que vai</h3><p class="apoio">Carga, peso e o tipo da tabela da ANTT.</p></li>
-        <li><h3>Qual caminhão serve</h3><p class="apoio">Tipos e carrocerias aceitos. Só motorista compatível vê o frete.</p></li>
+        <li><h3>Qual caminhão serve</h3><p class="apoio">Tipos e carrocerias aceitos. Só quem tem caminhão compatível manda proposta.</p></li>
         <li><h3>Quanto</h3><p class="apoio">Valor fechado ou a combinar. O resumo compara com o piso antes de publicar.</p></li>
-        <li><h3>Quando</h3><p class="apoio">Data de coleta e prazo de entrega, com aviso de feriado.</p></li>
+        <li><h3>Quando</h3><p class="apoio">Data de coleta, com aviso de feriado.</p></li>
       </ul>
       <div class="acoes"><a class="botao botao--cheio" href="#comecar" data-perfil="empresa">Ver o que preciso para começar</a><a class="botao" href="#pagamento">Ver para onde vai o dinheiro</a></div>
     </div>
@@ -508,7 +508,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <div class="miolo controles">
       <div class="campo"><label for="sim-valor">Valor do frete (R$)</label><input id="sim-valor" inputmode="decimal" autocomplete="off" value="4.850" aria-describedby="sim-erro"><span class="campo__erro" id="sim-erro" hidden>Digite um valor maior que zero.</span></div>
       <div class="campo"><label for="sim-adiantamento">Adiantamento na saída: <output id="sim-pct">40%</output></label><input id="sim-adiantamento" type="range" min="0" max="100" step="5" value="40"></div>
-      <div class="campo"><label for="sim-caso">E se...</label><select id="sim-caso"><option value="certo">Deu tudo certo</option><option value="contestou">Quem recebeu contestou a entrega</option><option value="cancelou">O frete foi cancelado antes da saída</option></select></div>
+      <div class="campo"><label for="sim-caso">E se...</label><select id="sim-caso"><option value="certo">Deu tudo certo</option><option value="contestou">A entrega foi contestada</option><option value="cancelou">O frete foi cancelado antes da saída</option></select></div>
     </div>
     <div class="miolo secao" style="padding-top:var(--esp-6)">
       <div class="acoes" id="paradas" role="group" aria-label="Parada do frete"></div>
@@ -691,7 +691,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <p class="falta-dado"><strong>Falta preencher:</strong> o canal para fazer esses pedidos e em quantos dias a resposta chega. Esta página não está completa sem isso.</p></section></div></section>
   <section class="pagina" id="termos" data-titulo="Termos de uso"><div class="miolo legal">
     <h1 tabindex="-1">Termos de uso</h1>
-    <p class="data">Atualizada em 7 de novembro de 2026.</p>
+    <p class="data">Atualizada em 24 de dezembro de 2026.</p>
     <p>Rascunho escrito a partir do que o sistema faz hoje. Ainda precisa da revisão de um advogado.</p>
     <section>
     <h2>Quem oferece o serviço</h2>
@@ -705,8 +705,8 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <li>No aceite, a empresa paga o frete por Pix. O dinheiro fica guardado, e o motorista vê que está garantido antes de carregar.</li>
     <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
     <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino.</li>
-    <li>Quem recebeu a carga tem um prazo para contestar a entrega. Com contestação, o saldo fica parado até a análise.</li></ol>
-    <p>Todo frete mostra o piso mínimo da ANTT para a rota. Proposta abaixo do piso aparece marcada.</p>
+    <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li></ol>
+    <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
     <p class="falta-dado"><strong>Falta preencher:</strong> se o Fretaí cobra alguma taxa, de quem e quanto. Esta página não está completa sem isso.</p></section>
     <section>
     <h2>O que cada um precisa fazer</h2>
@@ -917,7 +917,7 @@ function dirigir() {
   const cena = {
     coleta: { frase: 'A empresa já pagou o frete inteiro. Pode carregar.', partes: [['Frete inteiro', 4850, 'Guardado', 'garantido']] },
     estrada: { frase: 'O caminhão saiu com a carga e o adiantamento caiu na conta do motorista.', partes: [['Adiantamento', adiantamento, 'Na conta do motorista', 'garantido'], ['Saldo', saldo, 'Guardado', 'garantido']] },
-    entrega: { frase: 'Canhoto registrado. O saldo cai quando passa o prazo para o recebedor contestar.', partes: [['Adiantamento', adiantamento, 'Na conta do motorista', 'garantido'], ['Saldo', saldo, 'Guardado até o fim do prazo', 'garantido']] },
+    entrega: { frase: 'Canhoto registrado. O saldo cai quando passa o prazo de contestação.', partes: [['Adiantamento', adiantamento, 'Na conta do motorista', 'garantido'], ['Saldo', saldo, 'Guardado até o fim do prazo', 'garantido']] },
   }[etapa]
   andar(estradaInicio, { posicao: p / 100, descarregado: etapa === 'entrega', ...cena })
   volante.setAttribute('aria-valuetext', { coleta: 'Na coleta', estrada: 'Na estrada', entrega: 'Na entrega' }[etapa])
@@ -930,7 +930,7 @@ dirigir()
 const PARTES = {
   valor: ['Quanto o frete paga', 'É o valor inteiro, já com o que sai na saída e o que sai na entrega. Se achar pouco, você manda a sua proposta em vez de aceitar.'],
   km: ['R$ por km', 'O valor dividido pela distância, pronto. Serve para comparar uma viagem curta com uma longa sem fazer conta de cabeça.'],
-  piso: ['O mínimo da lei', 'O piso da ANTT (Lei 13.703/2018) para a distância, a carga e os eixos. Se a oferta estiver abaixo dele, o frete vem com aviso.'],
+  piso: ['O mínimo da lei', 'O piso da ANTT (Lei 13.703/2018) para a distância, a carga e os eixos. Abaixo dele, frete de empresa não publica nem fecha.'],
   garantia: ['O dinheiro já entrou', 'O selo aparece quando a empresa aceita você e paga o Pix. Enquanto ele não estiver no frete, ainda não carregue.'],
   empresa: ['Com quem você está fechando', 'A nota dada por outros motoristas e quantos saldos a empresa pagou em dia. Empresa nova aparece como sem histórico.'],
 }
@@ -990,10 +990,10 @@ function paradasDoCaso(caso, total, porcento) {
   const saida = { nome: 'Saída', posicao: 0.5, frase: 'O motorista saiu com a carga e o adiantamento caiu.', partes: [pago, ['Saldo', saldo, 'Guardado', 'garantido']] }
   if (caso === 'cancelou') return [aceite, { nome: 'Cancelado', posicao: 0, frase: 'Cancelado antes da saída. O Pix volta inteiro para quem pagou.', partes: [['Devolvido para a empresa', total, 'O frete termina aqui', 'nota']] }]
   if (caso === 'contestou') return [aceite, saida,
-    { nome: 'Entrega contestada', posicao: 1, descarregado: true, frase: 'Quem recebeu contestou com o código do WhatsApp. O saldo fica parado.', partes: [pago, ['Saldo', saldo, 'Parado até a decisão', 'alerta']] },
+    { nome: 'Entrega contestada', posicao: 1, descarregado: true, frase: 'Alguém contestou a entrega dentro do prazo. O saldo fica parado.', partes: [pago, ['Saldo', saldo, 'Parado até a decisão', 'alerta']] },
     { nome: 'Decisão', posicao: 1, descarregado: true, frase: 'Um administrador vê a foto, a assinatura e o GPS e decide: o saldo vai para o motorista, volta para a empresa ou é dividido.', partes: [pago, ['Saldo', saldo, 'Vai para quem a decisão disser', 'nota']] }]
   return [aceite, saida,
-    { nome: 'Entrega', posicao: 1, descarregado: true, frase: 'Canhoto registrado. Agora corre o prazo para o recebedor contestar.', partes: [pago, ['Saldo', saldo, 'Guardado até o fim do prazo', 'garantido']] },
+    { nome: 'Entrega', posicao: 1, descarregado: true, frase: 'Canhoto registrado. Agora corre o prazo de contestação.', partes: [pago, ['Saldo', saldo, 'Guardado até o fim do prazo', 'garantido']] },
     { nome: 'Saldo liberado', posicao: 1, descarregado: true, frase: 'Ninguém contestou. O frete está pago por inteiro.', partes: [pago, ['Saldo', saldo, 'Na conta do motorista', 'garantido']] }]
 }
 function simular() {
@@ -1020,8 +1020,8 @@ simular()
 
 const FRETES = [
   { id: 'campinas-rio-de-janeiro', de: ['Campinas', 'SP'], para: ['Rio de Janeiro', 'RJ'], km: 430, valor: 4850, piso: 3920, caminhao: 'Carreta', carga: 'Pisos cerâmicos paletizados', peso: '27 t', empresa: 'Cerâmica Paulista', historico: '★ 4,8, 96% dos saldos pagos em dia' },
-  { id: 'sorocaba-belo-horizonte', de: ['Sorocaba', 'SP'], para: ['Belo Horizonte', 'MG'], km: 600, valor: 11900, piso: 5180, media: 10.2, caminhao: 'Carreta', carga: 'Eletrônicos', peso: '27 t', empresa: 'Rota Norte (agenciador)', historico: '★ 3,9, 71% dos saldos pagos em dia' },
-  { id: 'limeira-sao-jose-dos-campos', de: ['Limeira', 'SP'], para: ['São José dos Campos', 'SP'], km: 240, valor: 2100, piso: 2380, caminhao: 'Carreta', carga: 'Pisos cerâmicos paletizados', peso: '27 t', empresa: 'Cerâmica Paulista', historico: '★ 4,8, 96% dos saldos pagos em dia' },
+  { id: 'sorocaba-belo-horizonte', de: ['Sorocaba', 'SP'], para: ['Belo Horizonte', 'MG'], km: 600, valor: 11900, piso: 5180, media: 8.9, caminhao: 'Carreta', carga: 'Eletrônicos', peso: '27 t', empresa: 'Rota Norte (agenciador)', historico: '★ 3,9, 71% dos saldos pagos em dia' },
+  { id: 'limeira-sao-jose-dos-campos', de: ['Limeira', 'SP'], para: ['São José dos Campos', 'SP'], km: 240, valor: 2640, piso: 2380, caminhao: 'Carreta', carga: 'Pisos cerâmicos paletizados', peso: '27 t', empresa: 'Cerâmica Paulista', historico: '★ 4,8, 96% dos saldos pagos em dia' },
   { id: 'cuiaba-belem', de: ['Cuiabá', 'MT'], para: ['Belém', 'PA'], km: 2940, valor: null, piso: 24890, caminhao: 'Bitrem', carga: 'Soja em grãos', peso: '37 t', empresa: 'Grãos do Cerrado', historico: 'Empresa nova, sem histórico de pagamento' },
   { id: 'araucaria-joinville', de: ['Araucária', 'PR'], para: ['Joinville', 'SC'], km: 140, valor: 2650, piso: 1720, caminhao: 'Carreta', carga: 'Bobinas de papel', peso: '27 t', empresa: 'Grãos do Cerrado', historico: 'Empresa nova, sem histórico de pagamento' },
   { id: 'santos-campinas', de: ['Santos', 'SP'], para: ['Campinas', 'SP'], km: 160, valor: 2250, piso: 1810, caminhao: 'Carreta', carga: 'Contêiner de 20 pés vazio', peso: '2,3 t', empresa: 'Cerâmica Paulista', historico: '★ 4,8, 96% dos saldos pagos em dia' },
@@ -1029,11 +1029,10 @@ const FRETES = [
   { id: 'campinas-curitiba', de: ['Campinas', 'SP'], para: ['Curitiba', 'PR'], km: 510, valor: 5600, piso: 4560, caminhao: 'Carreta', carga: 'Revestimentos cerâmicos', peso: '27 t', empresa: 'Cerâmica Paulista', historico: '★ 4,8, 96% dos saldos pagos em dia' },
 ]
 const porKm = (f) => (f.valor == null ? 0 : f.valor / f.km)
-/** O aviso que o app daria: abaixo do piso, ou alto demais para a rota (o golpe do "fretão"). */
+/** O aviso que o app daria: mais que o dobro da média da rota (o golpe do "fretão"). Abaixo do piso o frete nem publica. */
 function alertaDoFrete(f) {
   if (f.valor == null) return null
-  if (f.valor < f.piso) return { curto: 'Abaixo do piso ANTT', longo: `R$\u00a0${reais(f.piso - f.valor)} abaixo do piso da ANTT. O motorista pode mandar uma proposta maior.` }
-  if (f.media && porKm(f) > f.media * 1.5) return { curto: 'Alto demais para a rota', longo: `Fretes nesta rota pagam em média R$\u00a0${centavos.format(f.media)} por km, e este paga R$\u00a0${centavos.format(porKm(f))}. Valor muito acima da média é golpe comum: confira a empresa.` }
+  if (f.media && porKm(f) > f.media * 2) return { curto: 'Alto demais para a rota', longo: `Fretes nesta rota pagam em média R$\u00a0${centavos.format(f.media)} por km, e este paga R$\u00a0${centavos.format(porKm(f))}. Valor muito acima da média é golpe comum: confira a empresa.` }
   return null
 }
 const precoDoFrete = (f) => (f.valor == null ? '<span class="valor">A combinar</span>' : valor(f.valor))
@@ -1114,17 +1113,17 @@ preencherCampos({ ...EXEMPLO, ...guardado.ler('calculadora', {}) })
 
 const DUVIDAS = [
   ['Pagamento', 'E se a empresa não pagar o saldo?', 'O frete inteiro já foi pago por Pix no aceite e fica guardado. O saldo sai desse dinheiro, não do bolso da empresa no fim da viagem.'],
-  ['Pagamento', 'Quando o motorista recebe?', 'O adiantamento cai quando ele sai com a carga. O saldo cai depois do canhoto, passado o prazo para o recebedor contestar.'],
+  ['Pagamento', 'Quando o motorista recebe?', 'O adiantamento cai quando ele sai com a carga. O saldo cai depois do canhoto, passado o prazo de contestação. Contestação ou ocorrência aberta segura o saldo até a análise.'],
   ['Pagamento', 'Quanto é o adiantamento?', 'É combinado na proposta, em porcentagem do valor. Pode ser zero e pode ser o frete inteiro.'],
   ['Pagamento', 'O que acontece se o frete for cancelado?', 'Dá para cancelar até a saída. Se o Pix já tiver sido pago, ele volta inteiro para quem pagou.'],
-  ['Preço', 'O que é o piso da ANTT?', 'É o valor mínimo de frete definido pela Lei 13.703/2018. Ele muda com a distância, o tipo de carga e o número de eixos. O Fretaí calcula o piso de cada frete e avisa quando a oferta está abaixo dele.'],
+  ['Preço', 'O que é o piso da ANTT?', 'É o valor mínimo de frete definido pela Lei 13.703/2018. Ele muda com a distância, o tipo de carga e o número de eixos. O Fretaí calcula o piso dos fretes de empresa e não deixa publicar nem fechar por menos. Em frete pedido por pessoa física, o piso não aparece.'],
   ['Preço', 'Dá para negociar o valor?', 'Dá, dos dois lados. O motorista aceita o valor publicado ou manda a proposta dele, e a empresa escolhe.'],
   ['Preço', 'Por que um frete vem marcado como alto demais?', 'Oferta muito acima da média de rotas parecidas é um golpe comum, usado para atrair o motorista. O aviso pede para conferir a empresa antes.'],
-  ['Documentos', 'Quem vê a CNH e o CRLV do motorista?', 'Só a empresa que aceitou aquele motorista naquele frete, por um link que expira. Fica registrado quem abriu e quando.'],
+  ['Documentos', 'Quem vê a CNH e o CRLV do motorista?', 'Quem contratou aquele motorista naquele frete, por um link que expira, e o suporte do Fretaí, que confere os documentos. Fica registrado quem abriu e quando.'],
   ['Documentos', 'Por que pedem uma selfie?', 'Para saber que quem dirige é o dono da conta. A selfie é comparada com a foto da CNH, e uma pessoa confere. Depois da decisão, a selfie é apagada.'],
   ['Documentos', 'O que o motorista precisa para levar frete de empresa?', 'Rosto conferido, CNH, CRLV e RNTRC em dia, os seguros RCTR-C, RC-DC e RC-V valendo e uma chave Pix. O app mostra o que falta em cada um. Para mudança de pessoa física em veículo menor, bastam o rosto conferido e nenhum documento vencido.'],
   ['Entrega', 'Como o motorista prova que entregou?', 'Com o canhoto no celular: foto, nome e assinatura de quem recebeu e GPS a até 500 m do endereço.'],
-  ['Entrega', 'E se quem recebeu discordar da entrega?', 'O recebedor ganha um código por WhatsApp e pode contestar sem criar conta. Enquanto a contestação é analisada, o saldo fica parado.'],
+  ['Entrega', 'E se quem recebeu discordar da entrega?', 'Quem contratou contesta no app. Também vai um código por WhatsApp, que vale sem criar conta: em frete de pessoa física, para quem recebeu; em frete de empresa, para a empresa. O saldo fica parado até a análise.'],
   ['Entrega', 'Tem conversa dentro do app?', 'Não. Depois que o frete fecha, cada lado recebe um botão para chamar o outro no WhatsApp. O telefone só aparece nessa hora.'],
 ]
 const ASSUNTOS = ['Todas', ...new Set(DUVIDAS.map((d) => d[0]))]
@@ -1156,7 +1155,7 @@ const PERFIS = {
     ['Placa e RNTRC ativo', 'Com a categoria: TAC, ETC ou CTC.'], ['Seguros RCTR-C, RC-DC e RC-V', 'A lei exige os três de quem leva carga de empresa.'], ['Chave Pix', 'É nela que caem o adiantamento e o saldo.']] },
   empresa: { app: 'empresa', nome: 'empresa', itens: [
     ['CNPJ', 'A razão social é buscada na base pública da Receita.'], ['CPF, e-mail e celular de quem vai usar', 'A conta é da pessoa que representa a empresa.'], ['CEP de coleta e de entrega', 'A distância e o piso saem deles.'],
-    ['Carga, peso e caminhão que serve', 'Só motorista compatível vê o frete.'], ['Conta para pagar o Pix no aceite', 'O frete inteiro é pago antes de a carga sair.']] },
+    ['Carga, peso e caminhão que serve', 'Só quem tem caminhão compatível manda proposta.'], ['Conta para pagar o Pix no aceite', 'O frete inteiro é pago antes de a carga sair.']] },
   pessoa: { app: 'cliente', nome: 'mudança', itens: [
     ['CPF, e-mail e celular', 'O motorista só vê o celular depois que o frete fecha.'], ['CEP, número e complemento dos dois endereços', 'O endereço completo também só aparece depois de fechar.'], ['O que vai, com fotos', 'Até cinco. Ajudam o motorista a saber se cabe.'],
     ['Nome e celular de quem recebe', 'É quem assina a entrega.']] },
