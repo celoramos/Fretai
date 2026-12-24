@@ -51,6 +51,9 @@
 .app-motorista, .app-cliente { min-height: 100dvh; display: flex; flex-direction: column; }
 .app-motorista__conteudo, .app-cliente__conteudo { flex: 1; width: 100%; margin: 0 auto; padding: var(--esp-4) var(--esp-4) var(--esp-8); }
 .app-motorista__conteudo { max-width: var(--largura-coluna-celular); }
+/* Lido no celular, no sol: nada do motorista fica abaixo de 14 px, nem o "R$" ao lado do número. */
+.app-motorista { --tam-legenda: var(--tam-detalhe); }
+.app-motorista .valor__moeda { font-size: max(var(--proporcao-moeda), var(--tam-legenda)); }
 /* Celular deitado: com viewport-fit=cover a tela passa por baixo do entalhe da câmera, então o
    conteúdo e a barra de baixo se afastam dele. Em pé o recuo lateral é 0 e vale a margem normal. */
 .app-motorista__conteudo { padding-inline: max(var(--esp-4), env(safe-area-inset-left, 0px)) max(var(--esp-4), env(safe-area-inset-right, 0px)); }
@@ -688,9 +691,9 @@ ol.legal__itens { list-style: decimal; }
 .extrato { display: grid; gap: var(--esp-4); }
 .extrato__lista { display: grid; }
 .extrato__lista > li + li { border-top: var(--borda) solid var(--cor-linha); }
-.extrato__linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--esp-1) var(--esp-3); padding: var(--esp-3) 0; }
+.extrato__linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--esp-1) var(--esp-3); min-height: var(--alvo); padding: var(--esp-3) 0; color: var(--cor-texto); text-decoration: none; }
 .extrato__o-que { min-width: 0; overflow-wrap: anywhere; }
-.extrato__rota { color: var(--cor-texto); font-weight: var(--peso-medio); }
+.extrato__rota { font-weight: var(--peso-medio); text-decoration: underline; text-underline-offset: 0.2em; }
 .extrato__quando { grid-column: 1; color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 .extrato__quando--parado { color: var(--cor-alerta); }
 .extrato__valor { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-variant-numeric: tabular-nums; font-weight: var(--peso-forte); white-space: nowrap; }
@@ -909,11 +912,12 @@ ol.legal__itens { list-style: decimal; }
 .frete-l__porkm > .valor__moeda { font-size: var(--tam-detalhe); }
 .frete-l__rota { line-height: 1.2; font-size: var(--tam-corpo); font-weight: var(--peso-forte); overflow-wrap: anywhere; }
 /* A estrada ocupa no máximo 3/5 da linha: o resto é do km e do peso. Nunca é menor que o veículo em cima dela. */
-.frete-l__viagem { --escala: var(--estrada-escala-lista); display: flex; align-items: flex-end; gap: var(--esp-2); color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); line-height: var(--altura-titulo); font-variant-numeric: tabular-nums; }
+.frete-l__viagem { --escala: var(--estrada-escala-lista); display: flex; align-items: flex-end; gap: var(--esp-2); color: var(--cor-texto-secundario); line-height: var(--altura-titulo); font-variant-numeric: tabular-nums; }
 .frete-l__estrada { flex: none; position: relative; width: calc(var(--fatia) * 60%); min-width: fit-content; padding-bottom: var(--esp-1); }
 .frete-l__estrada::before { content: ""; position: absolute; inset: auto 0 0; height: var(--esp-1); background: var(--cor-asfalto); border-top: var(--borda) solid var(--cor-acostamento); }
 .frete-l__estrada::after { content: ""; position: absolute; inset: auto 0 1px; height: 2px; background: repeating-linear-gradient(90deg, var(--cor-faixa) 0 8px, transparent 8px 14px); }
 .frete-l__detalhes { display: grid; color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); line-height: 1.35; }
+.frete-l__quando { color: var(--cor-texto); }
 .frete-l__alerta { color: var(--cor-alerta); font-weight: var(--peso-forte); }
 .frete-l__exemplo { color: var(--cor-texto-secundario); font-weight: var(--peso-normal); }
 
@@ -1006,7 +1010,8 @@ ol.legal__itens { list-style: decimal; }
 .meus-m__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--esp-3); }
 .meus-m__cartao { display: grid; gap: var(--esp-3); padding: var(--esp-4); border-radius: var(--raio-cartao); background: var(--cor-superficie); box-shadow: var(--sombra-cartao), inset 0 0 0 var(--borda) var(--cor-linha); color: var(--cor-texto); text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { a.meus-m__cartao:hover .card-m__titulo, .meus-m__cartao a.card-m__titulo:hover { text-decoration: underline; } }
-.meus-m__cartao a.card-m__titulo { color: var(--cor-texto); text-decoration: none; }
+/* O nome abre o frete: a área de toque passa do texto, sem afastar as linhas em volta. */
+.meus-m__cartao a.card-m__titulo { display: flex; align-items: center; min-height: var(--alvo); margin-block: calc(var(--esp-3) * -1); color: var(--cor-texto); text-decoration: none; }
 .meus-m__situacao { color: var(--cor-info); font-weight: var(--peso-forte); }
 .meus-m__situacao--garantido { color: var(--cor-garantido); }
 .meus-m__propos { color: var(--cor-info); font-weight: var(--peso-forte); }
@@ -1084,6 +1089,7 @@ ol.legal__itens { list-style: decimal; }
 .perfil-m__par { display: grid; gap: var(--esp-3); }
 .perfil-m__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--esp-2); }
 .perfil-m__linha { display: flex; justify-content: space-between; align-items: center; gap: var(--esp-3); min-height: var(--alvo); }
+.perfil-m__linha > .perfil-m__ok, .perfil-m__linha > .perfil-m__pendente { flex: none; }
 .perfil-m__veiculo { display: grid; gap: var(--esp-2); padding: var(--esp-3); border-radius: var(--raio-controle); border: var(--borda) solid var(--cor-linha); }
 .perfil-m__acoes { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
 .perfil-m__completar { justify-self: start; color: var(--cor-info); }

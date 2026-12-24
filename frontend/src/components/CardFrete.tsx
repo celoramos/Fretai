@@ -29,7 +29,7 @@ export function CardFrete({ achado, maiorKm, perfil, referencia, naoLeva, meuVei
       <span className="frete-l__rota">{rotaCurta(frete)}</span>
       <EstradaCurta frete={frete} maiorKm={maiorKm} meuVeiculo={meuVeiculo} />
       <span className="frete-l__detalhes">
-        <span>{quando}. {tituloDoFrete(frete)}</span>
+        <span><span className="frete-l__quando">{quando}</span>. {tituloDoFrete(frete)}</span>
         {naoLeva ? <span className="frete-l__alerta">{exigenciaDoFrete(frete)}: {naoLeva}</span> : <OQueDecide frete={frete} perfil={perfil} />}
       </span>
     </>

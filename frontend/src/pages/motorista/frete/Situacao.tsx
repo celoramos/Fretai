@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { Contato, Endereco, EventoFrete, Frete, Pagamento } from '../../../api/tipos'
 import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
 import { BaseDaConta, ParadaDaEstadia } from '../../../components/ResumoEstadia'
-import { contratante, diaMes, maiuscula, reais, reaisCentavos } from '../../../formato'
+import { contratante, diaMes, maiuscula, reais, reaisCentavos, telefone as comMascara } from '../../../formato'
 import { Icone } from '../../../icones/Icone'
 import { linkMapa } from '../../../passo'
 import { recebimentos } from '../../../recebimentos'
@@ -90,11 +90,8 @@ function ParaOndeECom({ frete, contato, semBotao }: { frete: Frete; contato: Con
   return (
     <div className="frete-m__linhas">
       {frete.status === 'ACEITO' && <Onde titulo="Coleta" endereco={frete.coleta} />}
-      {frete.status !== 'ENTREGUE' && (
-        <Onde titulo="Entrega" endereco={frete.entrega}>
-          {frete.nomeDestinatario && <span>Quem recebe: {frete.nomeDestinatario}{frete.telefoneDestinatario && <>, <a href={`tel:${frete.telefoneDestinatario.replace(/\D/g, '')}`}>{frete.telefoneDestinatario}</a></>}</span>}
-        </Onde>
-      )}
+      {frete.status !== 'ENTREGUE' && <Onde titulo="Entrega" endereco={frete.entrega} />}
+      {frete.status !== 'ENTREGUE' && frete.nomeDestinatario && <QuemRecebe nome={frete.nomeDestinatario} telefone={frete.telefoneDestinatario} />}
       {contato && (
         <div className="frete-m__linha">
           <p><strong>{nome}</strong><span>Não combine pagamento fora do Fretaí.</span></p>
@@ -110,10 +107,24 @@ function ParaOndeECom({ frete, contato, semBotao }: { frete: Frete; contato: Con
   )
 }
 
-function Onde({ titulo, endereco, children }: { titulo: string; endereco: Endereco; children?: ReactNode }) {
+function QuemRecebe({ nome, telefone }: { nome: string; telefone: string | null }) {
   return (
     <div className="frete-m__linha">
-      <p><strong>{titulo}</strong><span>{endereco.enderecoCompleto ?? `${endereco.cidade}/${endereco.uf}`}</span>{children}</p>
+      <p><strong>Quem recebe</strong><span>{nome}</span>{telefone && <span>{comMascara(telefone)}</span>}</p>
+      {telefone && (
+        <a className="botao botao--secundario" href={`tel:${telefone.replace(/\D/g, '')}`} aria-label={`Ligar para ${nome}`}>
+          <Icone nome="telefone" />
+          Ligar
+        </a>
+      )}
+    </div>
+  )
+}
+
+function Onde({ titulo, endereco }: { titulo: string; endereco: Endereco }) {
+  return (
+    <div className="frete-m__linha">
+      <p><strong>{titulo}</strong><span>{endereco.enderecoCompleto ?? `${endereco.cidade}/${endereco.uf}`}</span></p>
       <a className="botao botao--secundario" href={linkMapa(endereco)} target="_blank" rel="noreferrer" aria-label={`Mapa: abrir a rota até a ${titulo.toLowerCase()}`}>
         <Icone nome="lugar" />
         Mapa

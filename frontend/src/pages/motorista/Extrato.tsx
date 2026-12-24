@@ -141,14 +141,14 @@ function Conteudo({ recebidos, aReceber }: { recebidos: Movimento[]; aReceber: M
 
 function Linha({ m }: { m: Movimento }) {
   return (
-    <li className="extrato__linha">
-      <span className="extrato__o-que">
-        {m.parcela} · <Link to={`/motorista/fretes/${m.freteId}`} className="extrato__rota">{m.rota}</Link>
-      </span>
-      <span className={m.parado ? 'extrato__quando extrato__quando--parado' : 'extrato__quando'}>
-        {m.quando ? dataCurta(m.quando) : m.condicao}
-      </span>
-      <span className="extrato__valor">R$&nbsp;{reaisCentavos(m.valor)}</span>
+    <li>
+      <Link to={`/motorista/fretes/${m.freteId}`} className="extrato__linha">
+        <span className="extrato__o-que">{m.parcela} · <span className="extrato__rota">{m.rota}</span></span>
+        <span className={m.parado ? 'extrato__quando extrato__quando--parado' : 'extrato__quando'}>
+          {m.quando ? dataCurta(m.quando) : m.condicao}
+        </span>
+        <span className="extrato__valor">R$&nbsp;{reaisCentavos(m.valor)}</span>
+      </Link>
     </li>
   )
 }
