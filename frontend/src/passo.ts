@@ -4,7 +4,7 @@
  */
 import type { Endereco, Frete, Pagamento } from './api/tipos'
 import { etapaDe } from './estrada.ts'
-import { diaMes, horaMinuto, reais, reaisCentavos } from './formato.ts'
+import { diaMes, horaMinuto, reais } from './formato.ts'
 import { recebimentos } from './recebimentos.ts'
 import { pixGarantido } from './situacao.ts'
 
@@ -24,8 +24,7 @@ interface Situacao {
   quem: string
 }
 
-/** Centavos só quando existem: arredondado, o total pago não bateria com as parcelas do extrato. */
-const brl = (v: number) => `R$ ${Number.isInteger(v) ? reais(v) : reaisCentavos(v)}`
+const brl = (v: number) => `R$ ${reais(v)}`
 
 export function passoDoMotorista(s: Situacao, agora: number): Passo {
   const etapa = etapaDe(s.frete.status, s.pagamento)

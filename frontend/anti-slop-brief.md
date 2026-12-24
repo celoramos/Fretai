@@ -98,7 +98,7 @@ O que ainda faltava, no mesmo desenho:
 Três decisões que valem para todas:
 
 - formulário preenchido pergunta antes de sair, por qualquer caminho (data router e <dialog>);
-- extrato e pagamentos mostram centavos, porque ali a soma tem de bater com as linhas; o resto do app continua com o valor redondo;
+- extrato e pagamentos mostram centavos, porque ali a soma tem de bater com as linhas; no resto do app os centavos aparecem só quando existem;
 - ação sem volta na API (verificar documento, decidir contestação) pede confirmação, e o botão diz o que move ("Liberar o saldo").
 
 ## O cliente pessoa física e a recusa de documento (2026-11-08)

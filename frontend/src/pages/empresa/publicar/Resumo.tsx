@@ -48,7 +48,7 @@ function Piso({ previa, marcados }: { previa: Previa; marcados: number }) {
   return (
     <div className="resumo__parte">
       <p className="resumo__nome">Piso ANTT{exemplo ? ', de exemplo' : ''}</p>
-      <Valor valor={piso} centavos={!Number.isInteger(piso)} />
+      <Valor valor={piso} />
       <p className="resumo__nota">{eixosDoPiso(eixos, marcados)}</p>
     </div>
   )
@@ -62,7 +62,7 @@ function SeuValor({ r, previa, feriado }: { r: Rascunho; previa: Previa | null; 
   return (
     <div className="resumo__parte">
       <p className="resumo__nome">Seu valor</p>
-      <Valor valor={valor} centavos={!Number.isInteger(valor)} />
+      <Valor valor={valor} />
       {diferenca && <p className={diferenca.abaixo ? 'resumo__nota resumo__nota--abaixo' : 'resumo__nota'}>{diferenca.texto}</p>}
     </div>
   )

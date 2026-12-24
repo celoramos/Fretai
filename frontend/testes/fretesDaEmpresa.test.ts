@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Frete, StatusFrete } from '../src/api/tipos.ts'
-import { emGrupos, pendenciaDe, pendencias } from '../src/fretesDaEmpresa.ts'
+import { emGrupos, pendenciaDe, pendencias, valorDe } from '../src/fretesDaEmpresa.ts'
 
 const frete = (id: string, status: StatusFrete) => ({ id, status, coleta: { cidade: 'Campinas', uf: 'SP' }, entrega: { cidade: 'Santos', uf: 'SP' } }) as Frete
 const TODOS: StatusFrete[] = ['PUBLICADO', 'PROPOSTA_ENVIADA', 'ACEITO', 'EM_TRANSITO', 'ENTREGUE', 'PAGO', 'CANCELADO']
@@ -20,6 +20,13 @@ describe('o que está parado esperando a empresa', () => {
   it('do mais urgente para o menos: Pix, propostas, entrega; e, no mesmo tipo, na ordem da lista', () => {
     const lista = [frete('e', 'ENTREGUE'), frete('p1', 'PROPOSTA_ENVIADA'), frete('x', 'ACEITO'), frete('p2', 'PROPOSTA_ENVIADA'), frete('n', 'PAGO')]
     assert.deepEqual(pendencias(lista, new Set(['x'])).map((p) => p.frete.id), ['x', 'p1', 'p2', 'e'])
+  })
+})
+
+describe('o valor na lista', () => {
+  it('é o fechado, com os centavos do adicional de feriado', () => {
+    assert.equal(valorDe({ ...frete('a', 'ACEITO'), valor: 2250, valorTotal: 2553.75, valorAcordado: 2553.75 }), 'R$ 2.553,75')
+    assert.equal(valorDe({ ...frete('b', 'PUBLICADO'), valor: 2250, valorTotal: 2250 }), 'R$ 2.250')
   })
 })
 

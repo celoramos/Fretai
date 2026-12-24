@@ -25,6 +25,7 @@ describe('comparar as propostas de um frete', () => {
   it('o adicional de feriado faz parte da oferta', () => {
     const feriado = { ...deEmpresa, valor: 1000, valorTotal: 1200 } as Frete
     assert.equal(compararPropostas(feriado, [proposta('a', 1200)], {})[0].diferenca, 'igual à sua oferta')
+    assert.equal(compararPropostas({ ...feriado, valorTotal: 1135.5 } as Frete, [proposta('a', 1135)], {})[0].diferenca, 'R$ 0,50 a menos')
   })
 
   it('num frete a combinar não há oferta para comparar', () => {

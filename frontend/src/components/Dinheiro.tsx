@@ -1,8 +1,8 @@
 import type { Preco } from '../api/tipos'
 import { reais, reaisCentavos } from '../formato'
 
-/** Valor em destaque: "R$" menor e mais claro que o número (briefing, seção 4). Centavos só onde a conta
- *  tem de fechar com as linhas de baixo (extrato); no resto o valor redondo lê mais rápido. */
+/** Valor em destaque: "R$" menor e mais claro que o número (briefing, seção 4). Os centavos
+ *  aparecem quando existem; centavos força os dois, onde a conta fecha com as linhas de baixo (extrato). */
 export function Valor({ valor, tamanho = 'normal', centavos = false }: { valor: number; tamanho?: 'normal' | 'grande'; centavos?: boolean }) {
   return (
     <span className={`valor valor--${tamanho}`}>

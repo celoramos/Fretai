@@ -2,7 +2,7 @@
  * O resumo do frete antes de publicar: o que perguntar à API enquanto a empresa preenche, e como dizer o valor
  * dela perto do piso da ANTT. As contas (distância, eixos, piso) são da API, as mesmas do frete publicado.
  */
-import { reais, reaisCentavos, TIPOS_CAMINHAO } from './formato.ts'
+import { reais, TIPOS_CAMINHAO } from './formato.ts'
 import type { Ponta } from './ponta'
 
 /** Distância e piso vêm nulos quando o mapa não acha um dos CEPs. */
@@ -37,7 +37,7 @@ export function diferencaDoPiso({ valor, piso, exemplo, feriado }: { valor: numb
   const centavos = Math.round((valor - piso) * 100)
   if (centavos === 0) return { texto: 'Igual ao piso', abaixo: false }
   const falta = Math.abs(centavos) / 100
-  const quanto = `R$\u00a0${Number.isInteger(falta) ? reais(falta) : reaisCentavos(falta)}`
+  const quanto = `R$\u00a0${reais(falta)}`
   if (centavos > 0) return { texto: `${quanto} acima do piso`, abaixo: false }
   // Em feriado a API soma o adicional ao valor antes de comparar: daqui não dá para dizer que não passa.
   if (feriado) return { texto: `${quanto} abaixo do piso, antes do adicional de feriado`, abaixo: false }

@@ -24,8 +24,13 @@ export function iniciais(nome: string | null | undefined) {
   return (partes[0][0] + ultima).toUpperCase()
 }
 
-/** Só o número; o "R$" é desenhado à parte, menor e mais claro (briefing, seção 4). */
-export const reais = (v: number) => brl.format(v)
+/** Só o número; o "R$" é desenhado à parte, menor e mais claro (briefing, seção 4). Os centavos aparecem
+ *  quando existem: com o adicional de feriado o total quase sempre tem, e é por ele que o frete fecha. */
+export function reais(v: number) {
+  const centavos = Math.round(v * 100)
+  return (centavos % 100 === 0 ? brl : brlCentavos).format(centavos / 100)
+}
+/** Com os dois centavos sempre: só onde a conta tem de fechar com as linhas de baixo. */
 export const reaisCentavos = (v: number) => brlCentavos.format(v)
 export const quilometros = (v: number) => `${km.format(v)}\u00a0km`
 export const porKm = (valor: number, distancia: number) => brlCentavos.format(valor / distancia)

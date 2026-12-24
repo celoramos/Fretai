@@ -138,7 +138,7 @@ function ParteDoDinheiro({ parte: p }: { parte: Parte }) {
     <div className="estrada__parte">
       <dt>{p.nome}</dt>
       <dd>
-        <Valor valor={p.valor} centavos={!Number.isInteger(p.valor)} />
+        <Valor valor={p.valor} />
         <span className={`estrada__situacao estrada__situacao--${p.tom}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONES[p.icone]} /></svg>{p.texto}</span>
       </dd>
     </div>

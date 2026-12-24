@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { contar, faixaDoPeso, iniciais, lerReais, linkDeLigacao, suportaPeso, telefone } from '../src/formato.ts'
+import { contar, faixaDoPeso, iniciais, lerReais, linkDeLigacao, reais, suportaPeso, telefone } from '../src/formato.ts'
 
 describe('contar: o número com a palavra no singular ou no plural', () => {
   it('um é singular: "1 frete", nunca "1 fretes"', () => {
@@ -12,6 +12,25 @@ describe('contar: o número com a palavra no singular ou no plural', () => {
     assert.equal(contar(0, 'frete', 'fretes'), '0 fretes')
     assert.equal(contar(2, 'frete', 'fretes'), '2 fretes')
     assert.equal(contar(132, 'frete', 'fretes'), '132 fretes')
+  })
+})
+
+describe('reais: os centavos aparecem quando existem', () => {
+  it('valor inteiro continua sem ",00"', () => {
+    assert.equal(reais(2250), '2.250')
+    assert.equal(reais(0), '0')
+  })
+
+  it('valor quebrado mostra os dois centavos: é por ele que o frete fecha', () => {
+    assert.equal(reais(2553.75), '2.553,75')
+    assert.equal(reais(1702.5), '1.702,50')
+    assert.equal(reais(0.05), '0,05')
+  })
+
+  it('a sobra de conta com vírgula, menor que um centavo, não vira ",00"', () => {
+    assert.equal(reais(999.9999999), '1.000')
+    assert.equal(reais(1000.0000001), '1.000')
+    assert.equal(reais(1.1 + 2.2), '3,30')
   })
 })
 

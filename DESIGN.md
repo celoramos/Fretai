@@ -203,7 +203,7 @@ A paleta é neutra e quente, com uma única cor de assinatura (a faixa amarela) 
 
 **The Sol Rule.** No app do motorista nada fica abaixo de 14 px, nem o "R$" ao lado do número, e todo toque tem pelo menos 48 px. Telefone e linha de lista são botão ou linha inteira, nunca um link no meio do texto.
 
-**The Centavo Rule.** Extrato e pagamentos mostram centavos, porque a soma tem de bater com as linhas. No resto do app o valor aparece redondo.
+**The Centavo Rule.** Extrato e pagamentos mostram centavos, porque a soma tem de bater com as linhas. No resto do app os centavos aparecem só quando existem: R$ 2.250, mas R$ 2.553,75. Arredondar o total faria o botão prometer um valor e o frete fechar por outro. Só estimativa ("Sobra ≈") arredonda.
 
 ## Layout
 

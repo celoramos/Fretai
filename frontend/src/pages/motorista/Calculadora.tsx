@@ -7,7 +7,7 @@ import { Valor } from '../../components/Dinheiro'
 import { Aviso, Campo } from '../../components/ui'
 import { calcularViagem, pedidoDoPiso } from '../../calculo'
 import { guardarCustos, lerCustos, numero } from '../../custosDoMotorista'
-import { CARGAS_ANTT, carga, reais, reaisCentavos } from '../../formato'
+import { CARGAS_ANTT, carga, quilometros, reais, reaisCentavos } from '../../formato'
 import { useComputador } from '../../largura'
 import { useTitulo } from '../../useTitulo'
 
@@ -72,7 +72,7 @@ export function Calculadora() {
           {conta ? (
             <>
               <dl className="pedido__resumo">
-                <div><dt>Diesel ({reais(kmTotal)} km)</dt><dd>R$ {reaisCentavos(conta.diesel)}</dd></div>
+                <div><dt>Diesel ({quilometros(kmTotal)})</dt><dd>R$ {reaisCentavos(conta.diesel)}</dd></div>
                 <div><dt>Pedágio e outros</dt><dd>R$ {reaisCentavos(conta.pedagioEOutros)}</dd></div>
                 <div><dt>Custo da viagem</dt><dd>R$ {reaisCentavos(conta.custo)}</dd></div>
               </dl>
