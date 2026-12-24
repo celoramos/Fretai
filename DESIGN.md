@@ -196,10 +196,12 @@ A paleta é neutra e quente, com uma única cor de assinatura (a faixa amarela) 
 - **Title small** (700, 1.125rem → 1.375rem, 1.1): H3, cidade da rota no cartão e número de campo de valor. No celular, também a cidade e o valor da estrada, que sobem para Headline a partir de 900 px.
 - **Body** (400, 1rem, 1.45): todo texto corrido.
 - **Label** (500, 0.875rem): rótulo de campo, detalhe, chip de piso, selo.
-- **Caption** (400, 0.75rem): nota de apoio e km em miniatura.
+- **Caption** (400, 0.75rem): nota de apoio e km em miniatura. No app do motorista sobe para 0.875rem.
 
 ### Named Rules
 **The Placa Rule.** Cidade, valor e título usam Barlow Semi Condensed em 700. Valor em dinheiro usa sempre `tabular-nums`, e o "R$" fica em 55% do tamanho do número, na tinta secundária, para ler como unidade.
+
+**The Sol Rule.** No app do motorista nada fica abaixo de 14 px, nem o "R$" ao lado do número, e todo toque tem pelo menos 48 px. Telefone e linha de lista são botão ou linha inteira, nunca um link no meio do texto.
 
 **The Centavo Rule.** Extrato e pagamentos mostram centavos, porque a soma tem de bater com as linhas. No resto do app o valor aparece redondo.
 
@@ -282,6 +284,9 @@ A cena fala antes do texto. Sem o Pix, o caminhão fica fora do quadro. Com o Pi
 O asfalto é escuro nos dois temas, então o texto sobre ele usa sempre as cores do tema escuro (`--asfalto-*`), com contraste de no mínimo 5,70.
 
 Animação: quando a etapa muda, o caminhão anda até o lugar novo em 600 ms, as rodas giram e a faixa acende junto. Uma vez, e só quando muda.
+
+### Ícones
+Um conjunto só, em `src/icones`: Tabler (MIT), numa caixa de 24, traço de 1,6 px que não muda com o tamanho e a cor do texto em volta. Vêm sempre com rótulo ou `aria-label`. Ícone novo entra em `tracos.ts`; tela nenhuma desenha `<svg>` solto. A marca, o G do Google, a frota e a estrada são desenho, não ícone.
 
 ### A frota
 Doze veículos (de utilitário a rodotrem) e nove carrocerias, em perfil técnico (`src/frota`): medidas em decímetros, na mesma escala entre si, eixos e proporção do veículo real, frente para a direita. É dado puro, com teste para cada combinação. As cores são da paleta (`--frota-*`) e mudam com o tema. O desenho nunca é a única fonte: o nome do veículo está sempre escrito.
