@@ -200,7 +200,8 @@ function BlocoQuem({ frete, perfil, quem }: { frete: Frete; perfil: PerfilEmpres
       <h2 id="t-quem">{frete.cliente ? 'Cliente' : frete.publicadoPorAgenciador ? 'Agenciador' : 'Empresa'}</h2>
       {frete.cliente
         ? <p>{abreviado(frete.cliente.nome)} · pessoa física</p>
-        : <Reputacao nome={frete.empresa?.razaoSocial ?? quem.nome} perfil={perfil ?? undefined} />}
+        : <Reputacao nome={quem.nome} perfil={perfil ?? undefined} />}
+      {frete.empresa && frete.empresa.razaoSocial !== quem.nome && <p className="frete-c__texto--menor">Razão social: {frete.empresa.razaoSocial}</p>}
       {perfil && <p className="frete-c__texto--menor">Na plataforma desde {new Date(perfil.naPlataformaDesde).getFullYear()} · {contar(perfil.fretesConcluidos, 'frete concluído', 'fretes concluídos')}</p>}
     </section>
   )
