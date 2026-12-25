@@ -17,13 +17,13 @@ jobs:
     name: Backend (Java 21)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-      # O repositório só tem o mvnw.cmd; o runner já traz o Maven 3.9.
+      # O runner já traz o Maven 3.9, então o wrapper não é preciso aqui.
       # Aqui há Docker, então os testes do PostGIS (Testcontainers), pulados no Windows, rodam.
       - run: mvn -B verify
 
@@ -34,8 +34,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           # O npm test roda .ts direto no node --test, o que pede Node 22.18 ou mais novo.
           node-version: "24"
@@ -55,8 +55,8 @@ jobs:
       run:
         working-directory: servicos/rosto
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           # Mesma versão da imagem (python:3.12-slim).
           python-version: "3.12"
@@ -69,6 +69,6 @@ jobs:
     name: Serviço de rosto (imagem Docker)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # O build carrega o Motor e baixa os pesos do uniface: confere que as versões fixadas existem e sobem.
       - run: docker build -t fretai-rosto servicos/rosto

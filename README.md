@@ -115,7 +115,7 @@ Outros números de negócio ficam em `application.yml`, como o raio do canhoto, 
 
 ## Arquitetura
 
-Um único serviço Spring Boot (Java 21, Spring Boot 4.1), dividido em módulos por assunto. Cada módulo tem as mesmas quatro camadas, e o `ArquiteturaTest` (ArchUnit) confere a cada build que nenhuma camada invade a outra e que não há ciclo entre módulos.
+Um único serviço Spring Boot (Java 21, Spring Boot 4.2), dividido em módulos por assunto. Cada módulo tem as mesmas quatro camadas, e o `ArquiteturaTest` (ArchUnit) confere a cada build que nenhuma camada invade a outra e que não há ciclo entre módulos.
 
 ```mermaid
 flowchart LR
