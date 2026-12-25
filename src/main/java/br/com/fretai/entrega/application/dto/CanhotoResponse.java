@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * @param fotoUrl e {@code assinaturaUrl}: links temporários (somem em minutos)
- * @param localConferido false quando o destino do frete não tinha coordenadas para comparar com o GPS
+ * @param localConferido false quando o mapa não achou o número do endereço de entrega para comparar com o GPS
  */
 public record CanhotoResponse(UUID id, UUID freteId, String nomeRecebedor, double latitude, double longitude,
                               BigDecimal distanciaDestinoKm, boolean localConferido, Instant registradoEm,

@@ -73,7 +73,8 @@ public class PreparacaoFrete {
     public void completar(Frete frete, LocalDate dataColeta) {
         Optional<Coordenadas> origem = frete.getPontoColeta().getCoordenadas();
         Optional<Coordenadas> destino = frete.getPontoEntrega().getCoordenadas();
-        if (origem.isPresent() && destino.isPresent()) {
+        if (origem.isPresent() && destino.isPresent()
+                && origem.get().medeAte(destino.get(), frete.dentroDaMesmaCidade())) {
             frete.registrarRota(rotaGateway.calcular(origem.get(), destino.get()));
         }
         // Se o serviço de feriados cair, o pedido falha (503): melhor que publicar o frete com o preço errado.

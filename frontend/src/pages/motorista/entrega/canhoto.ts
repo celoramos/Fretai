@@ -2,23 +2,20 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { api, comoProblema, MODO_DEMO } from '../../../api/cliente'
 import type { Canhoto, Frete, Problema } from '../../../api/tipos'
 import { prepararFoto } from '../../../foto'
-import { distanciaKm, posicaoAtual } from '../../../geo'
+import { distanciaKm, longeDaEntrega, posicaoAtual } from '../../../geo'
 import { apagarRascunho, guardarRascunho } from '../../../rascunhoDaEntrega'
 
 /* O estado do canhoto fora do desenho: a foto, o GPS, o rascunho no aparelho, o que falta e o envio. */
 
-/** O mesmo limite da API (fretai.entrega.raio-maximo-km): o canhoto vale a até 500 m da entrega. */
-const RAIO_MAXIMO_KM = 0.5
-
 export type Local =
   | { fase: 'buscando' }
   | { fase: 'erro'; texto: string }
-  | { fase: 'pronto'; lat: number; lng: number; distanciaKm: number | null; simulado: boolean }
+  | { fase: 'pronto'; lat: number; lng: number; distanciaKm: number | null; margemKm: number; simulado: boolean }
 
-type Ponto = { lat: number; lng: number }
+type Destino = { lat: number; lng: number; margemKm: number }
 
-export const destinoDe = (frete: Frete): Ponto | null => (frete.entrega.latitude != null && frete.entrega.longitude != null
-  ? { lat: frete.entrega.latitude, lng: frete.entrega.longitude } : null)
+export const destinoDe = (frete: Frete): Destino | null => (frete.entrega.latitude != null && frete.entrega.longitude != null
+  ? { lat: frete.entrega.latitude, lng: frete.entrega.longitude, margemKm: frete.entrega.margemKm ?? 0 } : null)
 
 /** A foto da carga entregue, já preparada para o envio. */
 export function useFotoDaEntrega(inicial: Blob | null, setProblema: (p: Problema | null) => void) {
@@ -66,7 +63,7 @@ export function useRascunho({ freteId, usuarioId, nome, foto, assinatura, termin
 }
 
 /** O GPS na hora da entrega e a distância até o endereço de entrega. */
-export function useLocalDaEntrega(destino: Ponto | null) {
+export function useLocalDaEntrega(destino: Destino | null) {
   const [local, setLocal] = useState<Local | null>(null)
 
   function registrarLocal() {
@@ -75,7 +72,7 @@ export function useLocalDaEntrega(destino: Ponto | null) {
       .then((p) => {
         // Na demonstração ninguém está no destino de verdade: com o GPS liberado, a posição vira uns 80 m da entrega.
         const aqui = MODO_DEMO && destino ? { lat: destino.lat + 0.00072, lng: destino.lng } : p
-        setLocal({ fase: 'pronto', lat: aqui.lat, lng: aqui.lng, distanciaKm: destino ? distanciaKm(aqui, destino) : null, simulado: MODO_DEMO })
+        setLocal({ fase: 'pronto', lat: aqui.lat, lng: aqui.lng, distanciaKm: destino ? distanciaKm(aqui, destino) : null, margemKm: destino?.margemKm ?? 0, simulado: MODO_DEMO })
       })
       .catch((e: Error) => setLocal({ fase: 'erro', texto: e.message }))
   }
@@ -83,15 +80,15 @@ export function useLocalDaEntrega(destino: Ponto | null) {
   return { local, registrarLocal }
 }
 
-/** O que ainda falta para enviar, na ordem da tela. Longe: o GPS ficou fora dos 500 m. */
+/** O que ainda falta para enviar, na ordem da tela. Longe: o GPS ficou fora do limite da API. */
 export function oQueFalta({ foto, nome, assinatura, local }: { foto: Blob | null; nome: string; assinatura: Blob | null; local: Local | null }) {
-  const longe = local?.fase === 'pronto' && local.distanciaKm != null && local.distanciaKm > RAIO_MAXIMO_KM
+  const longe = local?.fase === 'pronto' && longeDaEntrega(local.distanciaKm, local.margemKm)
   const falta = [
     !foto && 'a foto',
     !nome.trim() && 'o nome de quem recebe',
     !assinatura && 'a assinatura',
     local?.fase !== 'pronto' && 'a localização',
-    longe && 'chegar a 500 m da entrega',
+    longe && (local.margemKm > 0 ? 'chegar mais perto da entrega' : 'chegar a 500 m da entrega'),
   ].filter((x): x is string => Boolean(x))
   return { longe, falta }
 }

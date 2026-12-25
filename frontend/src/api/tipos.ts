@@ -45,6 +45,8 @@ export interface Endereco {
   enderecoCompleto: string | null
   latitude: number | null
   longitude: number | null
+  /** Quantos km o ponto pode estar longe do endereço de verdade: 0 quando o mapa achou o número. */
+  margemKm?: number | null
 }
 
 /** Utilitário, van ou caminhão. Os dados de caminhão (tipo, carroceria, eixos) só o frete de empresa exige. */
@@ -383,7 +385,7 @@ export interface Canhoto {
   latitude: number
   longitude: number
   distanciaDestinoKm: number | null
-  /** false quando o destino não tinha coordenadas para comparar com o GPS. */
+  /** false quando o mapa não achou o número do endereço de entrega para comparar com o GPS. */
   localConferido: boolean
   registradoEm: string
   contestacaoAte: string

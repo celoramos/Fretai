@@ -64,7 +64,7 @@ const CHAMADA: Record<Publico, { titulo: string; texto: string; acao: string }> 
 const ETAPAS = [
   { marco: 'km 0', titulo: 'Aceite', texto: 'A empresa paga o frete inteiro por Pix. O dinheiro fica guardado, fora do alcance dela.' },
   { marco: 'saída', titulo: 'Adiantamento', texto: 'Quando você sai com a carga, a parte combinada de adiantamento cai na sua conta.' },
-  { marco: 'entrega', titulo: 'Saldo', texto: 'Na entrega você registra o canhoto: foto, assinatura na tela e GPS a até 500 m do destino. Passado o prazo de contestação, o saldo cai.' },
+  { marco: 'entrega', titulo: 'Saldo', texto: 'Na entrega você registra o canhoto: foto, assinatura na tela e GPS perto do destino. Passado o prazo de contestação, o saldo cai.' },
 ]
 
 const PERGUNTAS = [

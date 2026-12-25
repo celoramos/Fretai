@@ -451,7 +451,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
         <li><h3>Cadastre o caminhão, os documentos e o Pix</h3><p class="apoio">Placa, tipo e carroceria, para você só receber frete que o seu caminhão leva. Para frete de empresa, também CRLV, RNTRC e os seguros obrigatórios.</p></li>
         <li><h3>Aceite o valor ou mande a sua proposta</h3><p class="apoio">O preço é negociável dos dois lados. Quando a empresa aceita, ela paga o frete inteiro por Pix.</p></li>
         <li><h3>Saia com a carga</h3><p class="apoio">O adiantamento combinado cai na sua conta.</p></li>
-        <li><h3>Registre o canhoto</h3><p class="apoio">Foto, assinatura de quem recebeu na tela do celular e GPS a até 500 m do destino. Passado o prazo de contestação, o saldo cai.</p></li>
+        <li><h3>Registre o canhoto</h3><p class="apoio">Foto, assinatura de quem recebeu na tela do celular e GPS perto do destino. Passado o prazo de contestação, o saldo cai.</p></li>
       </ol>
     </div>
 
@@ -661,7 +661,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <dd>Para avisar quando sai um frete perto de você.</dd></div>
     <div>
     <dt>No canhoto: foto, assinatura, nome de quem recebeu e o GPS</dt>
-    <dd>Para provar que a carga chegou ao destino (a até 500 m do endereço) e liberar o saldo do motorista. Base: execução do contrato e exercício de direitos.</dd></div>
+    <dd>Para provar que a carga chegou ao destino (a até 500 m do endereço; se o mapa não tem o número dele, a margem é maior) e liberar o saldo do motorista. Base: execução do contrato e exercício de direitos.</dd></div>
     <div>
     <dt>Quem abriu cada documento, quando e de qual endereço de internet (IP)</dt>
     <dd>Para saber quem viu CNH, CRLV, comprovantes e as fotos do cadastro facial, e investigar acesso indevido. Base: legítimo interesse e segurança.</dd></div>
@@ -728,7 +728,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <ol>
     <li>No aceite, a empresa paga o frete por Pix. O dinheiro fica guardado, e o motorista vê que está garantido antes de carregar.</li>
     <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
-    <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino.</li>
+    <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino. Se o mapa não tem o número do endereço, a margem é maior.</li>
     <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li></ol>
     <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
     <p class="falta-dado"><strong>Falta preencher:</strong> se o Fretaí cobra alguma taxa, de quem e quanto. Esta página não está completa sem isso.</p></section>
@@ -1150,7 +1150,7 @@ const DUVIDAS = [
   ['Documentos', 'Quem vê a CNH e o CRLV do motorista?', 'Quem contratou aquele motorista naquele frete, por um link que expira, e o suporte do Fretaí, que confere os documentos. Fica registrado quem abriu e quando.'],
   ['Documentos', 'Por que pedem uma selfie?', 'Para saber que quem dirige é o dono da conta. A selfie é comparada com a foto da CNH, e uma pessoa confere. Depois da decisão, a selfie é apagada.'],
   ['Documentos', 'O que o motorista precisa para levar frete de empresa?', 'Rosto conferido, CNH, CRLV e RNTRC em dia, os seguros RCTR-C, RC-DC e RC-V valendo e uma chave Pix. O app mostra o que falta em cada um. Para mudança de pessoa física em veículo menor, bastam o rosto conferido e nenhum documento vencido.'],
-  ['Entrega', 'Como o motorista prova que entregou?', 'Com o canhoto no celular: foto, nome e assinatura de quem recebeu e GPS a até 500 m do endereço.'],
+  ['Entrega', 'Como o motorista prova que entregou?', 'Com o canhoto no celular: foto, nome e assinatura de quem recebeu e GPS a até 500 m do endereço, ou perto dele quando o mapa não tem o número.'],
   ['Entrega', 'E se quem recebeu discordar da entrega?', 'Quem contratou contesta no app. Também vai um código por WhatsApp, que vale sem criar conta: em frete de pessoa física, para quem recebeu; em frete de empresa, para a empresa. O saldo fica parado até a análise.'],
   ['Entrega', 'Tem conversa dentro do app?', 'Não. Depois que o frete fecha, cada lado recebe um botão para chamar o outro no WhatsApp. O telefone só aparece nessa hora.'],
 ]

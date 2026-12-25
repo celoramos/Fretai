@@ -3,13 +3,16 @@ package br.com.fretai.endereco.infra;
 import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.endereco.domain.Endereco;
 import br.com.fretai.endereco.domain.GeocodificacaoGateway;
+import br.com.fretai.endereco.domain.PrecisaoDoPonto;
 import br.com.fretai.shared.infra.RestClients;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +38,10 @@ class NominatimClient implements GeocodificacaoGateway {
 
     private static final Logger log = LoggerFactory.getLogger(NominatimClient.class);
 
+    /** place_rank do Nominatim: de 30 em diante é casa, prédio ou comércio; 26 é a rua; 16, a cidade. */
+    private static final int RANK_DO_NUMERO = 30;
+    private static final Set<String> RODOVIAS = Set.of("motorway", "trunk");
+
     private final RestClient restClient;
     private final Duration intervaloMinimo;
     private Instant ultimaChamada = Instant.EPOCH;
@@ -55,18 +62,19 @@ class NominatimClient implements GeocodificacaoGateway {
     public Optional<Coordenadas> localizar(Endereco endereco, String numero) {
         try {
             // Primeiro pelo endereço completo; se o OSM não conhecer a rua, fica o centro da cidade,
-            // que ainda serve para estimar a distância de um frete entre cidades.
+            // que ainda serve para estimar a distância de um frete entre cidades. A precisão vai junto: é ela que
+            // impede de cobrar do motorista estar num ponto que não é o endereço.
             Optional<Coordenadas> ponto = temTexto(endereco.logradouro())
-                    ? consultar(endereco, rua(endereco.logradouro(), numero))
+                    ? consultar(endereco, rua(endereco.logradouro(), numero), temTexto(numero))
                     : Optional.empty();
-            return ponto.isPresent() ? ponto : consultar(endereco, null);
+            return ponto.isPresent() ? ponto : consultar(endereco, null, false);
         } catch (RestClientException | IllegalArgumentException e) {
             log.warn("Não foi possível geocodificar {}/{}: {}", endereco.localidade(), endereco.uf(), e.getMessage());
             return Optional.empty();
         }
     }
 
-    private Optional<Coordenadas> consultar(Endereco endereco, String rua) {
+    private Optional<Coordenadas> consultar(Endereco endereco, String rua, boolean comNumero) {
         respeitarLimiteDeUso();
         List<Resultado> resultados = restClient.get()
                 .uri(uri -> montarBusca(uri, endereco, rua))
@@ -78,7 +86,8 @@ class NominatimClient implements GeocodificacaoGateway {
             return Optional.empty();
         }
         Resultado primeiro = resultados.getFirst();
-        return Optional.of(new Coordenadas(Double.parseDouble(primeiro.lat()), Double.parseDouble(primeiro.lon())));
+        return Optional.of(new Coordenadas(Double.parseDouble(primeiro.lat()), Double.parseDouble(primeiro.lon()),
+                rua == null ? PrecisaoDoPonto.CIDADE : primeiro.precisao(comNumero)));
     }
 
     private static URI montarBusca(UriBuilder uri, Endereco endereco, String rua) {
@@ -119,6 +128,14 @@ class NominatimClient implements GeocodificacaoGateway {
 
     /** O Nominatim devolve latitude e longitude como texto. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Resultado(String lat, String lon) {
+    record Resultado(String lat, String lon, @JsonProperty("place_rank") int rank, String type) {
+
+        /** Do resultado de uma busca pela rua. */
+        PrecisaoDoPonto precisao(boolean comNumero) {
+            if (comNumero && rank >= RANK_DO_NUMERO) {
+                return PrecisaoDoPonto.NUMERO;
+            }
+            return type != null && RODOVIAS.contains(type) ? PrecisaoDoPonto.CIDADE : PrecisaoDoPonto.RUA;
+        }
     }
 }

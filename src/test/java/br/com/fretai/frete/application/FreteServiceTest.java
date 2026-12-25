@@ -5,6 +5,7 @@ import br.com.fretai.calendario.application.dto.VerificacaoDataResponse;
 import br.com.fretai.endereco.domain.CepNaoEncontradoException;
 import br.com.fretai.endereco.domain.Endereco;
 import br.com.fretai.endereco.domain.Coordenadas;
+import br.com.fretai.endereco.domain.PrecisaoDoPonto;
 import br.com.fretai.endereco.domain.EnderecoGateway;
 import br.com.fretai.endereco.domain.GeocodificacaoGateway;
 import br.com.fretai.frete.application.dto.EnderecoRequest;
@@ -181,6 +182,24 @@ class FreteServiceTest {
         assertFalse(resposta.distanciaEstimada());
         assertEquals(-23.5503898, resposta.coleta().latitude());
         assertEquals(-43.1756, resposta.entrega().longitude());
+    }
+
+    @Test
+    @DisplayName("Na mesma cidade, com o mapa achando só o centro dela → sem distância, em vez de uma inventada")
+    void mesmaCidadeSoOCentro() {
+        diaComum();
+        when(clienteRepository.findById(clienteId)).thenReturn(Optional.of(cliente));
+        when(enderecoGateway.buscarPorCep(anyString())).thenReturn(Fixtures.enderecoSaoPaulo());
+        when(geocodificacaoGateway.localizar(any(), eq("100"))).thenReturn(Optional.of(new Coordenadas(-23.5503898, -46.633081)));
+        when(geocodificacaoGateway.localizar(any(), eq("50"))).thenReturn(Optional.of(
+                new Coordenadas(-23.5505, -46.6333, PrecisaoDoPonto.CIDADE)));
+        when(freteRepository.save(any(Frete.class))).thenAnswer(i -> i.getArgument(0));
+
+        FreteResponse resposta = freteService.solicitar(pedido("01001000", "20040002"));
+
+        assertNull(resposta.distanciaKm());
+        assertEquals(100.0, resposta.entrega().margemKm(), "a tela do canhoto usa a mesma folga");
+        verifyNoInteractions(rotaGateway);
     }
 
     @Test

@@ -425,6 +425,11 @@ public class Frete {
         }
     }
 
+    public boolean dentroDaMesmaCidade() {
+        return Objects.equals(pontoColeta.getCidade(), pontoEntrega.getCidade())
+                && Objects.equals(pontoColeta.getUf(), pontoEntrega.getUf());
+    }
+
     /** A distância entra na formação do preço, então só pode mudar antes de um motorista aceitar. */
     public void registrarRota(Rota rota) {
         Objects.requireNonNull(rota, "Rota não pode ser nula.");
@@ -560,11 +565,12 @@ public class Frete {
             return;
         }
         double km = alvo.distanciaLinhaRetaKm(ondeEstava);
-        if (km > raioMaximoKm) {
+        double limiteKm = raioMaximoKm + alvo.precisao().margemKm();
+        if (km > limiteKm) {
             NumberFormat f = NumberFormat.getNumberInstance(Locale.of("pt", "BR"));
             f.setMaximumFractionDigits(1);
             throw new RegraNegocioException("Você está a " + f.format(km) + " km do endereço de " + onde
-                    + ". A chegada vale a até " + f.format(raioMaximoKm) + " km dele.");
+                    + ". A chegada vale a até " + f.format(limiteKm) + " km dele.");
         }
     }
 
