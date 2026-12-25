@@ -2,9 +2,10 @@ import { motion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api } from '../api/cliente'
-import type { Frete, FreteEncontrado, Pagina } from '../api/tipos'
+import type { Coeficiente, Frete, FreteEncontrado, Pagina } from '../api/tipos'
 import { useRecurso } from '../api/useRecurso'
 import { lista } from '../movimento'
+import { comPisoDoVeiculo } from '../piso'
 import { CardFrete } from './CardFrete'
 import { ErroCarga, Esqueleto } from './ui'
 
@@ -20,6 +21,8 @@ export function FretesDeVolta({ frete }: { frete: Frete }) {
     () => api<Pagina<FreteEncontrado>>('GET', `/api/fretes/${frete.id}/retorno?size=${QUANTOS}`),
     [frete.id],
   )
+  const [tabela] = useRecurso(() => api<Coeficiente[]>('GET', '/api/piso-antt').catch(() => null), [])
+  const comPiso = (f: Frete) => comPisoDoVeiculo(f, frete.veiculo, tabela.fase === 'pronto' ? tabela.dados : null)
   const secao = useRef<HTMLElement>(null)
   const { hash } = useLocation()
 
@@ -46,7 +49,7 @@ export function FretesDeVolta({ frete }: { frete: Frete }) {
       {estado.fase === 'pronto' && estado.dados.content.length > 0 && (
         <motion.div className="busca-m__lista" variants={lista} initial="oculta" animate="visivel">
           {estado.dados.content.slice(0, QUANTOS).map((a, _i, todos) => (
-            <CardFrete key={a.frete.id} achado={a} referencia={frete.entrega.cidade} maiorKm={Math.max(...todos.map((t) => t.frete.distanciaKm ?? 0))} />
+            <CardFrete key={a.frete.id} achado={{ ...a, frete: comPiso(a.frete) }} referencia={frete.entrega.cidade} maiorKm={Math.max(...todos.map((t) => t.frete.distanciaKm ?? 0))} />
           ))}
         </motion.div>
       )}

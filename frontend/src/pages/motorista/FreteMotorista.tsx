@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api/cliente'
-import type { Contato, FotoCarga, Frete, EventoFrete, Pagamento, Pagina, PerfilEmpresa, Proposta, Conta, Veiculo } from '../../api/tipos'
+import type { Coeficiente, Contato, FotoCarga, Frete, EventoFrete, Pagamento, Pagina, PerfilEmpresa, Proposta, Conta, Veiculo } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { exigenciaDoFrete, tituloDoFrete, veiculoQueLeva } from '../../compatibilidade'
 import { Avaliar } from '../../components/Avaliar'
@@ -17,6 +17,7 @@ import { carga, contar, contratante, faixaDoPeso, paraDigitar, porKm, reais } fr
 import { type Modelo, modeloDe } from '../../frota/veiculos'
 import { useComputador } from '../../largura'
 import { type Impedimento, respostaDaProposta } from '../../negociacao'
+import { comPisoDoVeiculo } from '../../piso'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 import { Acoes } from './frete/Acoes'
@@ -87,21 +88,22 @@ async function carregar(id: string, usuarioId: string | undefined) {
     talvez(api<FotoCarga[]>('GET', `/api/fretes/${id}/fotos`)),
     // Falhou o contato, o frete abre do mesmo jeito, só sem o botão de conversar.
     vistaDoFrete(frete, usuarioId).fechado ? api<Contato>('GET', `/api/fretes/${id}/contato`).catch(() => null) : null,
-    usuarioId && naVitrine(frete) ? oQuePrecisaParaNegociar(frete, usuarioId) : { impedimento: null, meuVeiculo: null },
+    usuarioId && naVitrine(frete) ? oQuePrecisaParaNegociar(frete, usuarioId) : { frete, impedimento: null, meuVeiculo: null },
   ])
   // A que ainda espera resposta entra no lugar de negociar de novo; a recusada vira a frase da situação.
   const { minha, recusada } = respostaDaProposta(minhas?.content, id)
-  return { frete, eventos: eventos ?? [], pagamento, perfil, minha, recusada, fotos: fotos ?? [], contato, ...paraNegociar }
+  return { ...paraNegociar, eventos: eventos ?? [], pagamento, perfil, minha, recusada, fotos: fotos ?? [], contato }
 }
 
-/** Só na vitrine: o que falta para propor e o veículo deste motorista que serve no frete, para a estrada mostrar. */
-async function oQuePrecisaParaNegociar(frete: Frete, usuarioId: string): Promise<{ impedimento: Impedimento | null; meuVeiculo: Modelo | null }> {
-  const [impedimento, veiculos] = await Promise.all([
+/** Só na vitrine: o que falta para propor, o veículo deste motorista que serve (a estrada mostra) e o frete com o piso dele. */
+async function oQuePrecisaParaNegociar(frete: Frete, usuarioId: string): Promise<{ frete: Frete; impedimento: Impedimento | null; meuVeiculo: Modelo | null }> {
+  const [impedimento, veiculos, tabela] = await Promise.all([
     buscarImpedimento(frete, usuarioId),
     talvez(api<Veiculo[]>('GET', `/api/motoristas/${usuarioId}/veiculos`)),
+    frete.preco?.pisoMinimo != null ? talvez(api<Coeficiente[]>('GET', '/api/piso-antt')) : null,
   ])
   const serve = veiculoQueLeva(frete, veiculos)
-  return { impedimento, meuVeiculo: serve ? modeloDe(serve) : null }
+  return { frete: comPisoDoVeiculo(frete, serve, tabela), impedimento, meuVeiculo: serve ? modeloDe(serve) : null }
 }
 
 type Quem = ReturnType<typeof contratante>
