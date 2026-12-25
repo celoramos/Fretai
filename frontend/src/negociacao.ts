@@ -3,6 +3,7 @@
  * para ninguém tocar em "Aceitar" e só então descobrir que não podia.
  */
 import type { Frete, Habilitacao, PerfilMotorista, StatusIdentidade } from './api/tipos'
+import { lerReais, reais } from './formato.ts'
 
 /** Frete de empresa só fecha com o checklist da ANTT completo. Sem o perfil, quem responde é a API. */
 export const podeFecharCom = (frete: Pick<Frete, 'empresa'>, perfil: Pick<PerfilMotorista, 'habilitadoAntt'> | undefined) =>
@@ -39,4 +40,13 @@ export function impedimentoParaNegociar(frete: Pick<Frete, 'empresa'>, habilitac
     titulo: 'Falta completar sua habilitação', texto: `Frete de empresa só fecha com tudo em dia. Falta: ${outros.join('; ')}.`,
     acao: 'Completar no Perfil', para: '/motorista/perfil#habilitacao',
   }
+}
+
+/** O que o campo da proposta mostra ao abrir: a oferta como a pessoa escreve ("4.850,50"), que lerProposta lê de volta igual. */
+export const propostaInicial = (valor: number | null) => (valor != null ? reais(valor) : '')
+
+/** O valor digitado na proposta, com milhar e vírgula como a pessoa escreve. */
+export function lerProposta(texto: string) {
+  const numero = lerReais(texto)
+  return { numero, valido: Number.isFinite(numero) && numero > 0 }
 }

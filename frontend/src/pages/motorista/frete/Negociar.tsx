@@ -7,6 +7,7 @@ import { exigenciaDoFrete, porQueNaoLeva } from '../../../compatibilidade'
 import { FecharFolha, Folha } from '../../../components/Folha'
 import { Aviso } from '../../../components/ui'
 import { contratante, maiuscula, porKm, reais } from '../../../formato'
+import { lerProposta, propostaInicial } from '../../../negociacao'
 import { ehIdentidadeNecessaria } from '../../../rosto'
 import { useSessao } from '../../../sessao'
 import { Falha, Painel } from './Acoes'
@@ -60,7 +61,7 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
   const [veiculos] = useRecurso(() => api<Veiculo[]>('GET', `/api/motoristas/${conta?.usuarioId ?? ''}/veiculos`).catch(() => [] as Veiculo[]), [conta?.usuarioId])
   const [propondo, setPropondo] = useState(false)
   const valor = frete.valorTotal ?? frete.valor
-  const [proposto, setProposto] = useState(valor != null ? String(valor) : '')
+  const [proposto, setProposto] = useState(propostaInicial(valor))
   const [adiantamento, setAdiantamento] = useState(40)
   const [enviando, setEnviando] = useState<'aceite' | 'proposta' | null>(null)
   const travado = useRef(false)
@@ -69,7 +70,7 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
 
   const lista = veiculos.fase === 'pronto' ? veiculos.dados : null
   const leva = lista?.find((v) => porQueNaoLeva(frete, v) == null) ?? null
-  const { numero, valido } = lerProposto(proposto)
+  const { numero, valido } = lerProposta(proposto)
 
   async function executar(acao: 'aceite' | 'proposta', e?: FormEvent) {
     e?.preventDefault()
@@ -111,12 +112,6 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
       </Folha>
     </>
   )
-}
-
-/** O valor digitado na proposta, com milhar e vírgula como a pessoa escreve. */
-function lerProposto(proposto: string) {
-  const numero = Number(proposto.replace(/\./g, '').replace(',', '.'))
-  return { numero, valido: Number.isFinite(numero) && numero > 0 }
 }
 
 type Enviando = 'aceite' | 'proposta' | null

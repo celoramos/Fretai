@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Frete, Habilitacao, PerfilMotorista } from '../src/api/tipos.ts'
-import { impedimentoParaNegociar, podeFecharCom } from '../src/negociacao.ts'
+import { impedimentoParaNegociar, lerProposta, podeFecharCom, propostaInicial } from '../src/negociacao.ts'
 
 const deEmpresa = { empresa: { id: 'e1' }, cliente: null } as unknown as Frete
 const deCliente = { empresa: null, cliente: { id: 'c1' } } as unknown as Frete
@@ -62,5 +62,23 @@ describe('o que impede o motorista de negociar, dito antes de ele tentar', () =>
     const i = impedimentoParaNegociar(deEmpresa, lista({ ROSTO: 'Rosto conferido', RNTRC: 'RNTRC ativo' }), 'NENHUMA')
     assert.equal(i?.titulo, 'Falta conferir seu rosto')
     assert.match(i?.texto ?? '', /RNTRC ativo/)
+  })
+})
+
+describe('o valor da proposta: o que abre no campo é o que a API recebe', () => {
+  it('oferta com centavos abre escrita em português e volta igual, nunca dez vezes maior', () => {
+    assert.equal(propostaInicial(4850.5), '4.850,50')
+    for (const oferta of [4850.5, 4186.48, 380, 12000, 0.99]) assert.equal(lerProposta(propostaInicial(oferta)).numero, oferta)
+  })
+
+  it('ponto digitado como decimal vale centavos; como milhar, vale milhar', () => {
+    assert.equal(lerProposta('4850.5').numero, 4850.5)
+    assert.equal(lerProposta('5.100').numero, 5100)
+    assert.equal(lerProposta('R$ 5.100,75').numero, 5100.75)
+  })
+
+  it('frete a combinar abre vazio, e vazio ou zero não dá para enviar', () => {
+    assert.equal(propostaInicial(null), '')
+    for (const texto of ['', '0', 'abc']) assert.equal(lerProposta(texto).valido, false)
   })
 })
