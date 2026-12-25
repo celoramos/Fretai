@@ -208,13 +208,16 @@ function Resultados({ raio, origem: { cep, lat, lng }, ordem, aoAumentar }: { ra
   return <Lista achados={content} total={page.totalElements} ordem={ordem} meus={meus} />
 }
 
+/** A ordem da lista, como o leitor de tela diz. */
+const EM_ORDEM: Record<Ordem, string> = { km: 'maior R$ por km primeiro', valor: 'maior valor primeiro', perto: 'mais perto primeiro' }
+
 function Lista({ achados, total, ordem, meus }: { achados: FreteEncontrado[]; total: number; ordem: Ordem; meus: Veiculo[] | null }) {
   const perfis = usePerfis(achados)
   const maiorKm = Math.max(...achados.map((a) => a.frete.distanciaKm ?? 0))
   const emOrdem = ordenar(achados, ordem, (f) => motivoDeNenhumLevar(f, meus) == null)
   return (
     <>
-      <p className="visualmente-oculto" role="status">{achados.length === 1 ? '1 frete' : `${achados.length} fretes`}, em ordem de {ORDENS.find((o) => o.id === ordem)?.rotulo.toLowerCase()}</p>
+      <p className="visualmente-oculto" role="status">{achados.length === 1 ? '1 frete' : `${achados.length} fretes`}, {EM_ORDEM[ordem]}</p>
       <motion.div className="busca-m__lista" variants={lista} initial="oculta" animate="visivel">
         {emOrdem.map((a) => (
           <CardFrete key={a.frete.id} achado={a} maiorKm={maiorKm} perfil={perfis.get(a.frete.empresa?.id ?? '')}
