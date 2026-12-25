@@ -3,10 +3,12 @@ package br.com.fretai.calendario.application;
 import br.com.fretai.calendario.application.dto.VerificacaoDataResponse;
 import br.com.fretai.calendario.domain.Feriado;
 import br.com.fretai.calendario.domain.FeriadoGateway;
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,9 +20,12 @@ import org.springframework.stereotype.Service;
 public class CalendarioService {
 
     private final FeriadoGateway feriadoGateway;
+    private final BigDecimal adicionalFeriadoPercentual;
 
-    public CalendarioService(FeriadoGateway feriadoGateway) {
+    public CalendarioService(FeriadoGateway feriadoGateway,
+                             @Value("${fretai.frete.adicional-feriado-percentual}") BigDecimal adicionalFeriadoPercentual) {
         this.feriadoGateway = feriadoGateway;
+        this.adicionalFeriadoPercentual = adicionalFeriadoPercentual;
     }
 
     public List<Feriado> feriadosDoAno(int ano) {
@@ -34,6 +39,6 @@ public class CalendarioService {
         boolean domingo = data.getDayOfWeek() == DayOfWeek.SUNDAY;
 
         return new VerificacaoDataResponse(data, feriado.isPresent(), feriado.map(Feriado::nome).orElse(null),
-                domingo, feriado.isEmpty() && !domingo);
+                feriado.isPresent() ? adicionalFeriadoPercentual : null, domingo, feriado.isEmpty() && !domingo);
     }
 }

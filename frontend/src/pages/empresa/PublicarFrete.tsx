@@ -154,7 +154,7 @@ function FormularioFrete({ inicial, enviar, rotuloEnviar, rotuloEnviando, cancel
           <GrupoValor r={r} muda={muda} erro={erro} />
         </div>
         <div className="publicar__resumo">
-          <Resumo r={r} estado={previa} feriado={diaAtual?.feriado === true} />
+          <Resumo r={r} estado={previa} adicionalPercentual={diaAtual?.adicionalPercentual} />
           {previa.fase === 'pronta' && previa.previa.distanciaKm != null && <p className="campo__ajuda">Conta feita pelo CEP. O número do endereço pode mudar a distância em pouca coisa.</p>}
           <FimDoFormulario problema={problema} soltos={soltos} enviando={enviando} rotuloEnviar={rotuloEnviar} rotuloEnviando={rotuloEnviando} cancelarPara={cancelarPara} />
         </div>

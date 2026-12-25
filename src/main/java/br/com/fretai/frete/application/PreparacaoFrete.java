@@ -1,6 +1,7 @@
 package br.com.fretai.frete.application;
 
 import br.com.fretai.calendario.application.CalendarioService;
+import br.com.fretai.calendario.application.dto.VerificacaoDataResponse;
 import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.endereco.domain.Endereco;
 import br.com.fretai.endereco.domain.EnderecoGateway;
@@ -14,7 +15,6 @@ import br.com.fretai.veiculo.domain.Veiculo;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,18 +28,15 @@ public class PreparacaoFrete {
     private final GeocodificacaoGateway geocodificacaoGateway;
     private final RotaGateway rotaGateway;
     private final CalendarioService calendarioService;
-    private final BigDecimal adicionalFeriadoPercentual;
     private final AvaliacaoPrecoFrete avaliacaoPreco;
 
     public PreparacaoFrete(EnderecoGateway enderecoGateway, GeocodificacaoGateway geocodificacaoGateway,
                            RotaGateway rotaGateway, CalendarioService calendarioService,
-                           @Value("${fretai.frete.adicional-feriado-percentual}") BigDecimal adicionalFeriadoPercentual,
                            AvaliacaoPrecoFrete avaliacaoPreco) {
         this.enderecoGateway = enderecoGateway;
         this.geocodificacaoGateway = geocodificacaoGateway;
         this.rotaGateway = rotaGateway;
         this.calendarioService = calendarioService;
-        this.adicionalFeriadoPercentual = adicionalFeriadoPercentual;
         this.avaliacaoPreco = avaliacaoPreco;
     }
 
@@ -80,9 +77,9 @@ public class PreparacaoFrete {
             frete.registrarRota(rotaGateway.calcular(origem.get(), destino.get()));
         }
         // Se o serviço de feriados cair, o pedido falha (503): melhor que publicar o frete com o preço errado.
-        String nomeFeriado = calendarioService.verificar(dataColeta).nomeFeriado();
-        if (nomeFeriado != null) {
-            frete.registrarFeriado(nomeFeriado, adicionalFeriadoPercentual);
+        VerificacaoDataResponse dia = calendarioService.verificar(dataColeta);
+        if (dia.nomeFeriado() != null) {
+            frete.registrarFeriado(dia.nomeFeriado(), dia.adicionalPercentual());
         }
         avaliacaoPreco.avaliar(frete);
     }

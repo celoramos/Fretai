@@ -79,7 +79,7 @@ class FreteServiceTest {
         freteService = new FreteService(freteRepository, clienteRepository, motoristaRepository,
                 veiculoRepository, propostaRepository,
                 new PreparacaoFrete(enderecoGateway, geocodificacaoGateway, rotaGateway, calendarioService,
-                        new BigDecimal("13.5"), avaliacaoPreco), garantia, identidade,
+                        avaliacaoPreco), garantia, identidade,
                 new DocumentosEmDia(semDocumentos), new HabilitacaoAntt(motoristaRepository, semDocumentos, identidade, false),
                 eventos);
         cliente = new Cliente("52998224725", "Carlos Silva", "carlos@email.com", "hash", "11999998888");
@@ -112,7 +112,7 @@ class FreteServiceTest {
 
     private void diaComum() {
         when(calendarioService.verificar(Fixtures.DIA_COMUM))
-                .thenReturn(new VerificacaoDataResponse(Fixtures.DIA_COMUM, false, null, false, true));
+                .thenReturn(new VerificacaoDataResponse(Fixtures.DIA_COMUM, false, null, null, false, true));
     }
 
     @Test
@@ -123,7 +123,7 @@ class FreteServiceTest {
         when(enderecoGateway.buscarPorCep(anyString())).thenReturn(Fixtures.enderecoSaoPaulo());
         when(geocodificacaoGateway.localizar(any(), any())).thenReturn(Optional.empty());
         when(calendarioService.verificar(finados))
-                .thenReturn(new VerificacaoDataResponse(finados, true, "Finados", false, false));
+                .thenReturn(new VerificacaoDataResponse(finados, true, "Finados", new BigDecimal("13.5"), false, false));
         when(freteRepository.save(any(Frete.class))).thenAnswer(i -> i.getArgument(0));
 
         FreteResponse resposta = freteService.solicitar(pedido("01001000", "20040002", finados, new BigDecimal("1500.00")));

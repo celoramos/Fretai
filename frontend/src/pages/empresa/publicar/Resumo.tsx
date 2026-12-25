@@ -1,8 +1,8 @@
 import { Valor } from '../../../components/Dinheiro'
 import { EstradaDoResumo } from '../../../components/Estrada'
-import { lerReais } from '../../../formato'
+import { lerReais, reais } from '../../../formato'
 import { veiculoDoFrete } from '../../../frota/veiculos'
-import { diferencaDoPiso, eixosDoPiso, menorCaminhao, type Previa } from '../../../previa'
+import { comAdicional, diferencaDoPiso, eixosDoPiso, menorCaminhao, type Previa } from '../../../previa'
 import type { Rascunho } from './rascunho'
 import type { EstadoDaPrevia } from './usePrevia'
 
@@ -10,7 +10,7 @@ import type { EstadoDaPrevia } from './usePrevia'
  * O frete que vai ser publicado, na mesma estrada em que ele aparece depois: cidades, distância, o caminhão marcado e,
  * no asfalto, o piso da ANTT ao lado do valor da empresa. Nada aqui impede de publicar: quem decide é a API.
  */
-export function Resumo({ r, estado, feriado }: { r: Rascunho; estado: EstadoDaPrevia; feriado: boolean }) {
+export function Resumo({ r, estado, adicionalPercentual }: { r: Rascunho; estado: EstadoDaPrevia; adicionalPercentual: number | null | undefined }) {
   const previa = estado.fase === 'pronta' ? estado.previa : null
   const rota = estado.fase === 'calculando' ? estado.rota : previa
   const recado = recadoDe(estado)
@@ -21,7 +21,7 @@ export function Resumo({ r, estado, feriado }: { r: Rascunho; estado: EstadoDaPr
           {recado && <p className="resumo__recado">{recado}</p>}
           {previa && <Piso previa={previa} marcados={r.veiculos.length} />}
         </div>
-        <SeuValor r={r} previa={previa} feriado={feriado} />
+        <SeuValor r={r} previa={previa} adicionalPercentual={adicionalPercentual} />
       </div>
     </EstradaDoResumo>
   )
@@ -54,15 +54,18 @@ function Piso({ previa, marcados }: { previa: Previa; marcados: number }) {
   )
 }
 
-function SeuValor({ r, previa, feriado }: { r: Rascunho; previa: Previa | null; feriado: boolean }) {
+function SeuValor({ r, previa, adicionalPercentual }: { r: Rascunho; previa: Previa | null; adicionalPercentual: number | null | undefined }) {
   const valor = lerReais(r.valor)
   if (r.aCombinar) return <div className="resumo__parte"><p className="resumo__nome">Seu valor</p><p className="resumo__combinar">A combinar</p></div>
   if (!(valor > 0)) return null
-  const diferenca = previa?.pisoMinimo == null ? null : diferencaDoPiso({ valor, piso: previa.pisoMinimo, exemplo: previa.coeficientesDeExemplo === true, feriado })
+  const soma = comAdicional(valor, adicionalPercentual)
+  const total = soma?.total ?? valor
+  const diferenca = previa?.pisoMinimo == null ? null : diferencaDoPiso({ valor: total, piso: previa.pisoMinimo, exemplo: previa.coeficientesDeExemplo === true })
   return (
     <div className="resumo__parte">
-      <p className="resumo__nome">Seu valor</p>
-      <Valor valor={valor} />
+      <p className="resumo__nome">{soma ? 'Total com feriado' : 'Seu valor'}</p>
+      <Valor valor={total} />
+      {soma && <p className="resumo__nota">R$&nbsp;{reais(valor)} mais R$&nbsp;{reais(soma.adicional)} de feriado</p>}
       {diferenca && <p className={diferenca.abaixo ? 'resumo__nota resumo__nota--abaixo' : 'resumo__nota'}>{diferenca.texto}</p>}
     </div>
   )

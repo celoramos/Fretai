@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import type { Problema } from '../../api/tipos'
+import type { Problema, VerificacaoData } from '../../api/tipos'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { SairSemSalvar } from '../../components/SairSemSalvar'
 import { Aviso } from '../../components/ui'
 import { CATEGORIAS, diaDaSemana, lerReais, reais, TIPOS_CARGA } from '../../formato'
 import { useComputador } from '../../largura'
+import { comAdicional } from '../../previa'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 import { useDiaDaColeta, useLugar } from './pedir/consultas'
@@ -47,7 +48,7 @@ export function PedirFrete() {
   const { soltos, ...erros } = errosDoFormulario(envio.tentou ? errosDoPasso1(r) : {}, envio.problema)
   const form: Formulario = { r, muda, ...erros }
   const { mostra1, mostra2 } = quaisPassos(computador, passo)
-  const rotuloPedir = rotuloDoPedido(envio.enviando, r.valor)
+  const rotuloPedir = rotuloDoPedido(envio.enviando, r.valor, diaAtual)
 
   return (
     <div className="pedido">
@@ -61,7 +62,7 @@ export function PedirFrete() {
             <PassoDois form={form}>
               {!computador && (
                 <>
-                  <Secao titulo="Quanto você oferece" id="t-valor"><CampoValor form={form} computador={computador} /></Secao>
+                  <Secao titulo="Quanto você oferece" id="t-valor"><CampoValor form={form} computador={computador} dia={diaAtual} /></Secao>
                   <Secao titulo="Resumo" id="t-resumo"><Resumo r={r} lugarColeta={lugarColeta} lugarEntrega={lugarEntrega} /></Secao>
                   <AvisoGeral problema={envio.problema} soltos={soltos} />
                 </>
@@ -75,7 +76,7 @@ export function PedirFrete() {
           <aside className="pedido__lado" aria-labelledby="t-seu-pedido">
             <h2 id="t-seu-pedido">Seu pedido</h2>
             <Resumo r={r} lugarColeta={lugarColeta} lugarEntrega={lugarEntrega} />
-            <CampoValor form={form} computador={computador} />
+            <CampoValor form={form} computador={computador} dia={diaAtual} />
             <AvisoGeral problema={envio.problema} soltos={soltos} />
             <button type="submit" className="botao botao--primario botao--largo" disabled={envio.enviando}>{rotuloPedir}</button>
           </aside>
@@ -92,8 +93,10 @@ export function PedirFrete() {
 const foiAlterado = (r: Rascunho, fotos: number) => JSON.stringify(r) !== JSON.stringify(VAZIO) || fotos > 0
 const quaisPassos = (computador: boolean, passo: 1 | 2) => ({ mostra1: computador || passo === 1, mostra2: computador || passo === 2 })
 
-function rotuloDoPedido(enviando: boolean, digitado: string) {
-  const valor = lerReais(digitado)
+/** O valor do botão é o que a pessoa vai pagar: em feriado, já com o adicional. */
+function rotuloDoPedido(enviando: boolean, digitado: string, dia: VerificacaoData | null) {
+  const oferta = lerReais(digitado)
+  const valor = comAdicional(oferta, dia?.adicionalPercentual)?.total ?? oferta
   return enviando ? 'Pedindo…' : Number.isFinite(valor) && valor > 0 ? `Pedir frete por R$ ${reais(valor)}` : 'Pedir frete'
 }
 
@@ -128,7 +131,8 @@ function Resumo({ r, lugarColeta, lugarEntrega }: { r: Rascunho; lugarColeta: Re
   )
 }
 
-function CampoValor({ form: { r, muda, erro, invalido, descrito }, computador }: { form: Formulario; computador: boolean }) {
+function CampoValor({ form: { r, muda, erro, invalido, descrito }, computador, dia }: { form: Formulario; computador: boolean; dia: VerificacaoData | null }) {
+  const soma = comAdicional(lerReais(r.valor), dia?.adicionalPercentual)
   return (
     <div className="campo">
       <label htmlFor="valor" className="campo__rotulo">{computador ? 'Quanto você oferece' : 'Valor oferecido em reais'}</label>
@@ -139,6 +143,7 @@ function CampoValor({ form: { r, muda, erro, invalido, descrito }, computador }:
       </div>
       {erro('valor') ? <p id="valor-erro" className="campo__erro">{erro('valor')}</p>
         : <p id="valor-ajuda" className="campo__ajuda">O motorista pode aceitar esse valor ou mandar outro. Você só paga quando fechar com um deles, por Pix, e o dinheiro fica guardado até a entrega.</p>}
+      <p className="campo__ajuda" aria-live="polite">{soma && `Feriado: mais R$ ${reais(soma.adicional)} de adicional. Total de R$ ${reais(soma.total)}.`}</p>
     </div>
   )
 }

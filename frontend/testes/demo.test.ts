@@ -63,3 +63,10 @@ describe('os dados da demonstração', () => {
     assert.deepEqual(perfisMotorista[M1].documentosVerificados.filter((t) => !noCofre.includes(t)), [])
   })
 })
+
+describe('o calendário da demonstração', () => {
+  it('diz quanto o feriado soma, como a API', () => {
+    assert.equal(verificarData('2026-12-25').adicionalPercentual, 13.5)
+    assert.equal(verificarData('2026-12-28').adicionalPercentual, null)
+  })
+})

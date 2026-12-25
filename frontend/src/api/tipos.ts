@@ -367,6 +367,8 @@ export interface VerificacaoData {
   data: string
   feriado: boolean
   nomeFeriado: string | null
+  /** Quanto o dia soma ao valor do frete, em %; null fora de feriado. */
+  adicionalPercentual: number | null
   domingo: boolean
   diaUtil: boolean
 }

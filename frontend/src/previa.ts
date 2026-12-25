@@ -31,16 +31,22 @@ export function consultaDaPrevia(r: { coleta: Ponta; entrega: Ponta; tipoCarga: 
   return { ceps: `${coletaCep} ${entregaCep}`, consulta: q.toString() }
 }
 
-/** A diferença entre o valor digitado e o piso; null sem valor. exemplo: a tabela da ANTT ainda não foi preenchida. */
-export function diferencaDoPiso({ valor, piso, exemplo, feriado }: { valor: number; piso: number; exemplo: boolean; feriado: boolean }) {
+/** O valor oferecido com o adicional do dia, ao centavo como na API; null quando não há o que somar. */
+export function comAdicional(valor: number, percentual: number | null | undefined) {
+  if (!(valor > 0) || !percentual) return null
+  const centavos = Math.round(valor * 100)
+  const adicional = Math.round((centavos * percentual) / 100)
+  return { adicional: adicional / 100, total: (centavos + adicional) / 100 }
+}
+
+/** A diferença entre o que o frete paga (com o adicional do dia) e o piso; null sem valor. exemplo: a tabela da ANTT ainda não foi preenchida. */
+export function diferencaDoPiso({ valor, piso, exemplo }: { valor: number; piso: number; exemplo: boolean }) {
   if (!(valor > 0)) return null
   const centavos = Math.round((valor - piso) * 100)
   if (centavos === 0) return { texto: 'Igual ao piso', abaixo: false }
   const falta = Math.abs(centavos) / 100
   const quanto = `R$\u00a0${reais(falta)}`
   if (centavos > 0) return { texto: `${quanto} acima do piso`, abaixo: false }
-  // Em feriado a API soma o adicional ao valor antes de comparar: daqui não dá para dizer que não passa.
-  if (feriado) return { texto: `${quanto} abaixo do piso, antes do adicional de feriado`, abaixo: false }
   return { texto: `${quanto} abaixo do piso${exemplo ? '' : '. A lei não permite contratar por menos.'}`, abaixo: true }
 }
 

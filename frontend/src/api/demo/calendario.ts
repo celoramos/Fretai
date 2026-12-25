@@ -16,5 +16,5 @@ export function verificarData(dataIso: string) {
   const d = new Date(`${dataIso}T12:00:00`)
   const nomeFeriado = FERIADOS[dataIso.slice(5)] ?? null
   const domingo = d.getDay() === 0
-  return { data: dataIso, feriado: nomeFeriado != null, nomeFeriado, domingo, diaUtil: !nomeFeriado && !domingo && d.getDay() !== 6 }
+  return { data: dataIso, feriado: nomeFeriado != null, nomeFeriado, adicionalPercentual: nomeFeriado ? ADICIONAL_FERIADO : null, domingo, diaUtil: !nomeFeriado && !domingo && d.getDay() !== 6 }
 }
