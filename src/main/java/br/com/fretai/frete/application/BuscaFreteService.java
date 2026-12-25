@@ -87,12 +87,14 @@ public class BuscaFreteService {
             return Optional.empty();
         }
         Veiculo caminhao = ida.getVeiculo();
-        Set<TipoVeiculo> tipos = caminhao == null ? Set.of() : Set.of(caminhao.getTipo());
-        Set<TipoCarroceria> carrocerias = caminhao == null ? Set.of() : Set.of(caminhao.getCarroceria());
+        Set<TipoVeiculo> tipos = caminhao == null || caminhao.getTipo() == null ? Set.of() : Set.of(caminhao.getTipo());
+        Set<TipoCarroceria> carrocerias = caminhao == null || caminhao.getCarroceria() == null ? Set.of()
+                : Set.of(caminhao.getCarroceria());
         // Sem rastreador, só fretes que não exigem; com rastreador, qualquer um.
         OpcaoFiltro rastreador = caminhao != null && !caminhao.isRastreador() ? OpcaoFiltro.NAO : OpcaoFiltro.AMBOS;
         return Optional.of(new FiltroBusca(destino.get(), raioRetornoKm, null, 0, tipos, carrocerias, rastreador,
-                OpcaoFiltro.AMBOS, OpcaoFiltro.AMBOS, OpcaoFiltro.AMBOS));
+                OpcaoFiltro.AMBOS, OpcaoFiltro.AMBOS, OpcaoFiltro.AMBOS,
+                caminhao == null ? null : caminhao.getCategoria()));
     }
 
     /** Coordenada direta tem prioridade; senão, localiza o CEP; sem nenhum dos dois, não há ponto. */

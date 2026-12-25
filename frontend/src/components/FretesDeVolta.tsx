@@ -13,7 +13,7 @@ const QUANTOS = 3
 
 /*
  * "Para não voltar vazio": fretes que saem perto do destino deste (a API usa 150 km, retorno.raio-km)
- * e servem no caminhão do motorista. Aparece quando ele já está indo ou chegou, que é quando pensa na volta.
+ * e servem no veículo do motorista. Aparece quando ele já está indo ou chegou, que é quando pensa na volta.
  */
 export function FretesDeVolta({ frete }: { frete: Frete }) {
   const [estado, recarregar] = useRecurso(
@@ -34,7 +34,7 @@ export function FretesDeVolta({ frete }: { frete: Frete }) {
   return (
     <section ref={secao} id="volta" className="volta" aria-labelledby="volta-titulo">
       <h2 id="volta-titulo" className="volta__titulo">Para não voltar vazio</h2>
-      <p className="detalhe">Fretes saindo perto de {frete.entrega.cidade}, que servem no seu caminhão.</p>
+      <p className="detalhe">Fretes saindo perto de {frete.entrega.cidade}, que servem no seu veículo.</p>
       {estado.fase === 'carregando' && estado.mostrarEsqueleto && <Esqueleto linhas={4} />}
       {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
       {estado.fase === 'pronto' && estado.dados.content.length === 0 && (

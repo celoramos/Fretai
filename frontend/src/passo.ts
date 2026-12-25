@@ -36,7 +36,7 @@ export function passoDoMotorista(s: Situacao, agora: number): Passo {
   if (etapa === 'contestado') {
     return { frase: `A entrega foi contestada. Os ${brl(s.pagamento?.valorSaldo ?? 0)} ficam parados até a decisão.`, acao: null, ajuda: null }
   }
-  return { frase: etapa === 'pago' ? frasePago(s.pagamento) : fraseEntregue(s.pagamento, agora), acao: 'volta', ajuda: `Saindo de perto de ${s.frete.entrega.cidade}, no seu caminhão.` }
+  return { frase: etapa === 'pago' ? frasePago(s.pagamento) : fraseEntregue(s.pagamento, agora), acao: 'volta', ajuda: `Saindo de perto de ${s.frete.entrega.cidade}, no seu veículo.` }
 }
 
 function naColeta({ frete, pagamento, pulou, quem }: Situacao): Passo {

@@ -7,7 +7,12 @@ import br.com.fretai.frete.domain.BuscaFretes;
 import br.com.fretai.frete.domain.FiltroBusca;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
+import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.support.Fixtures;
+import br.com.fretai.usuario.domain.CategoriaVeiculo;
+import br.com.fretai.usuario.domain.Motorista;
+import br.com.fretai.shared.seguranca.Papel;
+import br.com.fretai.veiculo.domain.Veiculo;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -67,6 +72,25 @@ class BuscaFreteServiceTest {
         verify(buscaFretes).buscar(filtro.capture(), any());
         assertEquals(100, filtro.getValue().raioKm());
         assertNull(filtro.getValue().destino());
+    }
+
+    @Test
+    @DisplayName("Van não tem tipo nem carroceria de caminhão: a volta é procurada pelo tamanho dela")
+    void retornoDeVan() {
+        Motorista motorista = Fixtures.motorista(CategoriaVeiculo.VAN);
+        ReflectionTestUtils.setField(motorista, "id", UUID.randomUUID());
+        Frete ida = Fixtures.fretePendente();
+        ReflectionTestUtils.setField(ida.getPontoEntrega(), "latitude", -22.9);
+        ReflectionTestUtils.setField(ida.getPontoEntrega(), "longitude", -47.06);
+        ida.aceitarPeloValorAnunciado(motorista,
+                new Veiculo(motorista, "VAN1A23", CategoriaVeiculo.VAN, "Master", null, null, null, null, false),
+                new Autor(UUID.randomUUID(), Papel.MOTORISTA));
+
+        FiltroBusca filtro = service.filtroDeRetorno(ida).orElseThrow();
+
+        assertEquals(CategoriaVeiculo.VAN, filtro.categoria());
+        assertTrue(filtro.tiposVeiculo().isEmpty());
+        assertTrue(filtro.carrocerias().isEmpty());
     }
 
     private static Frete comId(Frete frete) {
