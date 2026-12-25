@@ -29,7 +29,8 @@ export function posicaoAtual(): Promise<{ lat: number; lng: number; precisaoM: n
         window.clearTimeout(desistir)
         rejeitar(new Error(e.code === e.PERMISSION_DENIED ? 'A localização está bloqueada. Libere nas configurações do navegador.' : SEM_RESPOSTA))
       },
-      { enableHighAccuracy: true, timeout: ESPERA_MS, maximumAge: 30_000 },
+      // maximumAge 0: com uma leitura guardada, "Tentar de novo" mandaria a mesma posição que acabou de ser recusada.
+      { enableHighAccuracy: true, timeout: ESPERA_MS, maximumAge: 0 },
     )
   })
 }
