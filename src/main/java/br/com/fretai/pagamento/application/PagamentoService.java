@@ -116,7 +116,7 @@ public class PagamentoService {
         if (!quem.isAdmin() && !frete.ehContratante(quem) && !frete.ehMotoristaDoFrete(quem)) {
             throw new AcessoNegadoException("Só quem participa do frete vê o pagamento.");
         }
-        return vigente(freteId).map(PagamentoResponse::de)
+        return vigente(freteId).or(() -> devolvido(frete)).map(PagamentoResponse::de)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Este frete ainda não tem cobrança."));
     }
 
@@ -322,6 +322,18 @@ public class PagamentoService {
 
     private Optional<Pagamento> vigente(UUID freteId) {
         return pagamentoRepository.findFirstByFreteIdAndStatusNotOrderByCriadoEmDesc(freteId, StatusPagamento.ESTORNADO);
+    }
+
+    /**
+     * Frete cancelado depois de pago: quem pagou vê que o dinheiro voltou. Só no cancelado, porque num frete
+     * aceito o estorno vindo do PSP não pode esconder que falta gerar outra cobrança.
+     */
+    private Optional<Pagamento> devolvido(Frete frete) {
+        if (frete.getStatus() != StatusFrete.CANCELADO) {
+            return Optional.empty();
+        }
+        return pagamentoRepository.findFirstByFreteIdAndStatusAndPagoEmIsNotNullOrderByCriadoEmDesc(frete.getId(),
+                StatusPagamento.ESTORNADO);
     }
 
     private Optional<Pagamento> vigenteTravado(UUID freteId) {

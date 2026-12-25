@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Pagamento, StatusPagamento } from '../src/api/tipos.ts'
-import { pixGarantido, situacaoParaMotorista } from '../src/situacao.ts'
+import { pagamentoDoCancelado, pixGarantido, situacaoParaMotorista } from '../src/situacao.ts'
 
 const pix = (status: StatusPagamento, saldoBloqueado = false) => ({ status, saldoBloqueado }) as Pagamento
 
@@ -39,5 +39,19 @@ describe('a situação do frete, dita para o motorista', () => {
   it('as outras situações não dependem do Pix', () => {
     assert.equal(situacaoParaMotorista('EM_TRANSITO', null), 'Em viagem')
     assert.equal(situacaoParaMotorista('PAGO', pix('LIBERADO')), 'Pago')
+  })
+})
+
+describe('frete cancelado: quem pagou lê onde está o dinheiro', () => {
+  it('Pix devolvido diz que voltou', () => {
+    assert.equal(pagamentoDoCancelado(pix('ESTORNADO')).titulo, 'O Pix voltou para você.')
+  })
+
+  it('pago e ainda não devolvido (provedor fora do ar) diz que está voltando, e não que nada foi cobrado', () => {
+    assert.equal(pagamentoDoCancelado(pix('RETIDO')).titulo, 'O Pix está voltando para você.')
+  })
+
+  it('sem pagamento, diz que nenhum Pix foi pago', () => {
+    for (const p of [null, pix('PENDENTE')]) assert.equal(pagamentoDoCancelado(p).titulo, 'Cancelado sem pagamento.')
   })
 })

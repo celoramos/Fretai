@@ -14,6 +14,9 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
     /** O pagamento que vale para o frete: o último que não foi estornado. */
     Optional<Pagamento> findFirstByFreteIdAndStatusNotOrderByCriadoEmDesc(UUID freteId, StatusPagamento status);
 
+    /** O último que chegou a ser pago e está nesta situação. */
+    Optional<Pagamento> findFirstByFreteIdAndStatusAndPagoEmIsNotNullOrderByCriadoEmDesc(UUID freteId, StatusPagamento status);
+
     /**
      * O mesmo, travado até o fim da transação. Para quem vai mandar dinheiro: o {@code @Version} só acusa o
      * choque ao gravar, depois que a segunda transferência já saiu do PSP.

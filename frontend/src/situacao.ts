@@ -16,3 +16,10 @@ export function situacaoParaMotorista(status: StatusFrete, pagamento: Pick<Pagam
   if (status === 'ENTREGUE' && pagamento?.status === 'PENDENTE') return 'Entregue, falta o Pix'
   return STATUS_FRETE[status].motorista
 }
+
+/** Frete cancelado, dito para quem contratou: se pagou, onde está o dinheiro. */
+export function pagamentoDoCancelado(pagamento: Pick<Pagamento, 'status'> | null | undefined): { titulo: string; texto: string } {
+  if (pagamento?.status === 'ESTORNADO') return { titulo: 'O Pix voltou para você.', texto: 'O valor inteiro foi devolvido à conta que pagou.' }
+  if (pixGarantido(pagamento)) return { titulo: 'O Pix está voltando para você.', texto: 'Quando a devolução terminar, a data aparece aqui.' }
+  return { titulo: 'Cancelado sem pagamento.', texto: 'Nenhum Pix foi pago neste frete.' }
+}

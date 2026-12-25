@@ -345,6 +345,27 @@ class PagamentoIntegrationTest {
                 .andExpect(status().isOk());
 
         assertTrue(psp.foiEstornada(cobrancaId));
+        // Quem pagou precisa ver que o dinheiro voltou, e quando.
+        mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ESTORNADO"))
+                .andExpect(jsonPath("$.pagoEm").isNotEmpty())
+                .andExpect(jsonPath("$.estornadoEm").isNotEmpty())
+                .andExpect(jsonPath("$.pixCopiaECola").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Cancelado sem ninguém pagar: a cobrança some, porque não há dinheiro a mostrar")
+    void cobrancaCanceladaSemPagamento() throws Exception {
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", motoristaId).with(motorista)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"chavePix\": \"+5511988887777\", \"senhaAtual\": \"senhaForte1\"}"));
+        String freteId = freteAceitoCom40PorCento();
+        mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa)).andExpect(status().isCreated());
+
+        mvc.perform(post("/api/fretes/{id}/cancelamento", freteId).with(empresa)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\": \"Carga não ficou pronta\"}"))
+                .andExpect(status().isOk());
+
         mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa)).andExpect(status().isNotFound());
     }
 
@@ -384,7 +405,13 @@ class PagamentoIntegrationTest {
 
         assertTrue(psp.foiEstornada(cobrancaId));
         assertFalse(pagamentoService.estornosPendentes().contains(pagamentoId));
-        mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa)).andExpect(status().isNotFound());
+        // Quem pagou precisa ver que o dinheiro voltou, e quando.
+        mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ESTORNADO"))
+                .andExpect(jsonPath("$.pagoEm").isNotEmpty())
+                .andExpect(jsonPath("$.estornadoEm").isNotEmpty())
+                .andExpect(jsonPath("$.pixCopiaECola").doesNotExist());
     }
 
     @Test
