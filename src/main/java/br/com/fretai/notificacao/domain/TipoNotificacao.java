@@ -14,6 +14,10 @@ public enum TipoNotificacao {
     FRETES_DE_RETORNO,
     PAGAMENTO_RETIDO,
     SALDO_LIBERADO,
+    /** Para o contratante, na entrega: quanto deu o tempo parado. */
+    ESTADIA_A_PAGAR,
+    /** Para o motorista: o Pix da estadia saiu. */
+    ESTADIA_PAGA,
     /** Para o motorista: conferir a chave Pix. */
     PIX_NAO_CHEGOU,
     /** Para o suporte: há um Pix parado na fila do painel. */

@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { buscarEstadia } from '../../../api/estadia'
 import type { Contato, Endereco, EventoFrete, Frete, Pagamento } from '../../../api/tipos'
+import { useRecurso } from '../../../api/useRecurso'
+import { estadiaDevida, fraseDoMotorista } from '../../../cobrancaDaEstadia'
 import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
 import { BaseDaConta, ParadaDaEstadia } from '../../../components/ResumoEstadia'
 import { contratante, diaMes, linkDeLigacao, maiuscula, reais, reaisCentavos, telefone as comMascara } from '../../../formato'
@@ -52,10 +55,26 @@ const precisaDeAtencao = (frete: Frete, p: Pagamento | null) =>
 
 function Detalhes({ frete, pagamento }: { frete: Frete; pagamento: Pagamento | null }) {
   const onde = frete.status === 'ACEITO' ? 'coleta' : 'entrega'
-  if (frete.status === 'PAGO') return <Parcelas pagamento={pagamento} />
-  if (frete.status === 'ENTREGUE') return pagamento?.saldoBloqueado ? <p>Um administrador do Fretaí confere a foto, a assinatura e o GPS do canhoto e decide.</p> : null
+  if (frete.status === 'PAGO') return <><EstadiaDepoisDaEntrega frete={frete} /><Parcelas pagamento={pagamento} /></>
+  if (frete.status === 'ENTREGUE') {
+    return (
+      <>
+        {pagamento?.saldoBloqueado && <p>Um administrador do Fretaí confere a foto, a assinatura e o GPS do canhoto e decide.</p>}
+        <EstadiaDepoisDaEntrega frete={frete} />
+      </>
+    )
+  }
   if (!frete.estadia?.[onde]) return null
   return <><ParadaDaEstadia estadia={frete.estadia} onde={onde} /><BaseDaConta estadia={frete.estadia} /></>
+}
+
+/** O tempo parado virou dinheiro: quanto é, quem paga e se já caiu. É outro Pix, fora do saldo do frete. */
+function EstadiaDepoisDaEntrega({ frete }: { frete: Frete }) {
+  const devida = estadiaDevida(frete)
+  const [estado] = useRecurso(() => buscarEstadia(frete), [frete.id, devida])
+  if (devida <= 0 || estado.fase === 'carregando') return null
+  if (estado.fase === 'erro') return <p>Estadia de R$&nbsp;{reaisCentavos(devida)}. Não deu para conferir agora se ela já foi paga.</p>
+  return <p>{fraseDoMotorista(devida, estado.dados, nomeCurto(frete))}</p>
 }
 
 /** O que caiu e quando, com centavos: o total da frase tem de bater com as parcelas. */

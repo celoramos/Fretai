@@ -592,6 +592,19 @@ public class Frete {
         return estadia == null ? Estadia.vazia() : estadia;
     }
 
+    /**
+     * Quanto quem contratou deve pelo tempo parado, com a entrega já feita e a conta fechada.
+     *
+     * @return zero sem chegada marcada, dentro das horas livres ou sem capacidade para a conta
+     */
+    public BigDecimal estadiaAPagar() {
+        if (status != StatusFrete.ENTREGUE && status != StatusFrete.PAGO) {
+            throw new IllegalStateException("A estadia é cobrada depois da entrega, com o tempo parado já fechado.");
+        }
+        BigDecimal total = getEstadia().total(concluidoEm, concluidoEm);
+        return total == null ? BigDecimal.ZERO : total;
+    }
+
     public void concluir(Autor autor) {
         concluir(autor, null);
     }

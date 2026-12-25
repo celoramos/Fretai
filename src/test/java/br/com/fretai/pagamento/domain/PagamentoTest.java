@@ -59,6 +59,34 @@ class PagamentoTest {
     }
 
     @Test
+    @DisplayName("A estadia é outra cobrança: paga, sai inteira de uma vez, sem janela de contestação")
+    void estadia() {
+        Pagamento estadia = Pagamento.daEstadia(pagamento.getFrete(), new BigDecimal("300.00"),
+                Instant.now().plus(Duration.ofDays(2)), "fake", new GatewayPagamento.CobrancaPix("cob-2", "copia", "qr"));
+        assertThrows(IllegalStateException.class, () -> estadia.registrarEstadia("trf"), "ninguém pagou ainda");
+
+        estadia.confirmarRecebimento(Instant.now());
+        assertFalse(estadia.aguarda(Parcela.ADIANTAMENTO), "não há adiantamento de estadia");
+        assertTrue(estadia.aguarda(Parcela.ESTADIA));
+        assertEquals(new BigDecimal("300.00"), estadia.valorDa(Parcela.ESTADIA));
+
+        estadia.registrarEstadia("trf-e");
+        assertEquals(StatusPagamento.LIBERADO, estadia.getStatus());
+        assertFalse(estadia.aguarda(Parcela.ESTADIA), "o mesmo Pix não sai duas vezes");
+
+        estadia.desfazerRepasse(Parcela.ESTADIA);
+        assertEquals(StatusPagamento.RETIDO, estadia.getStatus(), "o banco devolveu: volta a esperar o repasse");
+    }
+
+    @Test
+    @DisplayName("O Pix do frete não sai como estadia")
+    void freteNaoSaiComoEstadia() {
+        pagamento.confirmarRecebimento(Instant.now());
+        assertFalse(pagamento.aguarda(Parcela.ESTADIA));
+        assertThrows(IllegalStateException.class, () -> pagamento.registrarEstadia("trf"));
+    }
+
+    @Test
     @DisplayName("Saldo bloqueado por contestação não sai, nem com a janela vencida")
     void contestacao() {
         pagamento.confirmarRecebimento(Instant.now());

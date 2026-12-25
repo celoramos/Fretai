@@ -11,18 +11,21 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
 
-    /** O pagamento que vale para o frete: o último que não foi estornado. */
-    Optional<Pagamento> findFirstByFreteIdAndStatusNotOrderByCriadoEmDesc(UUID freteId, StatusPagamento status);
+    /** A cobrança que vale para o frete: a última que não foi estornada. */
+    Optional<Pagamento> findFirstByFreteIdAndFinalidadeAndStatusNotOrderByCriadoEmDesc(
+            UUID freteId, Finalidade finalidade, StatusPagamento status);
 
-    /** O último que chegou a ser pago e está nesta situação. */
-    Optional<Pagamento> findFirstByFreteIdAndStatusAndPagoEmIsNotNullOrderByCriadoEmDesc(UUID freteId, StatusPagamento status);
+    /** A última que chegou a ser paga e está nesta situação. */
+    Optional<Pagamento> findFirstByFreteIdAndFinalidadeAndStatusAndPagoEmIsNotNullOrderByCriadoEmDesc(
+            UUID freteId, Finalidade finalidade, StatusPagamento status);
 
     /**
      * O mesmo, travado até o fim da transação. Para quem vai mandar dinheiro: o {@code @Version} só acusa o
      * choque ao gravar, depois que a segunda transferência já saiu do PSP.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<Pagamento> findFirstTravadoByFreteIdAndStatusNotOrderByCriadoEmDesc(UUID freteId, StatusPagamento status);
+    Optional<Pagamento> findFirstTravadoByFreteIdAndFinalidadeAndStatusNotOrderByCriadoEmDesc(
+            UUID freteId, Finalidade finalidade, StatusPagamento status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Pagamento p WHERE p.id = :id")
@@ -32,7 +35,7 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
     @Query("SELECT p FROM Pagamento p WHERE p.cobrancaId = :cobrancaId")
     Optional<Pagamento> travarPelaCobranca(String cobrancaId);
 
-    /** Pagamentos com adiantamento ou saldo transferido ao motorista no período [de, ate). */
+    /** Cobranças com adiantamento, saldo ou estadia transferidos ao motorista no período [de, ate). */
     @Query("""
             select p from Pagamento p join fetch p.frete
             where p.motorista.id = :motoristaId
@@ -41,9 +44,9 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
             """)
     List<Pagamento> recebidosNoPeriodo(UUID motoristaId, Instant de, Instant ate);
 
-    boolean existsByFreteIdAndStatusNot(UUID freteId, StatusPagamento status);
+    boolean existsByFreteIdAndFinalidadeAndStatusNot(UUID freteId, Finalidade finalidade, StatusPagamento status);
 
-    boolean existsByFreteIdAndStatus(UUID freteId, StatusPagamento status);
+    boolean existsByFreteIdAndFinalidadeAndStatus(UUID freteId, Finalidade finalidade, StatusPagamento status);
 
     /** Saldos com janela de contestação vencida e sem bloqueio: o job libera. */
     @Query("""
@@ -55,10 +58,18 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
     /** Carga já saiu, mas o adiantamento não foi (PSP fora do ar na hora): o job tenta de novo. */
     @Query("""
             SELECT p FROM Pagamento p
-            WHERE p.status = br.com.fretai.pagamento.domain.StatusPagamento.RETIDO
+            WHERE p.finalidade = br.com.fretai.pagamento.domain.Finalidade.FRETE
+              AND p.status = br.com.fretai.pagamento.domain.StatusPagamento.RETIDO
               AND p.frete.status IN (br.com.fretai.frete.domain.StatusFrete.EM_TRANSITO,
                                      br.com.fretai.frete.domain.StatusFrete.ENTREGUE)""")
     List<Pagamento> adiantamentosAtrasados();
+
+    /** Estadia paga que ainda não foi para o motorista (PSP fora do ar na hora): o job tenta de novo. */
+    @Query("""
+            SELECT p FROM Pagamento p
+            WHERE p.finalidade = br.com.fretai.pagamento.domain.Finalidade.ESTADIA
+              AND p.status = br.com.fretai.pagamento.domain.StatusPagamento.RETIDO""")
+    List<Pagamento> estadiasAtrasadas();
 
     /** Frete cancelado, mas a cobrança segue aberta ou paga (PSP fora do ar na hora): o job tenta o estorno de novo. */
     @Query("""
@@ -75,10 +86,11 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
               AND p.status <> br.com.fretai.pagamento.domain.StatusPagamento.ESTORNADO""")
     List<Pagamento> devolucoesAtrasadas();
 
-    /** Base do "% em dia": cobranças da empresa que já venceram (pagas ou não), menos as canceladas. */
+    /** Base do "% em dia": cobranças de frete da empresa que já venceram (pagas ou não), menos as canceladas. */
     @Query("""
             SELECT p FROM Pagamento p
-            WHERE p.contratanteEmpresa.id = :empresaId AND p.vencimento < :agora
+            WHERE p.finalidade = br.com.fretai.pagamento.domain.Finalidade.FRETE
+              AND p.contratanteEmpresa.id = :empresaId AND p.vencimento < :agora
               AND (p.status <> br.com.fretai.pagamento.domain.StatusPagamento.ESTORNADO OR p.pagoEm IS NOT NULL)""")
     List<Pagamento> vencidosDaEmpresa(UUID empresaId, Instant agora);
 }

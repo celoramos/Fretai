@@ -3,7 +3,7 @@ import type { ComprovanteRenda, VerificacaoComprovante } from '../../tipos'
 import { motoristaDemo } from '../cadastros'
 import { invalido, json, problema } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
-import { M1, fretes, pagamentos } from '../semente'
+import { M1, cobrancasEstadia, fretes, pagamentos } from '../semente'
 
 const FUSO = 'America/Sao_Paulo'
 const ALFABETO = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
@@ -43,6 +43,8 @@ function linhas(meses: string[]) {
     const l: ComprovanteRenda['linhas'] = []
     if (p.valorAdiantamento > 0 && dentro(p.adiantamentoLiberadoEm)) l.push({ data: diaDe(p.adiantamentoLiberadoEm), freteId: f.id, rota, parcela: 'Adiantamento', valor: p.valorAdiantamento })
     if (dentro(p.saldoLiberadoEm)) l.push({ data: diaDe(p.saldoLiberadoEm), freteId: f.id, rota, parcela: 'Saldo', valor: p.valorSaldo })
+    const e = cobrancasEstadia.find((x) => x.freteId === f.id)
+    if (e && dentro(e.repassadoEm)) l.push({ data: diaDe(e.repassadoEm), freteId: f.id, rota, parcela: 'Estadia', valor: e.valor })
     return l
   }).sort((a, z) => a.data.localeCompare(z.data))
 }

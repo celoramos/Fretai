@@ -8,6 +8,7 @@ import br.com.fretai.pagamento.application.dto.PagamentoResponse;
 import br.com.fretai.pagamento.application.dto.ReenvioResponse;
 import br.com.fretai.pagamento.application.dto.RepasseParadoResponse;
 import br.com.fretai.pagamento.domain.EventosPagamento;
+import br.com.fretai.pagamento.domain.Finalidade;
 import br.com.fretai.pagamento.domain.GatewayPagamento;
 import br.com.fretai.pagamento.domain.Pagamento;
 import br.com.fretai.pagamento.domain.PagamentoRepository;
@@ -50,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
  * </ol>
  * Cancelado antes da saída, a cobrança é cancelada ou o valor devolvido. Entrega contestada segura o saldo até um
  * administrador decidir; se a contestação procede, ele divide o saldo entre o motorista e quem contratou.
+ * A estadia é outra cobrança: ver {@link CobrancaDaEstadia}.
  */
 @Service
 public class PagamentoService {
@@ -99,11 +101,12 @@ public class PagamentoService {
             throw new RegraNegocioException("O motorista ainda não cadastrou a chave Pix para receber.");
         }
         BigDecimal valor = Objects.requireNonNull(frete.getValorAcordado(), "Frete aceito sem valor acordado.");
+        Pagador pagador = Pagador.de(frete);
         Instant vencimento = Instant.now().plus(prazoCobranca);
 
         GatewayPagamento.CobrancaPix cobranca = gateway.criarCobrancaPix(new GatewayPagamento.NovaCobranca(
                 freteId.toString(), valor, LocalDate.ofInstant(vencimento, BRASILIA),
-                "Frete Fretaí " + freteId, nomePagador(frete), documentoPagador(frete), emailPagador(frete)));
+                "Frete Fretaí " + freteId, pagador.nome(), pagador.documento(), pagador.email()));
         Pagamento pagamento = new Pagamento(frete, valor,
                 Objects.requireNonNullElse(frete.getAdiantamentoPercentual(), BigDecimal.ZERO), vencimento,
                 gateway.nome(), cobranca);
@@ -152,13 +155,15 @@ public class PagamentoService {
         if (notificacao.tipo() == GatewayPagamento.TipoNotificacao.PAGAMENTO_CONFIRMADO) {
             if (pagamento.getStatus() == StatusPagamento.PENDENTE) {
                 if (!pagamento.cobertoPor(notificacao.valor())) {
-                    log.error("A cobrança {} do frete {} foi paga com {} em vez de {}; o frete não foi garantido: conferir à mão.",
+                    log.error("A cobrança {} do frete {} foi paga com {} em vez de {} e não vale como paga: conferir à mão.",
                             pagamento.getCobrancaId(), pagamento.getFrete().getId(), notificacao.valor(),
                             pagamento.getValorTotal());
                     return;
                 }
                 pagamento.confirmarRecebimento(Instant.now());
-                if (pagamento.getFrete().getStatus() == StatusFrete.CANCELADO) {
+                if (pagamento.getFinalidade() == Finalidade.ESTADIA) {
+                    eventos.publishEvent(new EventosPagamento.EstadiaRecebida(pagamento.getId()));
+                } else if (pagamento.getFrete().getStatus() == StatusFrete.CANCELADO) {
                     // A cobrança não pôde ser cancelada no PSP e foi paga depois: ninguém é avisado para
                     // carregar, e o job devolve o valor.
                     log.warn("Pix do frete cancelado {} recebido; o valor será devolvido.", pagamento.getFrete().getId());
@@ -321,7 +326,8 @@ public class PagamentoService {
     }
 
     private Optional<Pagamento> vigente(UUID freteId) {
-        return pagamentoRepository.findFirstByFreteIdAndStatusNotOrderByCriadoEmDesc(freteId, StatusPagamento.ESTORNADO);
+        return pagamentoRepository.findFirstByFreteIdAndFinalidadeAndStatusNotOrderByCriadoEmDesc(freteId,
+                Finalidade.FRETE, StatusPagamento.ESTORNADO);
     }
 
     /**
@@ -332,29 +338,17 @@ public class PagamentoService {
         if (frete.getStatus() != StatusFrete.CANCELADO) {
             return Optional.empty();
         }
-        return pagamentoRepository.findFirstByFreteIdAndStatusAndPagoEmIsNotNullOrderByCriadoEmDesc(frete.getId(),
-                StatusPagamento.ESTORNADO);
+        return pagamentoRepository.findFirstByFreteIdAndFinalidadeAndStatusAndPagoEmIsNotNullOrderByCriadoEmDesc(
+                frete.getId(), Finalidade.FRETE, StatusPagamento.ESTORNADO);
     }
 
     private Optional<Pagamento> vigenteTravado(UUID freteId) {
-        return pagamentoRepository.findFirstTravadoByFreteIdAndStatusNotOrderByCriadoEmDesc(freteId,
-                StatusPagamento.ESTORNADO);
+        return pagamentoRepository.findFirstTravadoByFreteIdAndFinalidadeAndStatusNotOrderByCriadoEmDesc(freteId,
+                Finalidade.FRETE, StatusPagamento.ESTORNADO);
     }
 
     private Frete carregarFrete(UUID freteId) {
         return freteRepository.findById(freteId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Frete não encontrado."));
-    }
-
-    private static String nomePagador(Frete f) {
-        return f.getEmpresa() != null ? f.getEmpresa().getRazaoSocial() : f.getCliente().getNome();
-    }
-
-    private static String documentoPagador(Frete f) {
-        return f.getEmpresa() != null ? f.getEmpresa().getCnpj() : f.getCliente().getCpf();
-    }
-
-    private static String emailPagador(Frete f) {
-        return f.getCliente() != null ? f.getCliente().getEmail() : null;
     }
 }

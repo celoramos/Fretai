@@ -109,7 +109,7 @@ export function ComprovanteRenda() {
       )}
 
       <footer className="comprovante__rodape">
-        <p>Adiantamentos e saldos de frete transferidos pelo Fretaí à chave Pix do motorista ({contar(c.fretes, 'frete', 'fretes')} no período). Cada parcela conta no mês em que caiu.</p>
+        <p>Adiantamentos, saldos e estadias de frete transferidos pelo Fretaí à chave Pix do motorista ({contar(c.fretes, 'frete', 'fretes')} no período). Cada parcela conta no mês em que caiu.</p>
         <p>Código de conferência: <strong className="comprovante__codigo">{c.codigo}</strong></p>
         <p>Confira em {conferir}</p>
         <p>Emitido em {new Date(c.emitidoEm).toLocaleString('pt-BR', { timeZone: FUSO })}</p>

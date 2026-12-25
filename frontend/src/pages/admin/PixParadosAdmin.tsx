@@ -8,7 +8,7 @@ import { useTitulo } from '../../useTitulo'
 import { ConfirmacaoNaFila } from './AcoesDaFila'
 
 const PARCELA: Record<RepasseParado['parcela'], string> = {
-  ADIANTAMENTO: 'Adiantamento do frete', SALDO: 'Saldo do frete', DEVOLUCAO: 'Devolução da contestação do frete',
+  ADIANTAMENTO: 'Adiantamento do frete', SALDO: 'Saldo do frete', DEVOLUCAO: 'Devolução da contestação do frete', ESTADIA: 'Estadia do frete',
 }
 const dinheiro = (valor: number) => `R$\u00a0${reaisCentavos(valor)}`
 
@@ -41,7 +41,7 @@ export function PixParadosAdmin() {
       {estado.fase === 'carregando' && estado.mostrarEsqueleto && <><Esqueleto linhas={4} /><Esqueleto linhas={4} /></>}
       {estado.fase === 'erro' && <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}
       {estado.fase === 'pronto' && fila.length === 0 && (
-        <Vazio titulo="Nenhum Pix parado.">Quando um adiantamento, um saldo ou uma devolução falhar três vezes, entra aqui.</Vazio>
+        <Vazio titulo="Nenhum Pix parado.">Quando um adiantamento, um saldo, uma estadia ou uma devolução falhar três vezes, entra aqui.</Vazio>
       )}
       {fila.length > 0 && (
         <ul className="fila__lista">

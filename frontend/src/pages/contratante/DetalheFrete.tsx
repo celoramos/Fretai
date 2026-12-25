@@ -5,6 +5,7 @@ import type { EventoFrete, Frete, Pagamento, Problema, Proposta } from '../../ap
 import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { Avaliar } from '../../components/Avaliar'
 import { Ocorrencias } from '../../components/Ocorrencias'
+import { PagarEstadia } from '../../components/PagarEstadia'
 import { PixPendente } from '../../components/PixPendente'
 import { ResumoEstadia } from '../../components/ResumoEstadia'
 import { CancelarFrete } from '../../components/CancelarFrete'
@@ -232,7 +233,7 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
     <div className="pagamento-e cartao">
       {pagamento.status === 'PENDENTE' && <PixPendente pix={pagamento} />}
       <DatasDoPagamento pagamento={pagamento} />
-      {frete.estadia && <ResumoEstadia estadia={frete.estadia} />}
+      {frete.estadia && <ResumoEstadia estadia={frete.estadia}><PagarEstadia frete={frete} /></ResumoEstadia>}
     </div>
   )
 }

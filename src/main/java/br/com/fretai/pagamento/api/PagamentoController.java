@@ -1,6 +1,8 @@
 package br.com.fretai.pagamento.api;
 
+import br.com.fretai.pagamento.application.CobrancaDaEstadia;
 import br.com.fretai.pagamento.application.PagamentoService;
+import br.com.fretai.pagamento.application.dto.CobrancaEstadiaResponse;
 import br.com.fretai.pagamento.application.dto.PagamentoResponse;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import java.util.Locale;
@@ -22,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PagamentoController {
 
     private final PagamentoService pagamentoService;
+    private final CobrancaDaEstadia cobrancaDaEstadia;
 
-    public PagamentoController(PagamentoService pagamentoService) {
+    public PagamentoController(PagamentoService pagamentoService, CobrancaDaEstadia cobrancaDaEstadia) {
         this.pagamentoService = pagamentoService;
+        this.cobrancaDaEstadia = cobrancaDaEstadia;
     }
 
     /** O contratante gera o Pix depois do aceite. A resposta traz o copia-e-cola e o QR Code. */
@@ -37,6 +41,18 @@ public class PagamentoController {
     @GetMapping("/api/fretes/{freteId}/pagamento")
     public PagamentoResponse buscar(@PathVariable UUID freteId, @AuthenticationPrincipal UsuarioLogado quem) {
         return pagamentoService.buscar(freteId, quem);
+    }
+
+    /** Depois da entrega, se o motorista ficou parado além das horas livres. O valor é o da conta, não vem no pedido. */
+    @PostMapping("/api/fretes/{freteId}/estadia/pagamento")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CobrancaEstadiaResponse cobrarEstadia(@PathVariable UUID freteId, @AuthenticationPrincipal UsuarioLogado quem) {
+        return cobrancaDaEstadia.gerar(freteId, quem);
+    }
+
+    @GetMapping("/api/fretes/{freteId}/estadia/pagamento")
+    public CobrancaEstadiaResponse buscarEstadia(@PathVariable UUID freteId, @AuthenticationPrincipal UsuarioLogado quem) {
+        return cobrancaDaEstadia.buscar(freteId, quem);
     }
 
     /**

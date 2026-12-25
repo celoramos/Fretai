@@ -140,6 +140,21 @@ export interface Estadia {
   total: number | null
 }
 
+/** O Pix da estadia, separado do Pix do frete. RETIDO: pago, a caminho do motorista. LIBERADO: já com ele. */
+export interface CobrancaEstadia {
+  id: string
+  freteId: string
+  status: 'PENDENTE' | 'RETIDO' | 'LIBERADO'
+  valor: number
+  cobrancaId: string | null
+  /** O código e o QR Code só vêm enquanto falta pagar. */
+  pixCopiaECola: string | null
+  pixQrCodeBase64: string | null
+  vencimento: string | null
+  pagoEm: string | null
+  repassadoEm: string | null
+}
+
 export interface FreteEncontrado {
   distanciaOrigemKm: number
   frete: Frete
@@ -450,7 +465,7 @@ export interface ComprovanteRenda {
   mediaMensal: number
   fretes: number
   meses: { mes: string; total: number; fretes: number }[]
-  linhas: { data: string; freteId: string; rota: string; parcela: 'Adiantamento' | 'Saldo'; valor: number }[]
+  linhas: { data: string; freteId: string; rota: string; parcela: 'Adiantamento' | 'Saldo' | 'Estadia'; valor: number }[]
   emitidoEm: string
 }
 
@@ -613,7 +628,7 @@ export interface RepasseParado {
   /** O motorista; na devolução, quem contratou o frete. */
   destinatario: string
   telefone: string | null
-  parcela: 'ADIANTAMENTO' | 'SALDO' | 'DEVOLUCAO'
+  parcela: 'ADIANTAMENTO' | 'SALDO' | 'DEVOLUCAO' | 'ESTADIA'
   valor: number
   tentativas: number
   /** O que o provedor de pagamento disse na última falha. */

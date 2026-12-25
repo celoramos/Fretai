@@ -451,7 +451,7 @@
 .pagamento-e { display: grid; gap: var(--esp-6); max-width: var(--largura-pagamento); }
 .pix { display: flex; flex-wrap: wrap; gap: var(--esp-6); }
 .pix__qr { background: var(--cor-papel); padding: var(--esp-2); border-radius: var(--raio-campo); }
-.pix__texto { display: grid; gap: var(--esp-3); flex: 1; min-width: 0; align-content: start; }
+.pix__texto { display: grid; gap: var(--esp-3); flex: 1 1 240px; min-width: 0; align-content: start; }
 .pix__codigo { display: block; padding: var(--esp-3); border: var(--borda) solid var(--cor-linha); border-radius: var(--raio-campo); font-size: var(--tam-legenda); overflow-wrap: anywhere; }
 .pix__acoes { display: flex; flex-wrap: wrap; gap: var(--esp-3); align-items: center; }
 
@@ -1181,6 +1181,9 @@ ol.legal__itens { list-style: decimal; }
 /* ---------- estadia (cronômetro da espera na coleta e na entrega) ---------- */
 .estadia-resumo { display: grid; gap: var(--esp-2); }
 .estadia-resumo__titulo { font-size: var(--tam-bloco); font-weight: var(--peso-forte); }
+.estadia-pagar { display: grid; gap: var(--esp-4); margin-top: var(--esp-2); }
+.estadia-pagar__frase { font-weight: var(--peso-forte); font-variant-numeric: tabular-nums; }
+.estadia-pagar__botao { justify-self: start; }
 .estadia { display: grid; gap: var(--esp-1); font-variant-numeric: tabular-nums; }
 .estadia__linha { color: var(--cor-texto); }
 .estadia__valor { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }

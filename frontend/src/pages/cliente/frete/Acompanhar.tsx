@@ -11,6 +11,8 @@ import { Estrada } from '../../../components/Estrada'
 import { Aviso } from '../../../components/ui'
 import { LiberarSaida } from '../../../components/LiberarSaida'
 import { Ocorrencias } from '../../../components/Ocorrencias'
+import { PagarEstadia } from '../../../components/PagarEstadia'
+import { ResumoEstadia } from '../../../components/ResumoEstadia'
 import { dataHora, diaDaSemana, reais, reaisCentavos } from '../../../formato'
 import { useComputador } from '../../../largura'
 import { linkWhatsApp } from '../../../whatsapp'
@@ -102,6 +104,12 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
           <LiberarSaida frete={frete} aoMudar={recarregar} className="frete-c__cartao" />
 
           {frete.status === 'ENTREGUE' && <CanhotoDoCliente frete={frete} nome={nome} aoContestar={recarregar} />}
+
+          {frete.estadia && frete.status !== 'CANCELADO' && (
+            <section className="frete-c__cartao">
+              <ResumoEstadia estadia={frete.estadia}><PagarEstadia frete={frete} /></ResumoEstadia>
+            </section>
+          )}
 
           {quem && <Ocorrencias frete={frete} souMotorista={false} className="frete-c__cartao" />}
 

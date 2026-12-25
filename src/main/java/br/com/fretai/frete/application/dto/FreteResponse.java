@@ -111,14 +111,8 @@ public record FreteResponse(
             if (coleta == null && entrega == null) {
                 return null;
             }
-            BigDecimal total = e.getCapacidadeKg() == null ? null
-                    : valorOuZero(coleta).add(valorOuZero(entrega));
             return new EstadiaResponse(coleta, entrega, e.getCapacidadeKg(), e.getBase(), e.getValorToneladaHora(),
-                    e.getFranquiaHoras(), total);
-        }
-
-        private static BigDecimal valorOuZero(ParadaResponse p) {
-            return p == null || p.valor() == null ? BigDecimal.ZERO : p.valor();
+                    e.getFranquiaHoras(), e.total(frete.getConcluidoEm(), agora));
         }
     }
 

@@ -3,6 +3,7 @@ package br.com.fretai.pagamento.application;
 import br.com.fretai.entrega.domain.Canhoto;
 import br.com.fretai.entrega.domain.EventosEntrega;
 import br.com.fretai.frete.domain.EventosFrete;
+import br.com.fretai.pagamento.domain.EventosPagamento;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -27,10 +28,13 @@ class ReacoesAoFrete {
     private static final Logger log = LoggerFactory.getLogger(ReacoesAoFrete.class);
 
     private final PagamentoService pagamentoService;
+    private final CobrancaDaEstadia cobrancaDaEstadia;
     private final TransactionTemplate novaTransacao;
 
-    ReacoesAoFrete(PagamentoService pagamentoService, PlatformTransactionManager transacoes) {
+    ReacoesAoFrete(PagamentoService pagamentoService, CobrancaDaEstadia cobrancaDaEstadia,
+                   PlatformTransactionManager transacoes) {
         this.pagamentoService = pagamentoService;
+        this.cobrancaDaEstadia = cobrancaDaEstadia;
         this.novaTransacao = new TransactionTemplate(transacoes);
         this.novaTransacao.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -40,6 +44,13 @@ class ReacoesAoFrete {
     public void transporteIniciado(EventosFrete.TransporteIniciado evento) {
         tentar("liberar o adiantamento", evento.freteId().toString(),
                 () -> pagamentoService.liberarAdiantamentoDoFrete(evento.freteId()));
+    }
+
+    /** Também sem transação em volta. Se o PSP falhar, o webhook já valeu e o job manda depois. */
+    @TransactionalEventListener
+    public void estadiaRecebida(EventosPagamento.EstadiaRecebida evento) {
+        tentar("mandar a estadia ao motorista", evento.pagamentoId().toString(),
+                () -> cobrancaDaEstadia.repassar(evento.pagamentoId()));
     }
 
     @TransactionalEventListener
@@ -80,11 +91,11 @@ class ReacoesAoFrete {
         tentar(acao, freteId, () -> novaTransacao.executeWithoutResult(status -> passo.run()));
     }
 
-    private static void tentar(String acao, String freteId, Runnable passo) {
+    private static void tentar(String acao, String id, Runnable passo) {
         try {
             passo.run();
         } catch (RuntimeException e) {
-            log.error("Não foi possível {} do frete {}.", acao, freteId, e);
+            log.error("Não foi possível {} ({}).", acao, id, e);
         }
     }
 }
