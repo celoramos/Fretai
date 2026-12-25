@@ -13,7 +13,7 @@ import { Estrada } from '../../components/Estrada'
 import { FretesDeVolta } from '../../components/FretesDeVolta'
 import { Ocorrencias } from '../../components/Ocorrencias'
 import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
-import { carga, contar, contratante, faixaDoPeso, porKm } from '../../formato'
+import { carga, contar, contratante, faixaDoPeso, paraDigitar, porKm, reais } from '../../formato'
 import { type Modelo, modeloDe } from '../../frota/veiculos'
 import { useComputador } from '../../largura'
 import { type Impedimento, respostaDaProposta } from '../../negociacao'
@@ -165,7 +165,7 @@ function LinkDaCalculadora({ frete, valor }: { frete: Frete; valor: number | nul
   if (frete.distanciaKm == null) return null
   return (
     <Link className="frete-m__conta" to={`/motorista/calculadora?${new URLSearchParams(Object.entries({
-      km: String(frete.distanciaKm), valor: valor != null ? String(valor) : '', carga: frete.tipoCargaAntt ?? '',
+      km: paraDigitar(frete.distanciaKm), valor: valor != null ? reais(valor) : '', carga: frete.tipoCargaAntt ?? '',
       eixos: frete.preco?.eixosConsiderados != null ? String(frete.preco.eixosConsiderados) : '',
     }).filter(([, v]) => v))}`}>Esse frete paga a viagem? Fazer a conta</Link>
   )

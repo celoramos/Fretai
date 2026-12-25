@@ -46,6 +46,9 @@ export function lerReais(texto: string) {
   return Number(limpo.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'))
 }
 
+/** Peso digitado em kg: só os algarismos, até cinco. O corte vem depois da limpeza, senão colar "30.000" vira 3000. */
+export const digitarKg = (texto: string) => texto.replace(/\D/g, '').slice(0, 5)
+
 export const mesAno = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
 
 /** CNPJ com a máscara da Receita. Serve também para o CNPJ com letras: a máscara é a mesma. */

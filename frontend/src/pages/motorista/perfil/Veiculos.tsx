@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { api, comoProblema } from '../../../api/cliente'
 import type { CategoriaVeiculo, NovoVeiculo, Veiculo } from '../../../api/tipos'
-import { CARROCERIAS, CATEGORIAS, ORDEM_CATEGORIAS, TIPOS_CAMINHAO } from '../../../formato'
+import { CARROCERIAS, CATEGORIAS, digitarKg, ORDEM_CATEGORIAS, TIPOS_CAMINHAO } from '../../../formato'
 import { Bloco } from './Bloco'
 
 const PLACA = /^[A-Z]{3}\d[A-Z0-9]\d{2}$/
@@ -169,8 +169,8 @@ function DadosCaminhao({ motoristaId, veiculo: v, aoSalvar, aoCancelar }: { moto
       </div>
       <div className="campo">
         <label htmlFor={`capacidade-${v.id}`} className="campo__rotulo">Capacidade (kg)</label>
-        <input id={`capacidade-${v.id}`} className="campo__entrada" inputMode="numeric" maxLength={5} placeholder="14000" value={capacidade}
-          onChange={(e) => setCapacidade(e.target.value.replace(/\D/g, ''))} aria-describedby={`capacidade-${v.id}-dica`} />
+        <input id={`capacidade-${v.id}`} className="campo__entrada" inputMode="numeric" placeholder="14000" value={capacidade}
+          onChange={(e) => setCapacidade(digitarKg(e.target.value))} aria-describedby={`capacidade-${v.id}-dica`} />
         <p id={`capacidade-${v.id}-dica`} className="campo__ajuda">Como no CRLV. A estadia conta pela capacidade, não pelo peso levado.</p>
       </div>
       <label className="opcao"><input type="checkbox" checked={rastreador} onChange={(e) => setRastreador(e.target.checked)} /><span>Tem rastreador</span></label>
