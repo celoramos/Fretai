@@ -1,3 +1,4 @@
+import { lerCorpo } from './corpo'
 import type { Conta, Problema, Tokens } from './tipos'
 
 /*
@@ -155,8 +156,7 @@ export async function api<T>(metodo: Metodo, caminho: string, corpo?: unknown, c
       : { title: 'Sem conexão', detail: 'Não foi possível falar com o Fretaí. Confira o sinal e tente de novo.', status: 0 })
   }
   if (!resposta.ok) throw new ErroApi(await lerProblema(resposta))
-  if (resposta.status === 204) return undefined as T
-  return (await resposta.json()) as T
+  return lerCorpo<T>(resposta)
 }
 
 async function abrirSessao(caminho: string, corpo: unknown): Promise<Conta> {
