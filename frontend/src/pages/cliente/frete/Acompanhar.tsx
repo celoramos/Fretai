@@ -100,9 +100,8 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
 
           <LiberarSaida frete={frete} aoMudar={recarregar} className="frete-c__cartao" />
 
-          {frete.status === 'ENTREGUE' && <CanhotoDoCliente freteId={frete.id} nome={nome} />}
+          {frete.status === 'ENTREGUE' && <CanhotoDoCliente frete={frete} nome={nome} aoContestar={recarregar} />}
 
-          {frete.status === 'ENTREGUE' && frete.nomeDestinatario && <CodigoDeQuemRecebe nomeDestinatario={frete.nomeDestinatario} />}
 
           {frete.status === 'PAGO' && quem && (
             <section className="frete-c__cartao" aria-labelledby="t-avaliar">
@@ -152,7 +151,9 @@ function EtapaDoFrete({ c, frete, eventos, pagamento }: { c: ReturnType<typeof c
   )
 }
 
-function CodigoDeQuemRecebe({ nomeDestinatario }: { nomeDestinatario: string }) {
+/** Só enquanto dá para contestar: depois do prazo ou da primeira contestação, o código não serve mais. */
+function CodigoDeQuemRecebe({ nomeDestinatario, canhoto, agora }: { nomeDestinatario: string | null; canhoto: Canhoto; agora: number }) {
+  if (!nomeDestinatario || canhoto.contestado || new Date(canhoto.contestacaoAte).getTime() <= agora) return null
   return (
     <section className="frete-c__cartao" aria-labelledby="t-codigo">
       <h2 id="t-codigo">Código de quem recebe</h2>
@@ -201,7 +202,7 @@ function ZapDoMotorista({ contato, nome }: { contato: Recurso<Contato | null>; n
 }
 
 /** O canhoto da entrega e, dentro do prazo, "Algo chegou errado" com o motivo obrigatório. */
-function CanhotoDoCliente({ freteId, nome }: { freteId: string; nome: string }) {
+function CanhotoDoCliente({ frete: { id: freteId, nomeDestinatario }, nome, aoContestar }: { frete: Frete; nome: string; aoContestar: () => void }) {
   const [estado, recarregar] = useRecurso(() => ouNulo(api<Canhoto>('GET', `/api/fretes/${freteId}/canhoto`)), [freteId])
   const [abertoEm] = useState(() => Date.now())
   const [aberto, setAberto] = useState(false)
@@ -219,6 +220,7 @@ function CanhotoDoCliente({ freteId, nome }: { freteId: string; nome: string }) 
     try {
       await api('POST', `/api/fretes/${freteId}/canhoto/contestacao`, { motivo: motivo.trim() })
       recarregar()
+      aoContestar()
     } catch (falha) {
       setErro(comoProblema(falha).detail)
       setEnviando(false)
@@ -226,39 +228,42 @@ function CanhotoDoCliente({ freteId, nome }: { freteId: string; nome: string }) 
   }
 
   return (
-    <section className="frete-c__cartao" aria-labelledby="t-canhoto">
-      <h2 id="t-canhoto">Canhoto da entrega</h2>
-      <EvidenciaCanhoto canhoto={canhoto} aoRecarregar={recarregar}>
-        <div aria-live="polite" className="canhoto__contestacao">
-          {canhoto.resolucao ? (
-            <p role="status" className="frete-c__texto">{canhoto.resolucao === 'ENTREGA_CONFIRMADA'
-              ? `Contestação analisada: a entrega foi confirmada, e o saldo vai para ${nome}.`
-              : 'Contestação analisada: você tinha razão, e uma parte do saldo volta para você.'}</p>
-          ) : canhoto.contestado ? (
-            <p role="status" className="frete-c__texto">Contestação enviada. O pagamento fica parado até um administrador decidir, e {nome} foi avisado.</p>
-          ) : !noPrazo ? (
-            <p className="frete-c__texto">O prazo para contestar terminou em {dataHora(canhoto.contestacaoAte)}.</p>
-          ) : !aberto ? (
-            <>
-              <p className="frete-c__texto">Se está tudo certo, não precisa fazer nada. O pagamento vai para {nome} em {horas} h.</p>
-              <button type="button" className="botao botao--secundario" onClick={() => setAberto(true)}>Algo chegou errado</button>
-            </>
-          ) : (
-            <div className="frete-c__contestar">
-              <div className="campo">
-                <label htmlFor="motivo" className="campo__rotulo">O que aconteceu?</label>
-                <textarea id="motivo" className="campo__entrada campo__entrada--texto" rows={3} maxLength={500} autoFocus value={motivo}
-                  placeholder="Ex.: o espelho do guarda-roupa chegou quebrado" onChange={(e) => setMotivo(e.target.value)} />
+    <>
+      <section className="frete-c__cartao" aria-labelledby="t-canhoto">
+        <h2 id="t-canhoto">Canhoto da entrega</h2>
+        <EvidenciaCanhoto canhoto={canhoto} aoRecarregar={recarregar}>
+          <div aria-live="polite" className="canhoto__contestacao">
+            {canhoto.resolucao ? (
+              <p role="status" className="frete-c__texto">{canhoto.resolucao === 'ENTREGA_CONFIRMADA'
+                ? `Contestação analisada: a entrega foi confirmada, e o saldo vai para ${nome}.`
+                : 'Contestação analisada: você tinha razão, e uma parte do saldo volta para você.'}</p>
+            ) : canhoto.contestado ? (
+              <p role="status" className="frete-c__texto">Contestação enviada. O pagamento fica parado até um administrador decidir, e {nome} foi avisado.</p>
+            ) : !noPrazo ? (
+              <p className="frete-c__texto">O prazo para contestar terminou em {dataHora(canhoto.contestacaoAte)}.</p>
+            ) : !aberto ? (
+              <>
+                <p className="frete-c__texto">Se está tudo certo, não precisa fazer nada. O pagamento vai para {nome} em {horas} h.</p>
+                <button type="button" className="botao botao--secundario" onClick={() => setAberto(true)}>Algo chegou errado</button>
+              </>
+            ) : (
+              <div className="frete-c__contestar">
+                <div className="campo">
+                  <label htmlFor="motivo" className="campo__rotulo">O que aconteceu?</label>
+                  <textarea id="motivo" className="campo__entrada campo__entrada--texto" rows={3} maxLength={500} autoFocus value={motivo}
+                    placeholder="Ex.: o espelho do guarda-roupa chegou quebrado" onChange={(e) => setMotivo(e.target.value)} />
+                </div>
+                {erro && <Aviso tom="perigo" titulo="Não deu para enviar.">{erro}</Aviso>}
+                <div className="frete-c__acoes">
+                  <button type="button" className="botao botao--perigo" disabled={!motivo.trim() || enviando} onClick={contestar}>{enviando ? 'Enviando…' : 'Enviar contestação'}</button>
+                  <button type="button" className="botao botao--fantasma" onClick={() => { setAberto(false); setMotivo('') }}>Voltar</button>
+                </div>
               </div>
-              {erro && <Aviso tom="perigo" titulo="Não deu para enviar.">{erro}</Aviso>}
-              <div className="frete-c__acoes">
-                <button type="button" className="botao botao--perigo" disabled={!motivo.trim() || enviando} onClick={contestar}>{enviando ? 'Enviando…' : 'Enviar contestação'}</button>
-                <button type="button" className="botao botao--fantasma" onClick={() => { setAberto(false); setMotivo('') }}>Voltar</button>
-              </div>
-            </div>
-          )}
-        </div>
-      </EvidenciaCanhoto>
-    </section>
+            )}
+          </div>
+        </EvidenciaCanhoto>
+      </section>
+      <CodigoDeQuemRecebe nomeDestinatario={nomeDestinatario} canhoto={canhoto} agora={abertoEm} />
+    </>
   )
 }
