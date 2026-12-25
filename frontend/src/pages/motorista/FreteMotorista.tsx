@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api/cliente'
 import type { Contato, FotoCarga, Frete, EventoFrete, Pagamento, Pagina, PerfilEmpresa, Proposta, Conta, Veiculo } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
-import { exigenciaDoFrete, porQueNaoLeva, tituloDoFrete } from '../../compatibilidade'
+import { exigenciaDoFrete, tituloDoFrete, veiculoQueLeva } from '../../compatibilidade'
 import { Avaliar } from '../../components/Avaliar'
 import { SobraDaViagem } from '../../components/SobraDaViagem'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
@@ -100,7 +100,7 @@ async function oQuePrecisaParaNegociar(frete: Frete, usuarioId: string): Promise
     buscarImpedimento(frete, usuarioId),
     talvez(api<Veiculo[]>('GET', `/api/motoristas/${usuarioId}/veiculos`)),
   ])
-  const serve = veiculos?.find((v) => porQueNaoLeva(frete, v) === null)
+  const serve = veiculoQueLeva(frete, veiculos)
   return { impedimento, meuVeiculo: serve ? modeloDe(serve) : null }
 }
 

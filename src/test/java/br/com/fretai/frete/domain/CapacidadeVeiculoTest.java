@@ -7,6 +7,7 @@ import br.com.fretai.usuario.domain.CategoriaVeiculo;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.veiculo.domain.Veiculo;
 import java.math.BigDecimal;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("Peso que cada tamanho de veículo leva (frete de pessoa física)")
+@DisplayName("Peso que cada tamanho de veículo leva")
 class CapacidadeVeiculoTest {
 
     private static final Autor AUTOR = new Autor(UUID.randomUUID(), Papel.MOTORISTA);
@@ -64,6 +65,25 @@ class CapacidadeVeiculoTest {
         RegraNegocioException erro = assertThrows(RegraNegocioException.class,
                 () -> frete.exigirVeiculoDoTamanho(motorista, null));
         assertEquals("Uma van ou furgão leva até 1.500 kg, e esta carga tem 2.000 kg.", erro.getMessage());
+    }
+
+    @Test
+    @DisplayName("Frete de empresa que aceita qualquer veículo: 28 toneladas não vão numa van")
+    void empresaTambemConferePeso() {
+        Frete frete = Frete.publicar(Fixtures.embarcador(), new EnderecoFrete(Fixtures.enderecoSaoPaulo(), "100", null, null),
+                new EnderecoFrete(Fixtures.enderecoRioDeJaneiro(), "50", null, null), Fixtures.cargaCeramica(),
+                new BigDecimal("6500.00"), Fixtures.DIA_COMUM, new RequisitosFrete(Set.of(), Set.of(), false, false), AUTOR);
+        Motorista motorista = Fixtures.motorista(CategoriaVeiculo.CAMINHAO);
+        ReflectionTestUtils.setField(motorista, "id", UUID.randomUUID());
+        Veiculo van = new Veiculo(motorista, "VAN1A23", CategoriaVeiculo.VAN, "Master", null, null, null, null, false);
+
+        String naoLeva = "Uma van ou furgão leva até 1.500 kg, e esta carga tem 28.000 kg.";
+        assertEquals(naoLeva, assertThrows(RegraNegocioException.class,
+                () -> frete.exigirVeiculoDoTamanho(motorista, van)).getMessage());
+        assertEquals(naoLeva, assertThrows(RegraNegocioException.class,
+                () -> frete.aceitarPeloValorAnunciado(motorista, van, AUTOR)).getMessage());
+        assertFalse(frete.aceitaVeiculo(van), "nem entra no aviso de frete perto");
+        assertTrue(frete.aceitaVeiculo(Fixtures.carretaSider(motorista)));
     }
 
     private static Frete freteDe(String pesoKg, CategoriaVeiculo pedida) {
