@@ -16,7 +16,7 @@ import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
 import { carga, contar, contratante, faixaDoPeso, porKm } from '../../formato'
 import { type Modelo, modeloDe } from '../../frota/veiculos'
 import { useComputador } from '../../largura'
-import type { Impedimento } from '../../negociacao'
+import { type Impedimento, respostaDaProposta } from '../../negociacao'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 import { Acoes } from './frete/Acoes'
@@ -89,9 +89,9 @@ async function carregar(id: string, usuarioId: string | undefined) {
     vistaDoFrete(frete, usuarioId).fechado ? api<Contato>('GET', `/api/fretes/${id}/contato`).catch(() => null) : null,
     usuarioId && naVitrine(frete) ? oQuePrecisaParaNegociar(frete, usuarioId) : { impedimento: null, meuVeiculo: null },
   ])
-  // A proposta que este motorista mandou e quem contratou ainda não respondeu: no lugar de negociar de novo.
-  const minha = minhas?.content.find((p) => p.freteId === id && p.status === 'ENVIADA') ?? null
-  return { frete, eventos: eventos ?? [], pagamento, perfil, minha, fotos: fotos ?? [], contato, ...paraNegociar }
+  // A que ainda espera resposta entra no lugar de negociar de novo; a recusada vira a frase da situação.
+  const { minha, recusada } = respostaDaProposta(minhas?.content, id)
+  return { frete, eventos: eventos ?? [], pagamento, perfil, minha, recusada, fotos: fotos ?? [], contato, ...paraNegociar }
 }
 
 /** Só na vitrine: o que falta para propor e o veículo deste motorista que serve no frete, para a estrada mostrar. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Frete, Habilitacao, PerfilMotorista } from '../src/api/tipos.ts'
-import { impedimentoParaNegociar, lerProposta, podeFecharCom, propostaInicial } from '../src/negociacao.ts'
+import type { Frete, Habilitacao, PerfilMotorista, Proposta, StatusProposta } from '../src/api/tipos.ts'
+import { impedimentoParaNegociar, lerProposta, podeFecharCom, propostaInicial, respostaDaProposta } from '../src/negociacao.ts'
 
 const deEmpresa = { empresa: { id: 'e1' }, cliente: null } as unknown as Frete
 const deCliente = { empresa: null, cliente: { id: 'c1' } } as unknown as Frete
@@ -80,5 +80,36 @@ describe('o valor da proposta: o que abre no campo é o que a API recebe', () =>
   it('frete a combinar abre vazio, e vazio ou zero não dá para enviar', () => {
     assert.equal(propostaInicial(null), '')
     for (const texto of ['', '0', 'abc']) assert.equal(lerProposta(texto).valido, false)
+  })
+})
+
+describe('o que aconteceu com a minha proposta neste frete', () => {
+  const proposta = (status: StatusProposta, criadaEm: string, freteId = 'f1') => ({ id: criadaEm, freteId, status, criadaEm, valor: 100 }) as Proposta
+
+  it('esperando resposta', () => {
+    const { minha, recusada } = respostaDaProposta([proposta('ENVIADA', '2026-12-24T10:00:00Z')], 'f1')
+    assert.equal(minha?.status, 'ENVIADA')
+    assert.equal(recusada, null)
+  })
+
+  it('recusada aparece como recusada, e não some como se nunca tivesse existido', () => {
+    const { minha, recusada } = respostaDaProposta([proposta('RECUSADA', '2026-12-24T10:00:00Z')], 'f1')
+    assert.equal(minha, null)
+    assert.equal(recusada?.status, 'RECUSADA')
+  })
+
+  it('vale a última: recusou a primeira e a segunda espera, mostra a que espera', () => {
+    const { minha, recusada } = respostaDaProposta([proposta('RECUSADA', '2026-12-24T10:00:00Z'), proposta('ENVIADA', '2026-12-24T11:00:00Z')], 'f1')
+    assert.equal(minha?.status, 'ENVIADA')
+    assert.equal(recusada, null)
+  })
+
+  it('recusada antes e retirada depois não fala mais de recusa', () => {
+    assert.equal(respostaDaProposta([proposta('RETIRADA', '2026-12-24T11:00:00Z'), proposta('RECUSADA', '2026-12-24T10:00:00Z')], 'f1').recusada, null)
+  })
+
+  it('proposta de outro frete ou lista que não carregou: nada', () => {
+    assert.deepEqual(respostaDaProposta([proposta('RECUSADA', '2026-12-24T10:00:00Z', 'f2')], 'f1'), { minha: null, recusada: null })
+    assert.deepEqual(respostaDaProposta(undefined, 'f1'), { minha: null, recusada: null })
   })
 })

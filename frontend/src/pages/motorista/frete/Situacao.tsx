@@ -43,7 +43,8 @@ function oQueAcontece(dados: Dados, meu: boolean, aberto: boolean, { passo, paga
   if (frete.status === 'CANCELADO') return { texto: quemCancelou(frete, eventos, meu), tom: 'perigo', detalhes: meu && <DetalhesDoCancelado frete={frete} pagamento={pagamento} /> }
   if (!aberto) return { texto: 'Este frete já foi fechado com outro motorista.' }
   if (dados.minha) return { texto: `Proposta enviada: ${brl(dados.minha.valor)}. ${maiuscula(contratante(frete).quem)} decide.` }
-  return dados.impedimento && { texto: dados.impedimento.titulo, tom: 'alerta', detalhes: <p>{dados.impedimento.texto}</p> }
+  if (dados.impedimento) return { texto: dados.impedimento.titulo, tom: 'alerta', detalhes: <p>{dados.impedimento.texto}</p> }
+  return dados.recusada && { texto: `${maiuscula(contratante(frete).quem)} recusou sua proposta de ${brl(dados.recusada.valor)}.`, tom: 'alerta', detalhes: <p>O frete continua aberto. Você pode propor outro valor.</p> }
 }
 
 const precisaDeAtencao = (frete: Frete, p: Pagamento | null) =>

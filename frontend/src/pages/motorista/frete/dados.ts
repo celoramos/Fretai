@@ -10,7 +10,7 @@ export const talvez = <T,>(p: Promise<T>) => p.catch((e) => (e instanceof ErroAp
 export const nomeCurto = (f: Frete) => (f.cliente ? f.cliente.nome.split(' ')[0] : contratante(f).nome)
 
 /** O que a página carrega e a situação e o painel recebem. contato: o WhatsApp de quem contratou, só com o frete fechado. */
-export type Dados = { frete: Frete; eventos: EventoFrete[]; pagamento: Pagamento | null; minha: Proposta | null; impedimento: Impedimento | null; contato: Contato | null }
+export type Dados = { frete: Frete; eventos: EventoFrete[]; pagamento: Pagamento | null; minha: Proposta | null; recusada: Proposta | null; impedimento: Impedimento | null; contato: Contato | null }
 
 /** O que falta para o motorista negociar. Se a consulta falhar, os botões aparecem e quem responde é a API. */
 export async function buscarImpedimento(frete: Frete, motoristaId: string): Promise<Impedimento | null> {

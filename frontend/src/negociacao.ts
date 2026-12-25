@@ -2,7 +2,7 @@
  * Quem pode fechar com quem, dito antes do botão. A API confere tudo de novo no aceite e na proposta; aqui é
  * para ninguém tocar em "Aceitar" e só então descobrir que não podia.
  */
-import type { Frete, Habilitacao, PerfilMotorista, StatusIdentidade } from './api/tipos'
+import type { Frete, Habilitacao, PerfilMotorista, Proposta, StatusIdentidade } from './api/tipos'
 import { lerReais, reais } from './formato.ts'
 
 /** Frete de empresa só fecha com o checklist da ANTT completo. Sem o perfil, quem responde é a API. */
@@ -49,4 +49,10 @@ export const propostaInicial = (valor: number | null) => (valor != null ? reais(
 export function lerProposta(texto: string) {
   const numero = lerReais(texto)
   return { numero, valido: Number.isFinite(numero) && numero > 0 }
+}
+
+/** A última proposta deste motorista no frete: a que ainda espera resposta ou a que foi recusada. */
+export function respostaDaProposta(minhas: Proposta[] | undefined, freteId: string): { minha: Proposta | null; recusada: Proposta | null } {
+  const ultima = (minhas ?? []).filter((p) => p.freteId === freteId).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm))[0]
+  return { minha: ultima?.status === 'ENVIADA' ? ultima : null, recusada: ultima?.status === 'RECUSADA' ? ultima : null }
 }
