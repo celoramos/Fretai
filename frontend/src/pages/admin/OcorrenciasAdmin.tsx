@@ -6,7 +6,7 @@ import { Aviso, Campo, ErroCarga, Esqueleto, Vazio } from '../../components/ui'
 import { dataHora } from '../../formato'
 import { useTitulo } from '../../useTitulo'
 
-const QUEM: Record<string, string> = { MOTORISTA: 'o motorista', EMPRESA: 'a empresa', CLIENTE: 'o cliente' }
+const QUEM: Record<string, string> = { MOTORISTA: 'pelo motorista', EMPRESA: 'pela empresa', CLIENTE: 'pelo cliente' }
 
 /*
  * A fila do suporte: problemas na estrada, do mais antigo para o mais novo, com o telefone dos dois lados para
@@ -67,7 +67,7 @@ function ItemOcorrencia({ ocorrencia: o, aoResolver }: { ocorrencia: Ocorrencia;
     <li className="cartao ocorrencia">
       <p className="ocorrencia__tipo">{o.rotulo}</p>
       <p className="ocorrencia__rota">{c ? `${c.coleta} → ${c.entrega}` : o.freteId}</p>
-      <p className="detalhe">Aberta por {QUEM[o.abertaPor] ?? o.abertaPor} em {dataHora(o.abertaEm)}</p>
+      <p className="detalhe">Aberta {QUEM[o.abertaPor] ?? `por ${o.abertaPor}`} em {dataHora(o.abertaEm)}</p>
       <blockquote className="ocorrencia__relato">{o.descricao}</blockquote>
       <Local ocorrencia={o} />
       {c && (

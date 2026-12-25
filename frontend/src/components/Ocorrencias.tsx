@@ -19,7 +19,7 @@ const ABERTAS_EM = ['ACEITO', 'EM_TRANSITO', 'ENTREGUE']
  * Problema na estrada: quem está no frete avisa o suporte, e o saldo do motorista fica guardado até a solução.
  * Uma aberta por vez; as resolvidas ficam embaixo, com o que o suporte decidiu.
  */
-export function Ocorrencias({ frete, souMotorista }: { frete: Frete; souMotorista: boolean }) {
+export function Ocorrencias({ frete, souMotorista, className = 'cartao bloco' }: { frete: Frete; souMotorista: boolean; className?: string }) {
   const [estado, recarregar] = useRecurso(() => api<Ocorrencia[]>('GET', `/api/fretes/${frete.id}/ocorrencias`), [frete.id])
   const [relatando, setRelatando] = useState(false)
   const lista = estado.fase === 'pronto' ? estado.dados : []
@@ -28,7 +28,7 @@ export function Ocorrencias({ frete, souMotorista }: { frete: Frete; souMotorist
   if (!podeAbrir && lista.length === 0) return null
 
   return (
-    <section className="cartao bloco ocorrencias" aria-labelledby="ocorrencias-titulo">
+    <section className={`${className} ocorrencias`} aria-labelledby="ocorrencias-titulo">
       <h2 id="ocorrencias-titulo" className="bloco__titulo">Problema na estrada</h2>
       {aberta && (
         <Aviso tom="alerta" titulo={`${aberta.rotulo}: o suporte está cuidando`}>

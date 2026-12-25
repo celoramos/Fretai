@@ -10,6 +10,7 @@ import { EvidenciaCanhoto } from '../../../components/EvidenciaCanhoto'
 import { Estrada } from '../../../components/Estrada'
 import { Aviso } from '../../../components/ui'
 import { LiberarSaida } from '../../../components/LiberarSaida'
+import { Ocorrencias } from '../../../components/Ocorrencias'
 import { dataHora, diaDaSemana, reais, reaisCentavos } from '../../../formato'
 import { useComputador } from '../../../largura'
 import { linkWhatsApp } from '../../../whatsapp'
@@ -102,6 +103,7 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
 
           {frete.status === 'ENTREGUE' && <CanhotoDoCliente frete={frete} nome={nome} aoContestar={recarregar} />}
 
+          {quem && <Ocorrencias frete={frete} souMotorista={false} className="frete-c__cartao" />}
 
           {frete.status === 'PAGO' && quem && (
             <section className="frete-c__cartao" aria-labelledby="t-avaliar">
