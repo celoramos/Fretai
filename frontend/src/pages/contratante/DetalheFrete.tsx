@@ -66,7 +66,7 @@ export function DetalheFrete() {
   return (
     <div className="detalhe-e">
       <Link to={doCliente ? '/cliente' : '/empresa'} className="voltar">{doCliente ? 'Seus fretes' : 'Todos os fretes'}</Link>
-      <AvisoDeVolta vindo={vindo} />
+      {frete.status === 'PUBLICADO' && <AvisoDeVolta vindo={vindo} />}
       <CabecaDoFrete frete={frete} eventos={eventos} pagamento={estado.dados.pagamento} garantido={garantido} />
 
       <LiberarSaida frete={frete} aoMudar={recarregar} className="cartao bloco" />
@@ -82,7 +82,7 @@ export function DetalheFrete() {
 type Vindo = { publicado?: boolean; editado?: boolean }
 type Dados = { frete: Frete; eventos: EventoFrete[]; propostas: Proposta[]; pagamento: Pagamento | null }
 
-/** A confirmação de quem acabou de publicar ou editar o frete. */
+/** A confirmação de quem acabou de publicar ou editar. O "vindo" fica no histórico do navegador: só vale antes da primeira proposta. */
 function AvisoDeVolta({ vindo }: { vindo: Vindo | null }) {
   if (!(vindo?.publicado || vindo?.editado)) return null
   return (

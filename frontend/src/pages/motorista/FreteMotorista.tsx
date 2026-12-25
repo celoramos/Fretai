@@ -38,9 +38,18 @@ export function FreteMotorista() {
   useTitulo(estado.fase === 'pronto' ? tituloDoFrete(estado.dados.frete) : 'Frete')
 
   if (estado.fase === 'carregando') return <div className="frete-m">{estado.mostrarEsqueleto && <><Esqueleto linhas={2} /><Esqueleto linhas={5} /></>}</div>
-  if (estado.fase === 'erro') return <div className="frete-m"><ErroCarga problema={estado.problema} tentarDeNovo={recarregar} /></div>
+  if (estado.fase === 'erro') return <div className="frete-m">{estado.problema.status === 404 ? <SaiuDoAr /> : <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}</div>
 
   return <FreteCarregado dados={estado.dados} conta={conta} aoMudar={recarregar} />
+}
+
+/** A API só mostra o frete fechado ou cancelado a quem participou dele: para os outros, o link antigo ou a lista parada dá 404. */
+function SaiuDoAr() {
+  return (
+    <Aviso tom="info" titulo="Este frete saiu da lista." acao={<Link to="/motorista" className="botao botao--primario">Ver outros fretes</Link>}>
+      Ele fechou com outro motorista ou foi cancelado.
+    </Aviso>
+  )
 }
 
 function FreteCarregado({ dados, conta, aoMudar }: { dados: Awaited<ReturnType<typeof carregar>>; conta: Conta | null; aoMudar: () => void }) {
