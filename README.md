@@ -388,6 +388,10 @@ Os testes que precisam de PostGIS de verdade (`PostgresSchemaTest`, `BuscaPorRai
 
 O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda tudo isso em cada pull request e em cada push na `main`: o `mvn verify` (com Docker, então os testes do PostGIS rodam), o lint, os testes e o build do front, o `pytest` do serviço de rosto e o build da imagem dele, que baixa os pesos do uniface.
 
+### Pôr no ar
+
+O passo a passo está em [`deploy/`](deploy/README.md): um servidor com Docker roda o site, o app, a API e o banco, com HTTPS e backup.
+
 ### Conferir o Asaas no sandbox
 
 A conferência usa o sandbox de verdade: cobrança, Pix ao motorista, devolução de uma parte (a que chega e a que o banco recusa) e cancelamento. Ela não entra no `mvnw verify` nem no CI.
@@ -413,7 +417,7 @@ A saída mostra a resposta do Asaas onde a documentação não é clara. Os webh
 - **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. Para o Asaas, a conferência está pronta e falta rodar ([como](#conferir-o-asaas-no-sandbox)). A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
 - **Custódia real do pagamento** (split/escrow do PSP), como descrito acima.
 - Limites de tentativas (login e por IP) em memória: com mais de uma instância, trocar por Redis.
-- **Modelos de mensagem do WhatsApp:** os marcados como "template novo" em [`application-example.yml`](application-example.yml) ainda precisam ser criados e aprovados no WhatsApp Manager. Até lá, esses avisos não chegam.
+- **Modelos de mensagem do WhatsApp:** os marcados como "template novo" em [`application.yml`](src/main/resources/application.yml) ainda precisam ser criados e aprovados no WhatsApp Manager. Até lá, esses avisos não chegam.
 - **Conferência facial, antes de produção:**
   - checagem jurídica dos pesos: o EdgeFace foi treinado no WebFace260M e o RetinaFace no WIDER FACE, conjuntos com termos de pesquisa;
   - calibrar os limiares de `fretai.rosto` com fotos reais de CNH e selfies;

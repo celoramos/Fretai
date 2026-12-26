@@ -72,3 +72,12 @@ jobs:
       - uses: actions/checkout@v7
       # O build carrega o Motor e baixa os pesos do uniface: confere que as versões fixadas existem e sobem.
       - run: docker build -t fretai-rosto servicos/rosto
+
+  publicacao:
+    name: Publicação (subida completa)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # Monta as imagens e sobe tudo como num servidor: site, app, API, rosto e banco, com HTTPS, login e backup.
+      - run: ./deploy/testar.sh
