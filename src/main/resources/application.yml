@@ -131,6 +131,35 @@ fretai:
     url: ${WHATSAPP_URL:https://graph.facebook.com/v21.0}
     token: ${WHATSAPP_TOKEN:}
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    # Um template aprovado no WhatsApp Manager por tipo de aviso. O que falta aprovar a Meta recusa, e o log avisa.
+    templates:
+      FRETE_PERTO: fretai_frete_perto
+      PROPOSTA_RECEBIDA: fretai_proposta
+      PROPOSTA_RECUSADA: fretai_proposta_recusada       # template novo: {{1}} rota, {{2}} valor
+      FRETE_ACEITO: fretai_aceite
+      MOTORISTA_ACEITOU: fretai_motorista_aceitou       # template novo: {{1}} motorista, {{2}} rota, {{3}} valor
+      MOTORISTA_DESISTIU: fretai_motorista_desistiu     # template novo: {{1}} motorista, {{2}} rota
+      FRETE_CANCELADO: fretai_frete_cancelado           # template novo: {{1}} rota
+      FRETES_DE_RETORNO: fretai_retorno
+      PAGAMENTO_RETIDO: fretai_pagamento_retido
+      SALDO_LIBERADO: fretai_saldo_liberado
+      ESTADIA_A_PAGAR: fretai_estadia_a_pagar           # template novo: {{1}} rota, {{2}} valor
+      ESTADIA_PAGA: fretai_estadia_paga                 # template novo: {{1}} valor, {{2}} rota
+      PIX_NAO_CHEGOU: fretai_pix_nao_chegou             # template novo: {{1}} valor, {{2}} rota
+      CHAVE_PIX_TROCADA: fretai_chave_pix_trocada       # template novo: sem parâmetros
+      PIX_PARADO: fretai_pix_parado                     # template novo: {{1}} valor, {{2}} rota
+      EMPRESA_APROVADA: fretai_empresa_aprovada         # template novo: sem parâmetros
+      EMPRESA_RECUSADA: fretai_empresa_recusada         # template novo: {{1}} motivo
+      ENTREGA_REGISTRADA: fretai_entrega
+      ENTREGA_CONTESTADA: fretai_entrega_contestada     # template novo: {{1}} rota
+      CONTESTACAO_DECIDIDA: fretai_contestacao_decidida # template novo: {{1}} rota, {{2}} valor do motorista, {{3}} valor devolvido
+      SAIDA_NAO_CONFERIDA: fretai_saida_nao_conferida   # template novo: ainda precisa de aprovação no WhatsApp Manager
+      ROSTO_CONFERIDO: fretai_rosto_conferido           # template novo: sem parâmetros
+      ROSTO_RECUSADO: fretai_rosto_recusado             # template novo: {{1}} motivo
+      DOCUMENTO_RECUSADO: fretai_documento_recusado     # template novo: {{1}} documento, {{2}} motivo
+      DOCUMENTO_VENCENDO: fretai_documento_vencendo     # template novo: {{1}} documento, {{2}} data de validade
+      OCORRENCIA_ABERTA: fretai_ocorrencia_aberta       # template novo: {{1}} rota, {{2}} tipo
+      OCORRENCIA_RESOLVIDA: fretai_ocorrencia_resolvida # template novo: {{1}} rota, {{2}} o que foi decidido
   retorno:
     # Sugestões de frete de volta: saindo a até 150 km do destino do motorista.
     raio-km: 150
