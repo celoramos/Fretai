@@ -515,7 +515,55 @@ class EstadiaPagamentoIntegrationTest {
         publicar().andExpect(status().isCreated());
     }
 
+    @Test
+    @DisplayName("Fechar a conta espera o dinheiro: a estadia por pagar segura quem contratou; o Pix a caminho, o motorista")
+    void contaComDinheiroEmAberto() throws Exception {
+        encerrarOsOutrosFretes();
+        String freteId = freteACaminho(SETE_E_MEIA);
+        entregar(freteId);
+        // O frete terminou e o saldo já caiu: do lado do motorista, só a estadia ainda pode segurar.
+        jdbc.update("UPDATE frete SET status = 'PAGO' WHERE id = ?", UUID.fromString(freteId));
+        jdbc.update("UPDATE pagamento SET status = 'LIBERADO' WHERE frete_id = ?", UUID.fromString(freteId));
+
+        encerrarConta(empresa).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.title").value("Conta com pendência"))
+                .andExpect(jsonPath("$.detail").value("Falta pagar R$\u00a075,00 de estadia do frete "
+                        + "São Paulo → São Paulo. Pague o Pix dela, e aí feche a conta."));
+
+        gerar(freteId, empresa).andExpect(status().isCreated());
+        psp.foraDoAr(true);
+        confirmarPix(freteId, null);
+        encerrarConta(motorista).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Tem dinheiro de frete a caminho da sua conta. "
+                        + "Espere o Pix cair, e aí feche a conta."));
+    }
+
+    @Test
+    @DisplayName("Frete cancelado com o Pix ainda por devolver: quem pagou não fecha a conta")
+    void contaComDevolucaoPendente() throws Exception {
+        encerrarOsOutrosFretes();
+        String freteId = freteNaColeta(Duration.ofMinutes(10));
+        psp.foraDoAr(true);
+        cancelar(freteId, empresa);
+
+        encerrarConta(empresa).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Tem dinheiro voltando para você. "
+                        + "Espere o Pix cair, e aí feche a conta."));
+    }
+
     // ---------- auxiliares ----------
+
+    /** As contas são as mesmas na classe toda: o frete que outro teste deixou aberto também seguraria a conta. */
+    private void encerrarOsOutrosFretes() {
+        jdbc.update("UPDATE pagamento SET status = 'ESTORNADO' WHERE motorista_id = ?", UUID.fromString(motoristaId));
+        jdbc.update("UPDATE frete SET status = 'PAGO' WHERE empresa_id = ? AND status <> 'CANCELADO'",
+                UUID.fromString(empresaId));
+    }
+
+    private ResultActions encerrarConta(RequestPostProcessor quem) throws Exception {
+        return mvc.perform(post("/api/conta/encerramento").with(quem).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senhaAtual\": \"senhaForte1\"}"));
+    }
 
     private ResultActions publicar() throws Exception {
         return mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)

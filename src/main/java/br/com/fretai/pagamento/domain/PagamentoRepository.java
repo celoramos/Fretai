@@ -85,6 +85,26 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
             ORDER BY f.concluidoEm""")
     List<Frete> comEstadiaPorPagar(UUID contratanteId, Limit limite);
 
+    /** Pago e ainda não transferido inteiro ao motorista. O do frete cancelado não conta: esse volta a quem pagou. */
+    @Query("""
+            SELECT COUNT(p) > 0 FROM Pagamento p JOIN p.frete f
+            WHERE p.motorista.id = :motoristaId
+              AND p.status IN (br.com.fretai.pagamento.domain.StatusPagamento.RETIDO,
+                               br.com.fretai.pagamento.domain.StatusPagamento.ADIANTAMENTO_LIBERADO)
+              AND (p.finalidade = br.com.fretai.pagamento.domain.Finalidade.ESTADIA
+                OR f.status <> br.com.fretai.frete.domain.StatusFrete.CANCELADO)""")
+    boolean aCaminhoDoMotorista(UUID motoristaId);
+
+    /** Pago por este contratante e por devolver: o Pix do frete cancelado, ou a parte de uma contestação procedente. */
+    @Query("""
+            SELECT COUNT(p) > 0 FROM Pagamento p JOIN p.frete f
+            WHERE (p.contratanteEmpresa.id = :contratanteId OR p.contratanteCliente.id = :contratanteId)
+              AND p.pagoEm IS NOT NULL AND p.status <> br.com.fretai.pagamento.domain.StatusPagamento.ESTORNADO
+              AND ((p.finalidade = br.com.fretai.pagamento.domain.Finalidade.FRETE
+                    AND f.status = br.com.fretai.frete.domain.StatusFrete.CANCELADO)
+                OR (p.valorDevolucao > 0 AND p.devolvidoEm IS NULL))""")
+    boolean voltandoAoContratante(UUID contratanteId);
+
     /**
      * Frete cancelado, mas a cobrança dele segue aberta ou paga (PSP fora do ar na hora): o job tenta o estorno de
      * novo. A estadia não entra: ela é devida justamente porque o frete foi cancelado.

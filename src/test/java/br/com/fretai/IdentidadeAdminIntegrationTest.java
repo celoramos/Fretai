@@ -11,7 +11,6 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -222,8 +221,8 @@ class IdentidadeAdminIntegrationTest {
         Motorista m = emRevisao();
         assertTrue(temSelfie(m));
 
-        mvc.perform(delete("/api/motoristas/{id}", m.id()).with(m.login()))
-                .andExpect(status().is2xxSuccessful());
+        mvc.perform(post("/api/conta/encerramento").with(m.login()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senhaAtual\": \"" + Login.SENHA + "\"}")).andExpect(status().isNoContent());
 
         assertFalse(temSelfie(m));
         VerificacaoIdentidade v = verificacoes.findFirstByMotoristaIdOrderByCriadoEmDesc(UUID.fromString(m.id()))

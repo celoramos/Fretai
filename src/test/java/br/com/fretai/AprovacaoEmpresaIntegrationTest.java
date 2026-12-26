@@ -145,8 +145,7 @@ class AprovacaoEmpresaIntegrationTest {
         mvc.perform(get("/api/empresas/pendentes").with(admin)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem(nova.id())))
                 .andExpect(jsonPath("$[*].id", hasItem(outra.id())));
-        mvc.perform(delete("/api/empresas/{id}", outra.id()).with(outra.login()))
-                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/empresas/{id}", outra.id()).with(admin)).andExpect(status().isNoContent());
         mvc.perform(get("/api/empresas/pendentes").with(admin))
                 .andExpect(jsonPath("$[*].id", not(hasItem(outra.id()))));
     }

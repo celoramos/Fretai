@@ -113,8 +113,9 @@ public class EmpresaController {
         return empresaService.atualizar(id, request);
     }
 
+    /** O administrador tira a empresa do ar. A própria empresa fecha a conta em {@code /api/conta/encerramento}. */
     @DeleteMapping("/api/empresas/" + ROTA_ID)
-    @PreAuthorize("principal.representaOuAdmin(#id)")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void desativar(@PathVariable UUID id) {
         empresaService.desativar(id);

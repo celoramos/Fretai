@@ -30,7 +30,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -127,7 +126,8 @@ class PropostaIntegrationTest {
         String carreta = cadastrarVeiculo(m, motorista, "SAI2B22", "CARRETA", "SIDER");
         String p = proporComoMotorista(publicarACombinar(empresaId, empresa), motorista, carreta, "5000.00", "20");
 
-        mvc.perform(delete("/api/motoristas/{id}", m).with(motorista)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/conta/encerramento").with(motorista).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senhaAtual\": \"" + Login.SENHA + "\"}")).andExpect(status().isNoContent());
 
         mvc.perform(post("/api/propostas/{id}/aceite", p).with(empresa))
                 .andExpect(status().isUnprocessableContent())

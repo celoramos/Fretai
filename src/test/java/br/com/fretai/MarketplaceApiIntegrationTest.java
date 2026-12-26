@@ -86,8 +86,10 @@ class MarketplaceApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nomeFantasia").value("Agência Rápida"));
 
-        mvc.perform(delete("/api/empresas/{id}", id).with(agencia)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/empresas/{id}", id).with(agencia)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/empresas/{id}", id).with(agencia)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/conta/encerramento").with(agencia).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senhaAtual\": \"" + Login.SENHA + "\"}")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/empresas/{id}", id).with(agencia)).andExpect(status().isUnauthorized());
     }
 
     @Test
