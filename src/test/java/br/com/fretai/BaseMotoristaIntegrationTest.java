@@ -67,7 +67,7 @@ class BaseMotoristaIntegrationTest {
         when(enderecoGateway.buscarPorCep(anyString()))
                 .thenReturn(new Endereco("41810-000", "Av. Paulo VI", "Pituba", "Salvador", "BA"));
         when(geocodificacaoGateway.localizar(any(), any())).thenReturn(Optional.of(new Coordenadas(-12.9935, -38.4562)));
-        String id = cadastrarMotorista("14142135902", "base.perfil@email.com", "BAS4D44");
+        String id = cadastrarMotorista("27182845954", "base.perfil@email.com", "BAS4D44");
 
         definirBase(id, "base.perfil@email.com", "{\"cep\": \"41810000\", \"raioKm\": 50}")
                 .andExpect(status().isOk())
