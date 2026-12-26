@@ -4,6 +4,8 @@ package br.com.fretai.notificacao.domain;
 public enum TipoNotificacao {
     FRETE_PERTO,
     PROPOSTA_RECEBIDA,
+    /** Para o motorista: quem contratou não quis a proposta dele. */
+    PROPOSTA_RECUSADA,
     FRETE_ACEITO,
     /** Para o contratante: o motorista topou, falta o Pix. */
     MOTORISTA_ACEITOU,

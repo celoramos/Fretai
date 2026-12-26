@@ -162,6 +162,22 @@ class AvisosDoFreteIntegrationTest {
     }
 
     @Test
+    @DisplayName("A empresa recusa: só quem mandou aquela proposta é avisado, com a rota e o valor")
+    void recusaAvisaOMotorista() throws Exception {
+        String freteId = publicar();
+        String recusada = propor(freteId, m1);
+        propor(freteId, m2);
+
+        mvc.perform(post("/api/propostas/{id}/recusa", recusada).with(empresa)).andExpect(status().isOk());
+
+        assertThat(avisos(TipoNotificacao.PROPOSTA_RECUSADA)).singleElement().satisfies(a -> {
+            assertThat(a.telefone()).isEqualTo(TEL_1);
+            assertThat(a.parametros()).startsWith(ROTA).hasSize(2);
+            assertThat(a.parametros().get(1)).contains("9.500,00");
+        });
+    }
+
+    @Test
     @DisplayName("Chave Pix nova: o motorista é avisado, sem a chave na mensagem; repetir a mesma não avisa")
     void trocaDaChavePixAvisaOMotorista() throws Exception {
         trocarChave("beto@pix.com");

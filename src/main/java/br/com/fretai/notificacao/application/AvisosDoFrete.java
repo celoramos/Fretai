@@ -107,6 +107,15 @@ class AvisosDoFrete {
         }));
     }
 
+    /** Sem o aviso, o motorista espera uma resposta que já veio, em vez de procurar outro frete. */
+    @TransactionalEventListener
+    public void propostaRecusada(EventosFrete.PropostaRecusada evento) {
+        semDerrubar("proposta recusada", () -> propostaRepository.findById(evento.propostaId()).ifPresent(p ->
+                enviar(p.getMotorista().getTelefone(), TipoNotificacao.PROPOSTA_RECUSADA, "Sua proposta de "
+                        + valor(p.getValor()) + " para " + rota(p.getFrete()) + " foi recusada. Se o frete ainda estiver "
+                        + "aberto, você pode mandar outra no app.", rota(p.getFrete()), valor(p.getValor()))));
+    }
+
     /** Aceite: avisa o motorista, já sugere frete de volta e, se foi ele quem fechou, avisa o contratante. */
     @TransactionalEventListener
     public void freteAceito(EventosFrete.FreteAceito evento) {

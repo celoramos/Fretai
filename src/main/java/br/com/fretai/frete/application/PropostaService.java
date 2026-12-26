@@ -155,6 +155,9 @@ public class PropostaService {
         exigirOutraParte(proposta, quem);
         proposta.recusar();
         reabrirSeNaoSobrouNenhuma(proposta.getFrete(), quem);
+        if (proposta.feitaPeloMotorista()) {
+            eventos.publishEvent(new EventosFrete.PropostaRecusada(proposta.getId()));
+        }
         return PropostaResponse.de(proposta);
     }
 
