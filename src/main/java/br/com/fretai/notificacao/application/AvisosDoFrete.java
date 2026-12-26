@@ -198,8 +198,18 @@ class AvisosDoFrete {
 
     /** Com a entrega feita, a conta do tempo parado fechou. */
     @TransactionalEventListener
-    public void estadiaAPagar(EventosEntrega.CanhotoRegistrado evento) {
-        semDerrubar("estadia a pagar", () -> frete(evento.freteId())
+    public void estadiaDaEntrega(EventosEntrega.CanhotoRegistrado evento) {
+        avisarEstadia(evento.freteId());
+    }
+
+    /** Quem contratou cancelou com o motorista já esperando na coleta. */
+    @TransactionalEventListener
+    public void estadiaDoCancelado(EventosFrete.FreteCancelado evento) {
+        avisarEstadia(evento.freteId());
+    }
+
+    private void avisarEstadia(UUID freteId) {
+        semDerrubar("estadia a pagar", () -> frete(freteId)
                 .filter(frete -> frete.estadiaAPagar().signum() > 0).ifPresent(frete -> {
                     String valor = valor(frete.estadiaAPagar());
                     enviar(telefoneDoContratante(frete), TipoNotificacao.ESTADIA_A_PAGAR, "O caminhão do frete "

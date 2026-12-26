@@ -140,6 +140,8 @@ export interface Estadia {
   valorToneladaHora: number | null
   franquiaHoras: number | null
   total: number | null
+  /** O que quem contratou deve, fechado na entrega ou quando ele cancela com o motorista já parado. Nulo antes disso. */
+  aPagar: number | null
 }
 
 /** O Pix da estadia, separado do Pix do frete. RETIDO: pago, a caminho do motorista. LIBERADO: já com ele. */

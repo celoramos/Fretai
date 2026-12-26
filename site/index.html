@@ -730,7 +730,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
     <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino. Se o mapa não tem o número do endereço, a margem é maior.</li>
     <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li>
-    <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista.</li></ol>
+    <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista. Se quem contratou cancela com o motorista já parado na coleta, a espera até ali também é paga. Quem deve estadia não publica outro frete até pagar.</li></ol>
     <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
     <p class="falta-dado"><strong>Falta preencher:</strong> se o Fretaí cobra alguma taxa, de quem e quanto. Esta página não está completa sem isso.</p></section>
     <section>
@@ -1144,7 +1144,7 @@ const DUVIDAS = [
   ['Pagamento', 'E se a empresa não pagar o saldo?', 'O frete inteiro já foi pago por Pix no aceite e fica guardado. O saldo sai desse dinheiro, não do bolso da empresa no fim da viagem.'],
   ['Pagamento', 'Quando o motorista recebe?', 'O adiantamento cai quando ele sai com a carga. O saldo cai depois do canhoto, passado o prazo de contestação. Contestação ou ocorrência aberta segura o saldo até a análise.'],
   ['Pagamento', 'Quanto é o adiantamento?', 'Quem publica diz a porcentagem no anúncio, e ela vale para quem aceita direto. Na proposta, o motorista pode pedir outra. Em frete de pessoa física, nada sai antes da entrega.'],
-  ['Pagamento', 'O que acontece se o frete for cancelado?', 'Dá para cancelar até a saída. Se o Pix já tiver sido pago, ele volta inteiro para quem pagou.'],
+  ['Pagamento', 'O que acontece se o frete for cancelado?', 'Dá para cancelar até a saída. Se o Pix já tiver sido pago, ele volta inteiro para quem pagou. Se quem contratou cancela com o motorista há mais de 5 h parado na coleta, a estadia dessa espera continua devida.'],
   ['Preço', 'O que é o piso da ANTT?', 'É o valor mínimo de frete definido pela Lei 13.703/2018. Ele muda com a distância, o tipo de carga e o número de eixos. O Fretaí calcula o piso dos fretes de empresa e não deixa publicar nem fechar por menos. Em frete pedido por pessoa física, o piso não aparece.'],
   ['Preço', 'Dá para negociar o valor?', 'Dá, dos dois lados. O motorista aceita o valor publicado ou manda a proposta dele, e a empresa escolhe.'],
   ['Preço', 'Por que um frete vem marcado como alto demais?', 'Oferta muito acima da média de rotas parecidas é um golpe comum, usado para atrair o motorista. O aviso pede para conferir a empresa antes.'],

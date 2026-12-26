@@ -619,16 +619,17 @@ public class Frete {
     }
 
     /**
-     * Quanto quem contratou deve pelo tempo parado, com a entrega já feita e a conta fechada.
+     * Quanto quem contratou deve pelo tempo parado, com a conta fechada na entrega ou no cancelamento.
      *
-     * @return zero sem chegada marcada, dentro das horas livres ou sem capacidade para a conta
+     * @return zero sem chegada marcada, dentro das horas livres, sem capacidade para a conta ou se não foi quem
+     *         contratou que cancelou
      */
     public BigDecimal estadiaAPagar() {
-        if (status != StatusFrete.ENTREGUE && status != StatusFrete.PAGO) {
+        if (status != StatusFrete.ENTREGUE && status != StatusFrete.PAGO && status != StatusFrete.CANCELADO) {
             throw new IllegalStateException("A estadia é cobrada depois da entrega, com o tempo parado já fechado.");
         }
-        BigDecimal total = getEstadia().total(concluidoEm, concluidoEm);
-        return total == null ? BigDecimal.ZERO : total;
+        BigDecimal aPagar = getEstadia().getAPagar();
+        return aPagar == null ? BigDecimal.ZERO : aPagar;
     }
 
     public void concluir(Autor autor) {
@@ -641,6 +642,9 @@ public class Frete {
         exigirStatus(StatusFrete.EM_TRANSITO,
                 "Para concluir a entrega, a carga deve estar em trânsito.");
         this.concluidoEm = Instant.now();
+        if (estadia != null) {
+            estadia.fecharConta(concluidoEm);
+        }
         transicionar(StatusFrete.ENTREGUE, autor, observacao);
     }
 
@@ -658,12 +662,21 @@ public class Frete {
         transicionar(StatusFrete.ENTREGUE, autor, "O Pix do saldo não foi concluído; será enviado de novo.");
     }
 
-    /** Só antes de a carga sair. Depois disso, problema é contestação. */
+    /**
+     * Só antes de a carga sair. Depois disso, problema é contestação. Se quem cancela é quem contratou, e o motorista
+     * já estava parado na coleta, a espera até aqui é devida.
+     */
     public void cancelar(String motivo, Autor autor) {
         MaquinaEstadosFrete.exigir(status, StatusFrete.CANCELADO,
                 "Não é possível cancelar: o frete já saiu para entrega, foi concluído ou já está cancelado.");
         this.motivoCancelamento = motivo;
         this.concluidoEm = Instant.now();
+        if (estadia != null) {
+            estadia.saiuDaColeta(concluidoEm);
+            if (autor.contratou()) {
+                estadia.fecharConta(concluidoEm);
+            }
+        }
         transicionar(StatusFrete.CANCELADO, autor, motivo);
     }
 

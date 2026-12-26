@@ -7,6 +7,7 @@ import br.com.fretai.frete.application.dto.FreteResponse;
 import br.com.fretai.frete.application.dto.SolicitarFreteRequest;
 import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.EnderecoFrete;
+import br.com.fretai.frete.domain.EstadiasEmAberto;
 import br.com.fretai.frete.domain.EventosFrete;
 import br.com.fretai.frete.domain.FiltroBusca;
 import br.com.fretai.frete.domain.Frete;
@@ -52,6 +53,7 @@ public class FreteService {
     private final PropostaRepository propostaRepository;
     private final PreparacaoFrete preparacao;
     private final GarantiaDoFrete garantia;
+    private final EstadiasEmAberto estadias;
     private final IdentidadeDoMotorista identidade;
     private final DocumentosEmDia documentos;
     private final HabilitacaoAntt habilitacao;
@@ -60,7 +62,7 @@ public class FreteService {
     public FreteService(FreteRepository freteRepository, ClienteRepository clienteRepository,
                         MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
                         PropostaRepository propostaRepository, PreparacaoFrete preparacao,
-                        GarantiaDoFrete garantia, IdentidadeDoMotorista identidade,
+                        GarantiaDoFrete garantia, EstadiasEmAberto estadias, IdentidadeDoMotorista identidade,
                         DocumentosEmDia documentos, HabilitacaoAntt habilitacao, ApplicationEventPublisher eventos) {
         this.freteRepository = freteRepository;
         this.clienteRepository = clienteRepository;
@@ -69,6 +71,7 @@ public class FreteService {
         this.propostaRepository = propostaRepository;
         this.preparacao = preparacao;
         this.garantia = garantia;
+        this.estadias = estadias;
         this.identidade = identidade;
         this.documentos = documentos;
         this.habilitacao = habilitacao;
@@ -79,6 +82,7 @@ public class FreteService {
     public FreteResponse solicitar(SolicitarFreteRequest request) {
         Cliente cliente = clienteRepository.findById(request.clienteId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente não encontrado."));
+        exigirSemDivida(estadias, cliente.getId());
 
         EnderecoFrete coleta = preparacao.montarEndereco(request.coleta());
         EnderecoFrete entrega = preparacao.montarEndereco(request.entrega());
@@ -280,6 +284,13 @@ public class FreteService {
         // saveAndFlush força o UPDATE agora: se outro request alterou o frete
         // no meio do caminho, o @Version estoura aqui e vira 409.
         return FreteResponse.de(freteRepository.saveAndFlush(frete));
+    }
+
+    /** Quem deixou um motorista esperando paga a estadia antes de chamar outro. */
+    static void exigirSemDivida(EstadiasEmAberto estadias, UUID contratanteId) {
+        estadias.primeira(contratanteId).ifPresent(devido -> {
+            throw new EstadiaEmAbertoException(devido);
+        });
     }
 
     static void exigir(boolean permitido, String mensagem) {

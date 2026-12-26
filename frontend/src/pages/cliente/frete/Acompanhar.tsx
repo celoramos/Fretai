@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, comoProblema } from '../../../api/cliente'
 import type { Canhoto, Contato, EventoFrete, Frete, Pagamento, PerfilMotorista } from '../../../api/tipos'
 import { ouNulo, type Recurso, useRecurso } from '../../../api/useRecurso'
+import { estadiaDevida, estadiaSeCancelar } from '../../../cobrancaDaEstadia'
 import { Avaliar } from '../../../components/Avaliar'
 import { CabecalhoPagina } from '../../../components/CabecalhoPagina'
 import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
@@ -65,25 +66,10 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
   const quem = frete.motorista
   const nome = quem ? primeiro(quem.nome) : 'O motorista'
   const ativo = ['ACEITO', 'EM_TRANSITO', 'ENTREGUE'].includes(frete.status)
-  const [cancelarAberto, setCancelarAberto] = useState(false)
-  const [cancelando, setCancelando] = useState(false)
-  const [erroCancelar, setErroCancelar] = useState<string | null>(null)
+  const [cancelarDesde, setCancelarDesde] = useState<number | null>(null)
 
   const [perfil] = useRecurso(() => (quem ? ouNulo(api<PerfilMotorista>('GET', `/api/motoristas/${quem.id}/perfil`)) : Promise.resolve(null)), [quem?.id])
   const [contato] = useRecurso(() => (ativo ? ouNulo(api<Contato>('GET', `/api/fretes/${frete.id}/contato`)) : Promise.resolve(null)), [frete.id, ativo])
-
-  async function cancelar(motivo: string) {
-    setCancelando(true)
-    setErroCancelar(null)
-    try {
-      await api('POST', `/api/fretes/${frete.id}/cancelamento`, { motivo })
-      setCancelarAberto(false)
-      recarregar()
-    } catch (falha) {
-      setErroCancelar(comoProblema(falha).detail)
-      setCancelando(false)
-    }
-  }
 
   const c = cabecalho(dados, nome)
   const valor = valorDoFrete(dados)
@@ -105,11 +91,7 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
 
           {frete.status === 'ENTREGUE' && <CanhotoDoCliente frete={frete} nome={nome} aoContestar={recarregar} />}
 
-          {frete.estadia && frete.status !== 'CANCELADO' && (
-            <section className="frete-c__cartao">
-              <ResumoEstadia estadia={frete.estadia}><PagarEstadia frete={frete} /></ResumoEstadia>
-            </section>
-          )}
+          <EstadiaDoFrete frete={frete} />
 
           {quem && <Ocorrencias frete={frete} souMotorista={false} className="frete-c__cartao" />}
 
@@ -122,24 +104,61 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
         </div>
 
         {frete.status !== 'CANCELADO' && (
-          <ResumoDoFrete frete={frete} nome={nome} perfil={perfil} contato={contato} valor={valor} ativo={ativo} abrirCancelar={() => setCancelarAberto(true)} />
+          <ResumoDoFrete frete={frete} nome={nome} perfil={perfil} contato={contato} valor={valor} ativo={ativo} abrirCancelar={() => setCancelarDesde(Date.now())} />
         )}
       </div>
 
-      <CancelarComMotivo
-        aberta={cancelarAberto}
-        titulo={`Cancelar o frete com ${nome}?`}
-        texto={`Ele ainda não saiu para a coleta. ${valor != null ? `O Pix de ${brl(valor)}` : 'O Pix'} volta para você, e ele é avisado na hora.`}
-        pergunta="Por que você quer cancelar?"
-        motivos={MOTIVOS}
-        rotuloConfirmar="Sim, cancelar frete"
-        rotuloManter="Manter o frete"
-        enviando={cancelando}
-        erro={erroCancelar}
-        aoConfirmar={cancelar}
-        aoFechar={() => setCancelarAberto(false)}
-      />
+      <Cancelar frete={frete} nome={nome} valor={valor} desde={cancelarDesde} aoFechar={() => setCancelarDesde(null)} aoCancelar={recarregar} />
     </div>
+  )
+}
+
+/** O tempo parado e o Pix dele. No cancelado, só se ficou estadia a pagar. */
+function EstadiaDoFrete({ frete }: { frete: Frete }) {
+  if (!frete.estadia || (frete.status === 'CANCELADO' && estadiaDevida(frete) <= 0)) return null
+  return (
+    <section className="frete-c__cartao">
+      <ResumoEstadia estadia={frete.estadia}><PagarEstadia frete={frete} /></ResumoEstadia>
+    </section>
+  )
+}
+
+/** desde: quando a confirmação abriu (a estadia do aviso é contada até ali), ou null com ela fechada. */
+function Cancelar({ frete, nome, valor, desde, aoFechar, aoCancelar }: {
+  frete: Frete; nome: string; valor: number | null; desde: number | null; aoFechar: () => void; aoCancelar: () => void
+}) {
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const espera = desde == null ? null : estadiaSeCancelar(frete, desde)
+
+  async function cancelar(motivo: string) {
+    setEnviando(true)
+    setErro(null)
+    try {
+      await api('POST', `/api/fretes/${frete.id}/cancelamento`, { motivo })
+      aoFechar()
+      aoCancelar()
+    } catch (falha) {
+      setErro(comoProblema(falha).detail)
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <CancelarComMotivo
+      aberta={desde != null}
+      titulo={`Cancelar o frete com ${nome}?`}
+      texto={`${frete.estadia?.coleta ? '' : 'Ele ainda não chegou à coleta. '}${valor != null ? `O Pix de ${brl(valor)}` : 'O Pix'} volta para você, e ele é avisado na hora.`}
+      aviso={espera ?? undefined}
+      pergunta="Por que você quer cancelar?"
+      motivos={MOTIVOS}
+      rotuloConfirmar="Sim, cancelar frete"
+      rotuloManter="Manter o frete"
+      enviando={enviando}
+      erro={erro}
+      aoConfirmar={cancelar}
+      aoFechar={aoFechar}
+    />
   )
 }
 

@@ -1,10 +1,12 @@
 package br.com.fretai.pagamento.domain;
 
+import br.com.fretai.frete.domain.Frete;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -71,10 +73,26 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
               AND p.status = br.com.fretai.pagamento.domain.StatusPagamento.RETIDO""")
     List<Pagamento> estadiasAtrasadas();
 
-    /** Frete cancelado, mas a cobrança segue aberta ou paga (PSP fora do ar na hora): o job tenta o estorno de novo. */
+    /** Fretes deste contratante com o tempo parado por pagar, do mais antigo ao mais novo. */
+    @Query("""
+            SELECT f FROM Frete f
+            WHERE (f.empresa.id = :contratanteId OR f.cliente.id = :contratanteId) AND f.estadia.aPagar > 0
+              AND NOT EXISTS (
+                  SELECT p.id FROM Pagamento p
+                  WHERE p.frete = f AND p.finalidade = br.com.fretai.pagamento.domain.Finalidade.ESTADIA
+                    AND p.status IN (br.com.fretai.pagamento.domain.StatusPagamento.RETIDO,
+                                     br.com.fretai.pagamento.domain.StatusPagamento.LIBERADO))
+            ORDER BY f.concluidoEm""")
+    List<Frete> comEstadiaPorPagar(UUID contratanteId, Limit limite);
+
+    /**
+     * Frete cancelado, mas a cobrança dele segue aberta ou paga (PSP fora do ar na hora): o job tenta o estorno de
+     * novo. A estadia não entra: ela é devida justamente porque o frete foi cancelado.
+     */
     @Query("""
             SELECT p FROM Pagamento p
-            WHERE p.status IN (br.com.fretai.pagamento.domain.StatusPagamento.PENDENTE,
+            WHERE p.finalidade = br.com.fretai.pagamento.domain.Finalidade.FRETE
+              AND p.status IN (br.com.fretai.pagamento.domain.StatusPagamento.PENDENTE,
                                br.com.fretai.pagamento.domain.StatusPagamento.RETIDO)
               AND p.frete.status = br.com.fretai.frete.domain.StatusFrete.CANCELADO""")
     List<Pagamento> estornosAtrasados();

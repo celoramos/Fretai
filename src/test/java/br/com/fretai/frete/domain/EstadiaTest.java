@@ -9,6 +9,7 @@ import br.com.fretai.usuario.domain.CategoriaVeiculo;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -101,6 +102,63 @@ class EstadiaTest {
             Estadia.Parada p = parado(comCapacidade(null), Duration.ofHours(7));
             assertEquals(2, p.horasCobradas());
             assertNull(p.valor());
+        }
+    }
+
+    @Nested
+    @DisplayName("Cancelado com o motorista parado na coleta")
+    class Cancelado {
+
+        private static final Autor EMPRESA = new Autor(UUID.randomUUID(), Papel.EMPRESA);
+        private static final Autor CLIENTE = new Autor(UUID.randomUUID(), Papel.CLIENTE);
+
+        /** Utilitário (700 kg) a R$ 2,50 por tonelada: R$ 1,75 por hora além das 5 livres. */
+        private Frete parado(Duration tempo) {
+            Frete frete = Fixtures.fretePendente();
+            frete.aceitarPeloValorAnunciado(Fixtures.motorista(CategoriaVeiculo.UTILITARIO), null, MOTORISTA);
+            frete.registrarChegada(AQUI, CONDICOES, MOTORISTA);
+            ReflectionTestUtils.setField(frete.getEstadia(), "chegadaColetaEm", Instant.now().minus(tempo));
+            return frete;
+        }
+
+        @Test
+        @DisplayName("Quem contratou cancela: deve a espera até o cancelamento, e o relógio para ali")
+        void peloContratante() {
+            for (Autor quem : List.of(EMPRESA, CLIENTE)) {
+                Frete frete = parado(Duration.ofMinutes(450));
+
+                frete.cancelar("A carga não ficou pronta", quem);
+
+                assertEquals(new BigDecimal("5.25"), frete.estadiaAPagar());
+                Estadia.Parada coleta = frete.getEstadia().coleta(Instant.now().plus(Duration.ofDays(2)));
+                assertNotNull(coleta.saida());
+                assertEquals(3, coleta.horasCobradas());
+            }
+        }
+
+        @Test
+        @DisplayName("O motorista desiste, ou o administrador cancela: ninguém deve estadia")
+        void porOutraPessoa() {
+            for (Papel papel : List.of(Papel.MOTORISTA, Papel.ADMIN)) {
+                Frete frete = parado(Duration.ofMinutes(450));
+
+                frete.cancelar("Problema com o veículo", new Autor(UUID.randomUUID(), papel));
+
+                assertEquals(0, frete.estadiaAPagar().signum());
+                assertNotNull(frete.getEstadia().coleta(Instant.now()).saida());
+            }
+        }
+
+        @Test
+        @DisplayName("Dentro das 5 h livres, ou sem chegada marcada: nada a pagar")
+        void semEspera() {
+            Frete cedo = parado(Duration.ofHours(4));
+            cedo.cancelar("Mudou a data", EMPRESA);
+            assertEquals(0, cedo.estadiaAPagar().signum());
+
+            Frete semChegada = Fixtures.fretePendente();
+            semChegada.cancelar("Mudou a data", CLIENTE);
+            assertEquals(0, semChegada.estadiaAPagar().signum());
         }
     }
 

@@ -1,16 +1,24 @@
 import type { CobrancaEstadia, Frete } from './api/tipos'
+import { contaDaParada, duracao } from './estadia.ts'
 import { diaMes, reaisCentavos } from './formato.ts'
 
 /*
- * O pagamento do tempo parado. O valor fecha na entrega, quando o Pix do frete já foi pago, então é outro Pix: quem
- * contratou gera e paga, e o valor inteiro vai para o motorista. A conta em si está em estadia.ts.
+ * O pagamento do tempo parado. O valor fecha na entrega, ou quando quem contratou cancela com o motorista já parado na
+ * coleta. O Pix do frete já foi pago ou devolvido, então é outro Pix: quem contratou gera e paga, e o valor inteiro vai
+ * para o motorista. A conta em si está em estadia.ts.
  */
 
 const brl = (v: number) => `R$\u00a0${reaisCentavos(v)}`
 
-/** Quanto quem contratou deve pelo tempo parado. Zero antes da entrega e quando não passou das horas livres. */
-export function estadiaDevida({ status, estadia }: Pick<Frete, 'status' | 'estadia'>) {
-  return status === 'ENTREGUE' || status === 'PAGO' ? estadia?.total ?? 0 : 0
+/** Quanto quem contratou deve pelo tempo parado. Zero com a conta aberta e quando não passou das horas livres. */
+export const estadiaDevida = ({ estadia }: Pick<Frete, 'estadia'>) => estadia?.aPagar ?? 0
+
+/** O que quem contratou lê antes de cancelar, se o motorista já espera na coleta há mais do que as horas livres. */
+export function estadiaSeCancelar({ status, estadia }: Pick<Frete, 'status' | 'estadia'>, agoraMs: number) {
+  if (status !== 'ACEITO' || !estadia?.coleta) return null
+  const { minutos, valor } = contaDaParada(estadia.coleta, estadia, agoraMs)
+  if (!valor) return null
+  return `O motorista já está na coleta há ${duracao(minutos)}. Cancelar não desfaz a estadia: até agora são ${brl(valor)}, pagos por outro Pix.`
 }
 
 /** Ninguém garante quando a estadia vai ser paga: enquanto não for, a frase diz só quem paga e para onde vai. */

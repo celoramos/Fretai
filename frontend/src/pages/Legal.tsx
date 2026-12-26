@@ -235,7 +235,7 @@ export function Termos() {
           <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
           <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino. Se o mapa não tem o número do endereço, a margem é maior.</li>
           <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li>
-          <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista.</li>
+          <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista. Se quem contratou cancela com o motorista já parado na coleta, a espera até ali também é paga. Quem deve estadia não publica outro frete até pagar.</li>
         </ol>
         <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
         <Lacuna>se o Fretaí cobra alguma taxa, de quem e quanto.</Lacuna>

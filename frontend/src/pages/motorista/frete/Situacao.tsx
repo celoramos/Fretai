@@ -55,12 +55,12 @@ const precisaDeAtencao = (frete: Frete, p: Pagamento | null) =>
 
 function Detalhes({ frete, pagamento }: { frete: Frete; pagamento: Pagamento | null }) {
   const onde = frete.status === 'ACEITO' ? 'coleta' : 'entrega'
-  if (frete.status === 'PAGO') return <><EstadiaDepoisDaEntrega frete={frete} /><Parcelas pagamento={pagamento} /></>
+  if (frete.status === 'PAGO') return <><EstadiaFechada frete={frete} /><Parcelas pagamento={pagamento} /></>
   if (frete.status === 'ENTREGUE') {
     return (
       <>
         {pagamento?.saldoBloqueado && <p>Um administrador do Fretaí confere a foto, a assinatura e o GPS do canhoto e decide.</p>}
-        <EstadiaDepoisDaEntrega frete={frete} />
+        <EstadiaFechada frete={frete} />
       </>
     )
   }
@@ -69,7 +69,7 @@ function Detalhes({ frete, pagamento }: { frete: Frete; pagamento: Pagamento | n
 }
 
 /** O tempo parado virou dinheiro: quanto é, quem paga e se já caiu. É outro Pix, fora do saldo do frete. */
-function EstadiaDepoisDaEntrega({ frete }: { frete: Frete }) {
+function EstadiaFechada({ frete }: { frete: Frete }) {
   const devida = estadiaDevida(frete)
   const [estado] = useRecurso(() => buscarEstadia(frete), [frete.id, devida])
   if (devida <= 0 || estado.fase === 'carregando') return null
@@ -98,6 +98,7 @@ const DetalhesDoCancelado = ({ frete, pagamento }: { frete: Frete; pagamento: Pa
   <>
     {frete.motivoCancelamento && <p>Motivo: {frete.motivoCancelamento}</p>}
     {pagamento?.status === 'ESTORNADO' && <p>O Pix voltou para quem pagou.</p>}
+    <EstadiaFechada frete={frete} />
   </>
 )
 

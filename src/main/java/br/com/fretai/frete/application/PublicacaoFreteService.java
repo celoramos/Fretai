@@ -5,6 +5,7 @@ import br.com.fretai.empresa.domain.EmpresaRepository;
 import br.com.fretai.frete.application.dto.FreteResponse;
 import br.com.fretai.frete.application.dto.PublicarFreteRequest;
 import br.com.fretai.frete.domain.Autor;
+import br.com.fretai.frete.domain.EstadiasEmAberto;
 import br.com.fretai.frete.domain.EventosFrete;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.frete.domain.FreteRepository;
@@ -24,13 +25,16 @@ public class PublicacaoFreteService {
     private final FreteRepository freteRepository;
     private final EmpresaRepository empresaRepository;
     private final PreparacaoFrete preparacao;
+    private final EstadiasEmAberto estadias;
     private final ApplicationEventPublisher eventos;
 
     public PublicacaoFreteService(FreteRepository freteRepository, EmpresaRepository empresaRepository,
-                                  PreparacaoFrete preparacao, ApplicationEventPublisher eventos) {
+                                  PreparacaoFrete preparacao, EstadiasEmAberto estadias,
+                                  ApplicationEventPublisher eventos) {
         this.freteRepository = freteRepository;
         this.empresaRepository = empresaRepository;
         this.preparacao = preparacao;
+        this.estadias = estadias;
         this.eventos = eventos;
     }
 
@@ -38,6 +42,7 @@ public class PublicacaoFreteService {
     public FreteResponse publicar(UUID empresaId, PublicarFreteRequest request, UsuarioLogado quem) {
         Empresa empresa = empresaRepository.findById(empresaId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Empresa não encontrada."));
+        FreteService.exigirSemDivida(estadias, empresaId);
 
         Frete frete = Frete.publicar(empresa,
                 preparacao.montarEndereco(request.coleta()), preparacao.montarEndereco(request.entrega()),

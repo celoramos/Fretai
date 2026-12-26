@@ -3,6 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { api, comoProblema } from '../../api/cliente'
 import type { EventoFrete, Frete, Pagamento, Problema, Proposta } from '../../api/tipos'
 import { ouNulo, useRecurso } from '../../api/useRecurso'
+import { estadiaDevida } from '../../cobrancaDaEstadia'
 import { Avaliar } from '../../components/Avaliar'
 import { Ocorrencias } from '../../components/Ocorrencias'
 import { PagarEstadia } from '../../components/PagarEstadia'
@@ -217,7 +218,7 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
   if (!aceito) {
     return <Vazio titulo="A cobrança abre depois do aceite.">Aceite uma proposta e o Pix é gerado aqui. O dinheiro fica guardado até a entrega.</Vazio>
   }
-  if (frete.status === 'CANCELADO') return <PagamentoDoCancelado pagamento={pagamento} />
+  if (frete.status === 'CANCELADO') return <PagamentoDoCancelado frete={frete} pagamento={pagamento} />
   if (!pagamento) {
     return (
       <div className="pagamento-e cartao" aria-live="polite">
@@ -238,14 +239,17 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
   )
 }
 
-/** Frete cancelado: se o Pix foi pago, quanto era e quando voltou. */
-function PagamentoDoCancelado({ pagamento }: { pagamento: Pagamento | null }) {
+/** Frete cancelado: se o Pix foi pago, quanto era e quando voltou; e a estadia, se o motorista já esperava na coleta. */
+function PagamentoDoCancelado({ frete, pagamento }: { frete: Frete; pagamento: Pagamento | null }) {
   const { titulo, texto } = pagamentoDoCancelado(pagamento)
-  if (!pagamento || pagamento.status === 'PENDENTE') return <Vazio titulo={titulo}>{texto}</Vazio>
+  const pago = pagamento != null && pagamento.status !== 'PENDENTE'
+  const deve = estadiaDevida(frete) > 0
+  if (!pago && !deve) return <Vazio titulo={titulo}>{texto}</Vazio>
   return (
     <div className="pagamento-e cartao">
       <Aviso tom="info" titulo={titulo}>{texto}</Aviso>
-      <DatasDoPagamento pagamento={pagamento} />
+      {pago && <DatasDoPagamento pagamento={pagamento} />}
+      {deve && frete.estadia && <ResumoEstadia estadia={frete.estadia}><PagarEstadia frete={frete} /></ResumoEstadia>}
     </div>
   )
 }

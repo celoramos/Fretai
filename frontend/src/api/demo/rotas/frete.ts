@@ -2,6 +2,7 @@
 import type { Avaliacao, Canhoto, Documento, Endereco, Frete } from '../../tipos'
 import { documentos, podeVer, rostoConferido, saidaDe, semRecusa, semUrl, semValidade } from '../cadastros'
 import { avaliacoes, canhotos, consultasPix, fotosCarga, paraQuem, publico, telefones } from '../entrega'
+import { fecharConta } from '../estadia'
 import { estadiaDevida } from '../../../cobrancaDaEstadia'
 import { errosDaPublicacao, montarFrete } from '../regras'
 import { invalido, json, pagina, problema, rostoNecessario } from '../resposta'
@@ -252,6 +253,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       if (!motivo) return json({ title: 'Confira os campos', detail: 'Informe o motivo do cancelamento.', status: 400, erros: { motivo: 'Informe o motivo do cancelamento.' } }, 400)
       ;(eventos[f.id] ??= []).push({ ...ev(f.status, 'CANCELADO', token === 'demo-motorista' ? 'MOTORISTA' : token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA', 0), observacao: motivo })
       Object.assign(f, { status: 'CANCELADO', motivoCancelamento: motivo, concluidoEm: iso(0) })
+      fecharConta(f.estadia, token !== 'demo-motorista')
       encerrarPropostas(f.id)
       const pg = pagamentos.find((x) => x.freteId === f.id)
       if (pg && pg.status !== 'PENDENTE') { pg.status = 'ESTORNADO'; pg.estornadoEm = iso(0) }
@@ -274,7 +276,7 @@ export const rotaDoFrete: Rota<Autenticado> = {
 /** A entrega fecha a conta da estadia e abre o prazo de contestação do saldo. */
 function entregar(f: Frete, contestacaoAte: string) {
   Object.assign(f, { status: 'ENTREGUE', concluidoEm: iso(0) })
-  if (f.estadia?.entrega) f.estadia.entrega.saida ??= iso(0)
+  fecharConta(f.estadia, true)
   const pg = pagamentos.find((x) => x.freteId === f.id)
   if (pg) pg.saldoLiberavelApos = contestacaoAte
 }
@@ -294,7 +296,7 @@ function pixDaEstadia(f: Frete, token: string): Response {
 
 function gerarPixDaEstadia(f: Frete, token: string): Response {
   if (!quemParticipa(f, token).ehContratante) return problema(403, 'Você não tem acesso a isso', 'Só quem contratou o frete gera a cobrança da estadia.')
-  if (f.status !== 'ENTREGUE' && f.status !== 'PAGO') return problema(409, 'Não dá para fazer isso agora', 'A estadia é cobrada depois da entrega, com o tempo parado já fechado.')
+  if (!['ENTREGUE', 'PAGO', 'CANCELADO'].includes(f.status)) return problema(409, 'Não dá para fazer isso agora', 'A estadia é cobrada depois da entrega, com o tempo parado já fechado.')
   const devida = estadiaDevida(f)
   if (devida <= 0) return problema(422, 'Não deu para continuar', 'Este frete não tem estadia a pagar.')
   if (cobrancasEstadia.some((x) => x.freteId === f.id)) return problema(409, 'Conflito', 'A estadia deste frete já tem uma cobrança.')
@@ -308,7 +310,7 @@ function marcarChegada(f: Frete): Response {
   const onde = f.status === 'ACEITO' ? 'coleta' : f.status === 'EM_TRANSITO' ? 'entrega' : null
   if (!onde) return problema(422, 'Não deu para continuar', 'A chegada vale com o frete aceito (na coleta) ou em trânsito (na entrega).')
   const caminhao = f.motorista?.tipoVeiculo === 'CAMINHAO'
-  const e = (f.estadia ??= { coleta: null, entrega: null, capacidadeKg: caminhao ? 30000 : 1500, baseCapacidade: caminhao ? 'VEICULO' : 'CATEGORIA', valorToneladaHora: 2.5, franquiaHoras: 5, total: 0 })
+  const e = (f.estadia ??= { coleta: null, entrega: null, capacidadeKg: caminhao ? 30000 : 1500, baseCapacidade: caminhao ? 'VEICULO' : 'CATEGORIA', valorToneladaHora: 2.5, franquiaHoras: 5, total: 0, aPagar: null })
   if (e[onde]) return problema(422, 'Não deu para continuar', `A chegada na ${onde} já foi registrada.`)
   e[onde] = { chegada: new Date().toISOString(), saida: null, minutos: 0, horasCobradas: 0, valor: 0 }
   ;(eventos[f.id] ??= []).push({ ...ev(f.status, f.status, 'MOTORISTA', 0), observacao: `Motorista chegou ao endereço de ${onde}. A estadia conta depois de 5 h.` })

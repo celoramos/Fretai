@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { CobrancaEstadia, Estadia, StatusFrete } from '../src/api/tipos.ts'
-import { estadiaAReceber, estadiaDevida, fraseDoMotorista } from '../src/cobrancaDaEstadia.ts'
+import { estadiaAReceber, estadiaDevida, estadiaSeCancelar, fraseDoMotorista } from '../src/cobrancaDaEstadia.ts'
 import { recebidoNoMes } from '../src/recebimentos.ts'
 
-const estadia = (total: number | null): Estadia => ({
-  coleta: null, entrega: null, capacidadeKg: total == null ? null : 30000, baseCapacidade: total == null ? null : 'VEICULO', valorToneladaHora: 2.5, franquiaHoras: 5, total,
+const estadia = (aPagar: number | null): Estadia => ({
+  coleta: null, entrega: null, capacidadeKg: 30000, baseCapacidade: 'VEICULO', valorToneladaHora: 2.5, franquiaHoras: 5, total: 300, aPagar,
 })
-const frete = (status: StatusFrete, total: number | null) => ({ status, estadia: estadia(total) })
+const naColeta = (horas: number, status: StatusFrete = 'ACEITO') => ({
+  status, estadia: { ...estadia(null), coleta: { chegada: new Date(AGORA - horas * 3_600_000).toISOString(), saida: null, minutos: 0, horasCobradas: 0, valor: null } },
+})
+const AGORA = Date.parse('2026-12-24T20:00:00Z')
 const dia = (ano: number, mes: number, d: number) => new Date(ano, mes - 1, d, 12).toISOString()
 
 function cobranca(status: CobrancaEstadia['status'], valor = 300, repassadoEm: string | null = null): CobrancaEstadia {
@@ -16,17 +19,23 @@ function cobranca(status: CobrancaEstadia['status'], valor = 300, repassadoEm: s
 const semNbsp = (t: string | undefined) => t?.replace(/\u00a0/g, ' ')
 
 describe('estadiaDevida', () => {
-  it('só depois da entrega, com a conta fechada', () => {
-    assert.equal(estadiaDevida(frete('EM_TRANSITO', 300)), 0)
-    assert.equal(estadiaDevida(frete('ENTREGUE', 300)), 300)
-    assert.equal(estadiaDevida(frete('PAGO', 300)), 300)
-    assert.equal(estadiaDevida(frete('CANCELADO', 300)), 0)
+  it('vale o que a API fechou, e não a conta que ainda corre', () => {
+    assert.equal(estadiaDevida({ estadia: estadia(300) }), 300)
+    assert.equal(estadiaDevida({ estadia: estadia(null) }), 0)
+    assert.equal(estadiaDevida({ estadia: estadia(0) }), 0)
+    assert.equal(estadiaDevida({ estadia: null }), 0)
+  })
+})
+
+describe('estadiaSeCancelar', () => {
+  it('com o motorista parado além das horas livres, diz quanto já deve antes de cancelar', () => {
+    assert.equal(semNbsp(estadiaSeCancelar(naColeta(7.5), AGORA) ?? ''), 'O motorista já está na coleta há 7 h 30 min. Cancelar não desfaz a estadia: até agora são R$ 225,00, pagos por outro Pix.')
   })
 
-  it('sem chegada marcada, dentro das horas livres ou sem capacidade, nada', () => {
-    assert.equal(estadiaDevida({ status: 'ENTREGUE', estadia: null }), 0)
-    assert.equal(estadiaDevida(frete('ENTREGUE', 0)), 0)
-    assert.equal(estadiaDevida(frete('ENTREGUE', null)), 0)
+  it('dentro das horas livres, sem chegada ou sem frete fechado, não há o que avisar', () => {
+    assert.equal(estadiaSeCancelar(naColeta(4), AGORA), null)
+    assert.equal(estadiaSeCancelar({ status: 'ACEITO', estadia: null }, AGORA), null)
+    assert.equal(estadiaSeCancelar(naColeta(9, 'EM_TRANSITO'), AGORA), null)
   })
 })
 

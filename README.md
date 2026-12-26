@@ -209,7 +209,7 @@ Depois que a carga sai não há cancelamento: problema na entrega é contestaç�
 
 O pagamento tem o seu próprio ciclo: `PENDENTE → RETIDO → ADIANTAMENTO_LIBERADO → LIBERADO`, ou `ESTORNADO` se o frete for cancelado antes da saída.
 
-A estadia (tempo parado além de 5 h na coleta ou na entrega, Lei 11.442/2007) só tem valor fechado depois da entrega, quando o Pix do frete já foi pago. Por isso é outra cobrança do mesmo frete, com `finalidade = ESTADIA`: quem contratou gera e paga (`PENDENTE → RETIDO`), e o valor inteiro vai na hora para o motorista (`LIBERADO`). Ela não segura o saldo do frete, e a contestação da entrega não segura a estadia.
+A estadia (tempo parado além de 5 h na coleta ou na entrega, Lei 11.442/2007) só tem valor fechado depois da entrega, quando o Pix do frete já foi pago, ou quando quem contratou cancela com o motorista já parado na coleta. O valor fica gravado em `frete.estadia_a_pagar`. Por isso é outra cobrança do mesmo frete, com `finalidade = ESTADIA`: quem contratou gera e paga (`PENDENTE → RETIDO`), e o valor inteiro vai na hora para o motorista (`LIBERADO`). Ela não segura o saldo do frete, e a contestação da entrega não segura a estadia. Quem deve estadia não publica outro frete (422 "Estadia em aberto") até o Pix cair. Se é o motorista que desiste, ou um administrador que cancela, ninguém deve nada.
 
 ## Endpoints
 
@@ -253,7 +253,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 |---|---|---|
 | POST | `/api/fretes` | cliente pessoa física solicita frete |
 | GET | `/api/fretes/cliente/{clienteId}` | fretes do cliente pessoa física, paginado (só ele e admin) |
-| POST / GET | `/api/fretes/empresa/{empresaId}` | empresa publica frete / lista os seus |
+| POST / GET | `/api/fretes/empresa/{empresaId}` | empresa publica frete (422 se deve estadia) / lista os seus |
 | GET | `/api/fretes?status=PUBLICADO` | lista por status, paginado |
 | GET | `/api/fretes/busca` | busca por raio: origem (lat/lng ou CEP), raio, destino, veículo, carroceria, filtros SIM/NAO/AMBOS |
 | GET / PUT | `/api/fretes/{id}` | detalhe (com piso ANTT e alertas) / edição pela empresa antes de propostas |
@@ -280,7 +280,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | Método | Caminho | O que faz |
 |---|---|---|
 | POST / GET | `/api/fretes/{id}/pagamento` | gera a cobrança Pix / consulta o pagamento |
-| POST / GET | `/api/fretes/{id}/estadia/pagamento` | depois da entrega, gera o Pix do tempo parado (quem contratou) / consulta (também o motorista) |
+| POST / GET | `/api/fretes/{id}/estadia/pagamento` | depois da entrega ou do cancelamento, gera o Pix do tempo parado (quem contratou) / consulta (também o motorista) |
 | POST | `/api/webhooks/pagamentos` | público; webhook do PSP (token no cabeçalho) |
 | GET | `/api/admin/repasses/parados` | fila do admin: Pix que falharam três vezes, do mais antigo |
 | POST | `/api/admin/repasses/{id}/reenvio` | admin manda sair de novo, para a chave Pix atual do motorista |
