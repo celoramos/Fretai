@@ -41,6 +41,8 @@ public interface RepasseRepository extends JpaRepository<Repasse, UUID> {
                     AND p.status = br.com.fretai.pagamento.domain.StatusPagamento.RETIDO)
                 OR (r.parcela = br.com.fretai.pagamento.domain.Parcela.SALDO
                     AND p.status = br.com.fretai.pagamento.domain.StatusPagamento.ADIANTAMENTO_LIBERADO)
+                OR (r.parcela = br.com.fretai.pagamento.domain.Parcela.ESTADIA
+                    AND p.status = br.com.fretai.pagamento.domain.StatusPagamento.RETIDO)
                 OR (r.parcela = br.com.fretai.pagamento.domain.Parcela.DEVOLUCAO
                     AND p.status <> br.com.fretai.pagamento.domain.StatusPagamento.ESTORNADO))
             ORDER BY r.tentadoEm""")

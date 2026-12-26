@@ -2,11 +2,12 @@
 import type { Avaliacao, Canhoto, Documento, Endereco, Frete } from '../../tipos'
 import { documentos, podeVer, rostoConferido, saidaDe, semRecusa, semUrl, semValidade } from '../cadastros'
 import { avaliacoes, canhotos, consultasPix, fotosCarga, paraQuem, publico, telefones } from '../entrega'
+import { estadiaDevida } from '../../../cobrancaDaEstadia'
 import { errosDaPublicacao, montarFrete } from '../regras'
 import { invalido, json, pagina, problema, rostoNecessario } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
 import { encerrarPropostas } from './negociacao'
-import { distanciaReta, E1, M1, U_CLIENTE, ev, eventos, fretes, iso, pagamento, pagamentos, perfisMotorista, proposta, propostas, registrar, resumoVeiculo, veiculos } from '../semente'
+import { cobrancaDaEstadia, cobrancasEstadia, distanciaReta, E1, M1, U_CLIENTE, ev, eventos, fretes, iso, pagamento, pagamentos, perfisMotorista, proposta, propostas, registrar, resumoVeiculo, veiculos } from '../semente'
 
 function naoLeva(f: Frete, veiculoId: unknown) {
   const v = veiculos.find((x) => x.id === veiculoId) ?? veiculos.find((x) => x.motoristaId === M1)
@@ -140,9 +141,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       }
       canhotos[f.id] = c
       ;(eventos[f.id] ??= []).push({ ...ev('EM_TRANSITO', 'ENTREGUE', 'MOTORISTA', 0), observacao: `Canhoto digital: recebido por ${nome}.` })
-      Object.assign(f, { status: 'ENTREGUE', concluidoEm: iso(0) })
-      const pg = pagamentos.find((x) => x.freteId === f.id)
-      if (pg) pg.saldoLiberavelApos = c.contestacaoAte
+      entregar(f, c.contestacaoAte)
       return json(c, 201)
     },
   },
@@ -194,6 +193,8 @@ const rotasDoFrete: RotaDoFrete[] = [
       return json(novo, 201)
     },
   },
+  { metodo: 'GET', sub: '/estadia/pagamento', responder: (f, { token }) => pixDaEstadia(f, token) },
+  { metodo: 'POST', sub: '/estadia/pagamento', responder: (f, { token }) => gerarPixDaEstadia(f, token) },
   {
     metodo: 'POST', sub: '/propostas',
     responder: (f, { b, token }) => {
@@ -259,7 +260,7 @@ const rotasDoFrete: RotaDoFrete[] = [
 ]
 
 export const rotaDoFrete: Rota<Autenticado> = {
-  caminho: /^\/api\/fretes\/([^/]+)(\/[a-z]+)?$/,
+  caminho: /^\/api\/fretes\/([^/]+)(\/[a-z]+|\/estadia\/pagamento)?$/,
   responder: (c, m) => {
     const f = fretes.find((x) => x.id === m[1])
     if (!f) return problema(404, 'Frete não encontrado', 'Esse frete não existe ou foi removido.')
@@ -267,6 +268,38 @@ export const rotaDoFrete: Rota<Autenticado> = {
     const rota = rotasDoFrete.find((r) => (!r.metodo || r.metodo === c.metodo) && r.sub === sub)
     return rota ? rota.responder(f, c) : null
   },
+}
+
+/** A entrega fecha a conta da estadia e abre o prazo de contestação do saldo. */
+function entregar(f: Frete, contestacaoAte: string) {
+  Object.assign(f, { status: 'ENTREGUE', concluidoEm: iso(0) })
+  if (f.estadia?.entrega) f.estadia.entrega.saida ??= iso(0)
+  const pg = pagamentos.find((x) => x.freteId === f.id)
+  if (pg) pg.saldoLiberavelApos = contestacaoAte
+}
+
+/** Confirma na terceira consulta, como o Pix do frete, e na seguinte já está com o motorista. */
+function pixDaEstadia(f: Frete, token: string): Response {
+  const { ehMotorista, ehContratante } = quemParticipa(f, token)
+  if (!ehMotorista && !ehContratante) return problema(403, 'Acesso negado', 'Só quem participa do frete vê o pagamento da estadia.')
+  const c = cobrancasEstadia.find((x) => x.freteId === f.id)
+  if (!c) return problema(404, 'Recurso não encontrado', 'A estadia deste frete ainda não tem cobrança.')
+  if (c.status === 'RETIDO') Object.assign(c, { status: 'LIBERADO', repassadoEm: iso(0) })
+  if (c.status === 'PENDENTE' && (consultasPix[c.id] = (consultasPix[c.id] ?? 0) + 1) >= 3) {
+    Object.assign(c, { status: 'RETIDO', pagoEm: iso(0), pixCopiaECola: null })
+  }
+  return json(c)
+}
+
+function gerarPixDaEstadia(f: Frete, token: string): Response {
+  if (!quemParticipa(f, token).ehContratante) return problema(403, 'Acesso negado', 'Só quem contratou o frete gera a cobrança da estadia.')
+  if (f.status !== 'ENTREGUE' && f.status !== 'PAGO') return problema(409, 'Operação não permitida no status atual', 'A estadia é cobrada depois da entrega, com o tempo parado já fechado.')
+  const devida = estadiaDevida(f)
+  if (devida <= 0) return problema(422, 'Regra de negócio', 'Este frete não tem estadia a pagar.')
+  if (cobrancasEstadia.some((x) => x.freteId === f.id)) return problema(409, 'Conflito', 'A estadia deste frete já tem uma cobrança.')
+  const nova = { ...cobrancaDaEstadia(f.id, devida), pixCopiaECola: `00020126580014br.gov.bcb.pix0136demo-estadia-${f.id}5204000053039865406${devida.toFixed(2)}5802BR6304ABCD` }
+  cobrancasEstadia.push(nova)
+  return json(nova, 201)
 }
 
 /** Estadia da demonstração: Lei 11.442/2007, R$ 2,50 por tonelada/hora depois de 5 h, pelo tamanho do veículo. */

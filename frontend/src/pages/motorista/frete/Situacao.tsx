@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { buscarEstadia } from '../../../api/estadia'
 import type { Contato, Endereco, EventoFrete, Frete, Pagamento } from '../../../api/tipos'
+import { useRecurso } from '../../../api/useRecurso'
+import { estadiaDevida, fraseDoMotorista } from '../../../cobrancaDaEstadia'
 import { CancelarComMotivo } from '../../../components/CancelarComMotivo'
 import { BaseDaConta, ParadaDaEstadia } from '../../../components/ResumoEstadia'
 import { contratante, diaMes, linkDeLigacao, maiuscula, reais, reaisCentavos, telefone as comMascara } from '../../../formato'
@@ -43,7 +46,8 @@ function oQueAcontece(dados: Dados, meu: boolean, aberto: boolean, { passo, paga
   if (frete.status === 'CANCELADO') return { texto: quemCancelou(frete, eventos, meu), tom: 'perigo', detalhes: meu && <DetalhesDoCancelado frete={frete} pagamento={pagamento} /> }
   if (!aberto) return { texto: 'Este frete já foi fechado com outro motorista.' }
   if (dados.minha) return { texto: `Proposta enviada: ${brl(dados.minha.valor)}. ${maiuscula(contratante(frete).quem)} decide.` }
-  return dados.impedimento && { texto: dados.impedimento.titulo, tom: 'alerta', detalhes: <p>{dados.impedimento.texto}</p> }
+  if (dados.impedimento) return { texto: dados.impedimento.titulo, tom: 'alerta', detalhes: <p>{dados.impedimento.texto}</p> }
+  return dados.recusada && { texto: `${maiuscula(contratante(frete).quem)} recusou sua proposta de ${brl(dados.recusada.valor)}.`, tom: 'alerta', detalhes: <p>O frete continua aberto. Você pode propor outro valor.</p> }
 }
 
 const precisaDeAtencao = (frete: Frete, p: Pagamento | null) =>
@@ -51,10 +55,26 @@ const precisaDeAtencao = (frete: Frete, p: Pagamento | null) =>
 
 function Detalhes({ frete, pagamento }: { frete: Frete; pagamento: Pagamento | null }) {
   const onde = frete.status === 'ACEITO' ? 'coleta' : 'entrega'
-  if (frete.status === 'PAGO') return <Parcelas pagamento={pagamento} />
-  if (frete.status === 'ENTREGUE') return pagamento?.saldoBloqueado ? <p>Um administrador do Fretaí confere a foto, a assinatura e o GPS do canhoto e decide.</p> : null
+  if (frete.status === 'PAGO') return <><EstadiaDepoisDaEntrega frete={frete} /><Parcelas pagamento={pagamento} /></>
+  if (frete.status === 'ENTREGUE') {
+    return (
+      <>
+        {pagamento?.saldoBloqueado && <p>Um administrador do Fretaí confere a foto, a assinatura e o GPS do canhoto e decide.</p>}
+        <EstadiaDepoisDaEntrega frete={frete} />
+      </>
+    )
+  }
   if (!frete.estadia?.[onde]) return null
   return <><ParadaDaEstadia estadia={frete.estadia} onde={onde} /><BaseDaConta estadia={frete.estadia} /></>
+}
+
+/** O tempo parado virou dinheiro: quanto é, quem paga e se já caiu. É outro Pix, fora do saldo do frete. */
+function EstadiaDepoisDaEntrega({ frete }: { frete: Frete }) {
+  const devida = estadiaDevida(frete)
+  const [estado] = useRecurso(() => buscarEstadia(frete), [frete.id, devida])
+  if (devida <= 0 || estado.fase === 'carregando') return null
+  if (estado.fase === 'erro') return <p>Estadia de R$&nbsp;{reaisCentavos(devida)}. Não deu para conferir agora se ela já foi paga.</p>
+  return <p>{fraseDoMotorista(devida, estado.dados, nomeCurto(frete))}</p>
 }
 
 /** O que caiu e quando, com centavos: o total da frase tem de bater com as parcelas. */

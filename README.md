@@ -209,6 +209,8 @@ Depois que a carga sai não há cancelamento: problema na entrega é contestaç�
 
 O pagamento tem o seu próprio ciclo: `PENDENTE → RETIDO → ADIANTAMENTO_LIBERADO → LIBERADO`, ou `ESTORNADO` se o frete for cancelado antes da saída.
 
+A estadia (tempo parado além de 5 h na coleta ou na entrega, Lei 11.442/2007) só tem valor fechado depois da entrega, quando o Pix do frete já foi pago. Por isso é outra cobrança do mesmo frete, com `finalidade = ESTADIA`: quem contratou gera e paga (`PENDENTE → RETIDO`), e o valor inteiro vai na hora para o motorista (`LIBERADO`). Ela não segura o saldo do frete, e a contestação da entrega não segura a estadia.
+
 ## Endpoints
 
 Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como públicos. Erros seguem o formato ProblemDetail (RFC 9457).
@@ -278,6 +280,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | Método | Caminho | O que faz |
 |---|---|---|
 | POST / GET | `/api/fretes/{id}/pagamento` | gera a cobrança Pix / consulta o pagamento |
+| POST / GET | `/api/fretes/{id}/estadia/pagamento` | depois da entrega, gera o Pix do tempo parado (quem contratou) / consulta (também o motorista) |
 | POST | `/api/webhooks/pagamentos` | público; webhook do PSP (token no cabeçalho) |
 | GET | `/api/admin/repasses/parados` | fila do admin: Pix que falharam três vezes, do mais antigo |
 | POST | `/api/admin/repasses/{id}/reenvio` | admin manda sair de novo, para a chave Pix atual do motorista |
@@ -359,7 +362,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 **Conferência facial: o serviço mede, a API decide.** O serviço de rosto ([`servicos/rosto`](servicos/rosto/README.md)) roda o uniface no nosso servidor, sem estado: devolve se achou rosto, a prova de vida e o cosseno. Os limiares ficam em `fretai.rosto` (cadastro 0,40, saída 0,50, vida 0,70), e são valores de partida. Rosto que bate prova que a CNH é de quem tirou a selfie, mas não que ela é do dono da conta. Por isso todo cadastro vai para a fila do admin, que compara o nome e o CPF, e a selfie fica guardada só até a decisão. Depois fica o resultado e o embedding, cifrado com AES-GCM, que serve de referência para a selfie da saída e é apagado quando o motorista desativa a conta. Só modelos de uso comercial: RetinaFace, EdgeFace e MiniFASNet V2 (o BlazeFace não alinha o rosto para a comparação; ArcFace e SCRFD têm pesos de uso não comercial). A selfie da saída só existe no frete em que o contratante marcou "exigir rosto na saída", que trava depois da primeira proposta. Se ela falhar, ou o serviço estiver fora do ar, a saída trava, e quem libera é o contratante, que está no pátio. O frete pergunta pela porta `IdentidadeDoMotorista`, sem depender do módulo de identidade.
 
-**Piso ANTT configurável e marcado.** Os coeficientes ficam no banco, editáveis por administrador. O seed é de **exemplo** e a API diz isso (`coeficientesDeExemplo: true`) em todo frete até a tabela ser preenchida. Piso e alertas são gravados no frete como foto do momento e refeitos no aceite com os eixos reais do caminhão.
+**Piso ANTT configurável e com fonte.** Os coeficientes ficam no banco, editáveis por administrador, e já vêm com a Tabela A da Portaria SUROC nº 22/2026. Cada linha guarda a fonte; uma linha marcada como exemplo aparece assim na API (`coeficientesDeExemplo: true`). Piso e alertas são gravados no frete como foto do momento e refeitos no aceite com os eixos reais do caminhão.
 
 **Concorrência otimista.** `@Version` no frete e no pagamento: dois aceites ao mesmo tempo, ou webhook e job juntos, e só o primeiro grava. O segundo recebe 409.
 
@@ -396,7 +399,7 @@ A saída mostra a resposta do Asaas onde a documentação não é clara. Os webh
 
 ## Pendente
 
-- **Tabela da ANTT:** substituir os coeficientes de exemplo pelos vigentes (`PUT /api/piso-antt/{tipoCarga}/{eixos}`, como administrador).
+- **Tabela da ANTT:** quando sair portaria nova, trocar os coeficientes (`PUT /api/piso-antt/{tipoCarga}/{eixos}`, como administrador).
 - **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. Para o Asaas, a conferência está pronta e falta rodar ([como](#conferir-o-asaas-no-sandbox)). A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
 - **Custódia real do pagamento** (split/escrow do PSP), como descrito acima.
 - Limites de tentativas (login e por IP) em memória: com mais de uma instância, trocar por Redis.

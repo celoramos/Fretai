@@ -111,14 +111,8 @@ public record FreteResponse(
             if (coleta == null && entrega == null) {
                 return null;
             }
-            BigDecimal total = e.getCapacidadeKg() == null ? null
-                    : valorOuZero(coleta).add(valorOuZero(entrega));
             return new EstadiaResponse(coleta, entrega, e.getCapacidadeKg(), e.getBase(), e.getValorToneladaHora(),
-                    e.getFranquiaHoras(), total);
-        }
-
-        private static BigDecimal valorOuZero(ParadaResponse p) {
-            return p == null || p.valor() == null ? BigDecimal.ZERO : p.valor();
+                    e.getFranquiaHoras(), e.total(frete.getConcluidoEm(), agora));
         }
     }
 
@@ -140,21 +134,24 @@ public record FreteResponse(
                                 TipoCarroceria carroceria, Integer numeroEixos, boolean rastreador) {
     }
 
+    /** @param margemKm o quanto o ponto pode estar longe do endereço de verdade; nula sem coordenadas */
     public record EnderecoResponse(String cep, String logradouro, String numero, String complemento,
                                    String bairro, String cidade, String uf, String pontoReferencia,
-                                   String enderecoCompleto, Double latitude, Double longitude) {
+                                   String enderecoCompleto, Double latitude, Double longitude,
+                                   Double margemKm) {
 
         static EnderecoResponse de(EnderecoFrete e) {
             Coordenadas c = e.getCoordenadas().orElse(null);
             return new EnderecoResponse(e.getCep(), e.getLogradouro(), e.getNumero(), e.getComplemento(),
                     e.getBairro(), e.getCidade(), e.getUf(), e.getPontoReferencia(), e.getEnderecoCompleto(),
-                    c == null ? null : c.latitude(), c == null ? null : c.longitude());
+                    c == null ? null : c.latitude(), c == null ? null : c.longitude(),
+                    c == null ? null : c.precisao().margemKm());
         }
 
         /** Para quem não participa do frete: o bairro e a cidade bastam para decidir; a porta, não. */
         static EnderecoResponse publico(EnderecoFrete e) {
             return new EnderecoResponse(null, null, null, null, e.getBairro(), e.getCidade(), e.getUf(), null, null,
-                    null, null);
+                    null, null, null);
         }
     }
 

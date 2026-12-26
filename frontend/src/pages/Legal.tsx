@@ -113,7 +113,7 @@ export function Privacidade() {
           </div>
           <div>
             <dt>No canhoto: foto, assinatura, nome de quem recebeu e o GPS</dt>
-            <dd>Para provar que a carga chegou ao destino (a até 500 m do endereço) e liberar o saldo do motorista. Base: execução do contrato e exercício de direitos.</dd>
+            <dd>Para provar que a carga chegou ao destino (a até 500 m do endereço; se o mapa não tem o número dele, a margem é maior) e liberar o saldo do motorista. Base: execução do contrato e exercício de direitos.</dd>
           </div>
           <div>
             <dt>Quem abriu cada documento, quando e de qual endereço de internet (IP)</dt>
@@ -233,8 +233,9 @@ export function Termos() {
         <ol className="legal__itens">
           <li>No aceite, a empresa paga o frete por Pix. O dinheiro fica guardado, e o motorista vê que está garantido antes de carregar.</li>
           <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
-          <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino.</li>
+          <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino. Se o mapa não tem o número do endereço, a margem é maior.</li>
           <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li>
+          <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista.</li>
         </ol>
         <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
         <Lacuna>se o Fretaí cobra alguma taxa, de quem e quanto.</Lacuna>

@@ -37,7 +37,7 @@ O concorrente principal é a Fretebras, uma vitrine de cargas sem garantia de pa
 
 ## Capabilities and Constraints
 
-- **Estágio:** pré-lançamento, sem usuários reais. O PSP Asaas roda só em sandbox, e a tabela do piso ANTT tem valores de exemplo.
+- **Estágio:** pré-lançamento, sem usuários reais. A integração com o PSP Asaas ainda não rodou nem no sandbox. O piso ANTT usa a Tabela A da Portaria SUROC nº 22/2026.
 - **Mercado:** Brasil inteiro, qualquer rota rodoviária, desde o lançamento.
 - **Papéis:** CLIENTE (pessoa física), EMPRESA (representante da empresa), MOTORISTA, ADMIN.
 - **A interface usa só campos que existem na API.** Se uma tela precisar de algo que a API não tem, marcar como "precisa de API" em vez de inventar.

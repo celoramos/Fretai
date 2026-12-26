@@ -1,6 +1,7 @@
 package br.com.fretai.entrega.domain;
 
 import br.com.fretai.endereco.domain.Coordenadas;
+import br.com.fretai.endereco.domain.PrecisaoDoPonto;
 import br.com.fretai.frete.domain.Frete;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import jakarta.persistence.Column;
@@ -15,7 +16,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.NumberFormat;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -100,16 +103,24 @@ public class Canhoto {
         this.latitude = ondeEstava.latitude();
         this.longitude = ondeEstava.longitude();
         this.distanciaDestinoKm = frete.getPontoEntrega().getCoordenadas()
-                .map(destino -> BigDecimal.valueOf(ondeEstava.distanciaLinhaRetaKm(destino))
-                        .setScale(3, RoundingMode.HALF_UP))
+                .map(destino -> conferirDistancia(destino, ondeEstava, raioMaximoKm))
                 .orElse(null);
-        if (distanciaDestinoKm != null && distanciaDestinoKm.doubleValue() > raioMaximoKm) {
-            throw new RegraNegocioException("Você está a " + distanciaDestinoKm + " km do destino. O canhoto só vale a até "
-                    + raioMaximoKm + " km do endereço de entrega.");
-        }
         this.registradoEm = Instant.now();
         this.contestacaoAte = contestacaoAte;
         this.codigoContestacaoHash = codigoContestacaoHash;
+    }
+
+    /** @return a distância, só quando o ponto é o do número: medida de um ponto aproximado, ela não prova nada */
+    private static BigDecimal conferirDistancia(Coordenadas destino, Coordenadas ondeEstava, double raioMaximoKm) {
+        BigDecimal km = BigDecimal.valueOf(ondeEstava.distanciaLinhaRetaKm(destino)).setScale(3, RoundingMode.HALF_UP);
+        double limiteKm = raioMaximoKm + destino.precisao().margemKm();
+        if (km.doubleValue() > limiteKm) {
+            NumberFormat f = NumberFormat.getNumberInstance(Locale.of("pt", "BR"));
+            f.setMaximumFractionDigits(1);
+            throw new RegraNegocioException("Você está a " + f.format(km) + " km do destino. O canhoto só vale a até "
+                    + f.format(limiteKm) + " km do endereço de entrega.");
+        }
+        return destino.precisao() == PrecisaoDoPonto.NUMERO ? km : null;
     }
 
     /** @throws RegraNegocioException fora do prazo ou já contestado */

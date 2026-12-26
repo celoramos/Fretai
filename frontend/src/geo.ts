@@ -9,6 +9,12 @@ export function distanciaKm(a: { lat: number; lng: number }, b: { lat: number; l
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
+/** O mesmo limite da API (fretai.canhoto.raio-maximo-km): o canhoto vale a até 500 m da entrega. */
+const RAIO_MAXIMO_KM = 0.5
+
+/** margemKm: a folga que a API dá quando o mapa só achou a rua ou a cidade. Sem ponto de entrega, não há o que conferir. */
+export const longeDaEntrega = (km: number | null, margemKm: number | null | undefined) => km != null && km > RAIO_MAXIMO_KM + (margemKm ?? 0)
+
 const ESPERA_MS = 10_000
 const SEM_RESPOSTA = 'Não deu para pegar o GPS agora. Vá para perto de uma janela ou área aberta e tente de novo.'
 
@@ -29,7 +35,8 @@ export function posicaoAtual(): Promise<{ lat: number; lng: number; precisaoM: n
         window.clearTimeout(desistir)
         rejeitar(new Error(e.code === e.PERMISSION_DENIED ? 'A localização está bloqueada. Libere nas configurações do navegador.' : SEM_RESPOSTA))
       },
-      { enableHighAccuracy: true, timeout: ESPERA_MS, maximumAge: 30_000 },
+      // maximumAge 0: com uma leitura guardada, "Tentar de novo" mandaria a mesma posição que acabou de ser recusada.
+      { enableHighAccuracy: true, timeout: ESPERA_MS, maximumAge: 0 },
     )
   })
 }

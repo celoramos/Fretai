@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Frete, PerfilMotorista, Proposta } from '../src/api/tipos.ts'
-import { compararPropostas, documentosDe } from '../src/propostas.ts'
+import { compararPropostas, documentosDe, reputacaoDe } from '../src/propostas.ts'
 
 const deEmpresa = { empresa: { id: 'e1' }, valor: 4850, valorTotal: 4850, valorACombinar: false } as unknown as Frete
 const proposta = (id: string, valor: number) => ({ id, valor, motorista: { id: `m-${id}`, nome: id } }) as unknown as Proposta
@@ -53,5 +53,19 @@ describe('os documentos do motorista numa frase', () => {
     assert.deepEqual(documentosDe({ documentosVerificados: ['CNH'] }), { texto: 'Falta conferir o CRLV', falta: true })
     assert.deepEqual(documentosDe({ documentosVerificados: ['CRLV'] }), { texto: 'Falta conferir a CNH', falta: true })
     assert.deepEqual(documentosDe({ documentosVerificados: [] }), { texto: 'Falta conferir a CNH e o CRLV', falta: true })
+  })
+})
+
+describe('a linha embaixo do nome do motorista', () => {
+  const TODOS = ['APOLICE_RCDC', 'APOLICE_RCTRC', 'APOLICE_RCV', 'CNH', 'CRLV', 'RNTRC']
+  const p = { mediaNotas: 4.9, fretesConcluidos: 132, documentosVerificados: TODOS } as PerfilMotorista
+
+  it('fala dos documentos com o nome que o cliente conhece, não com o código do sistema', () => {
+    assert.equal(reputacaoDe(p, true), 'Nota 4,9 · 132 fretes · CNH e CRLV conferidos')
+  })
+
+  it('sem documento pedido, ou sem nota, diz só o que tem', () => {
+    assert.equal(reputacaoDe(p, false), 'Nota 4,9 · 132 fretes')
+    assert.equal(reputacaoDe({ ...p, mediaNotas: null, fretesConcluidos: 1 }, false), 'Sem nota ainda · 1 frete')
   })
 })

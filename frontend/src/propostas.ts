@@ -3,7 +3,7 @@
  * empresa ofereceu e o que falta em cada motorista. A tela só desenha.
  */
 import type { Frete, PerfilMotorista, Proposta } from './api/tipos'
-import { reais } from './formato.ts'
+import { contar, reais } from './formato.ts'
 import { podeFecharCom } from './negociacao.ts'
 
 export interface PropostaComparada {
@@ -55,4 +55,12 @@ const DOCUMENTOS = [{ tipo: 'CNH', nome: 'a CNH' }, { tipo: 'CRLV', nome: 'o CRL
 export function documentosDe(perfil: Pick<PerfilMotorista, 'documentosVerificados'>) {
   const faltam = DOCUMENTOS.filter((d) => !perfil.documentosVerificados.includes(d.tipo)).map((d) => d.nome)
   return faltam.length === 0 ? { texto: 'CNH e CRLV conferidos', falta: false } : { texto: `Falta conferir ${faltam.join(' e ')}`, falta: true }
+}
+
+/** Nota, fretes e documentos conferidos, como no canvas: "Nota 4,9 · 132 fretes · CNH e CRLV conferidos". */
+export function reputacaoDe(p: PerfilMotorista, comDocumentos: boolean) {
+  const nota = p.mediaNotas != null ? `Nota ${p.mediaNotas.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}` : 'Sem nota ainda'
+  const partes = [nota, contar(p.fretesConcluidos, 'frete', 'fretes')]
+  if (comDocumentos) partes.push(documentosDe(p).texto)
+  return partes.join(' · ')
 }

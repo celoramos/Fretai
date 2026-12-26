@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { useSearchParams } from 'react-router-dom'
 import { api, MODO_DEMO } from '../../api/cliente'
-import type { ConsultaCep, FreteEncontrado, Pagina, PerfilEmpresa, Veiculo } from '../../api/tipos'
+import type { Coeficiente, ConsultaCep, FreteEncontrado, Pagina, PerfilEmpresa, Veiculo } from '../../api/tipos'
 import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { ordenar, ORDENS, type Ordem } from '../../busca'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
@@ -13,6 +13,7 @@ import { motivoDeNenhumLevar, veiculoQueLeva } from '../../compatibilidade'
 import { modeloDe } from '../../frota/veiculos'
 import { Icone } from '../../icones/Icone'
 import { lista } from '../../movimento'
+import { comPisoDoVeiculo } from '../../piso'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 
@@ -185,6 +186,7 @@ function Resultados({ raio, origem: { cep, lat, lng }, ordem, aoAumentar }: { ra
   // Os veículos do motorista decidem qual frete fica apagado. Sem eles, nenhum fica.
   const [veiculos] = useRecurso(() => ouNulo(api<Veiculo[]>('GET', `/api/motoristas/${motoristaId}/veiculos`)).catch(() => null), [motoristaId])
   const meus = veiculos.fase === 'pronto' ? veiculos.dados : null
+  const [tabela] = useRecurso(() => api<Coeficiente[]>('GET', '/api/piso-antt').catch(() => null), [])
   const [estado, recarregar] = useRecurso(() => {
     const q = new URLSearchParams({ raioKm: String(raio), size: String(QUANTOS) })
     if (lat && lng) { q.set('origemLat', lat); q.set('origemLng', lng) } else q.set('origemCep', cep)
@@ -205,8 +207,12 @@ function Resultados({ raio, origem: { cep, lat, lng }, ordem, aoAumentar }: { ra
       </Vazio>
     )
   }
-  return <Lista achados={content} total={page.totalElements} ordem={ordem} meus={meus} />
+  const comPiso = content.map((a) => ({ ...a, frete: comPisoDoVeiculo(a.frete, veiculoQueLeva(a.frete, meus), tabela.fase === 'pronto' ? tabela.dados : null) }))
+  return <Lista achados={comPiso} total={page.totalElements} ordem={ordem} meus={meus} />
 }
+
+/** A ordem da lista, como o leitor de tela diz. */
+const EM_ORDEM: Record<Ordem, string> = { km: 'maior R$ por km primeiro', valor: 'maior valor primeiro', perto: 'mais perto primeiro' }
 
 function Lista({ achados, total, ordem, meus }: { achados: FreteEncontrado[]; total: number; ordem: Ordem; meus: Veiculo[] | null }) {
   const perfis = usePerfis(achados)
@@ -214,7 +220,7 @@ function Lista({ achados, total, ordem, meus }: { achados: FreteEncontrado[]; to
   const emOrdem = ordenar(achados, ordem, (f) => motivoDeNenhumLevar(f, meus) == null)
   return (
     <>
-      <p className="visualmente-oculto" role="status">{achados.length === 1 ? '1 frete' : `${achados.length} fretes`}, em ordem de {ORDENS.find((o) => o.id === ordem)?.rotulo.toLowerCase()}</p>
+      <p className="visualmente-oculto" role="status">{achados.length === 1 ? '1 frete' : `${achados.length} fretes`}, {EM_ORDEM[ordem]}</p>
       <motion.div className="busca-m__lista" variants={lista} initial="oculta" animate="visivel">
         {emOrdem.map((a) => (
           <CardFrete key={a.frete.id} achado={a} maiorKm={maiorKm} perfil={perfis.get(a.frete.empresa?.id ?? '')}

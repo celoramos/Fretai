@@ -1,6 +1,7 @@
 package br.com.fretai.frete.domain;
 
 import br.com.fretai.endereco.domain.Coordenadas;
+import br.com.fretai.endereco.domain.PrecisaoDoPonto;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.Papel;
 import br.com.fretai.support.Fixtures;
@@ -12,6 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,6 +39,27 @@ class EstadiaTest {
     @Nested
     @DisplayName("Conta")
     class Conta {
+
+        @Test
+        @DisplayName("O total soma a coleta e a entrega, cada uma com as suas 5 h livres")
+        void totalDasDuasParadas() {
+            Estadia e = comCapacidade("30000");
+            assertEquals(0, BigDecimal.ZERO.compareTo(e.total(null, CHEGADA)), "sem chegada marcada, nada a pagar");
+
+            Instant naEntrega = CHEGADA.plus(Duration.ofDays(1));
+            Instant entregue = naEntrega.plus(Duration.ofHours(6).plusMinutes(30));
+            ReflectionTestUtils.setField(e, "chegadaColetaEm", CHEGADA);
+            ReflectionTestUtils.setField(e, "saidaColetaEm", CHEGADA.plus(Duration.ofHours(8).plusMinutes(20)));
+            ReflectionTestUtils.setField(e, "chegadaEntregaEm", naEntrega);
+            // 4 h na coleta e 2 h na entrega, a R$ 75 por hora. Depois de entregue, o relógio não anda mais.
+            assertEquals(new BigDecimal("450.00"), e.total(entregue, entregue.plus(Duration.ofDays(3))));
+        }
+
+        @Test
+        @DisplayName("Sem capacidade não há conta: o total é nulo, e não zero")
+        void totalSemCapacidade() {
+            assertNull(comCapacidade(null).total(null, CHEGADA));
+        }
 
         @Test
         @DisplayName("Dentro das 5 h livres não há estadia")
@@ -144,6 +167,25 @@ class EstadiaTest {
             assertTrue(erro.getMessage().contains("km do endereço de coleta"), erro.getMessage());
 
             frete.registrarChegada(new Coordenadas(-23.5510, -46.6335), CONDICOES, MOTORISTA);
+            assertNotNull(frete.getEstadia().getChegadaColetaEm());
+        }
+
+        @Test
+        @DisplayName("O mapa só achou a rua: quem está noutro trecho dela chega; quem está noutra cidade, não")
+        void mapaSemONumero() {
+            Coordenadas trechoDaRua = new Coordenadas(-23.5503898, -46.633081, PrecisaoDoPonto.RUA);
+            Frete frete = new Frete(Fixtures.cliente(),
+                    new EnderecoFrete(Fixtures.enderecoSaoPaulo(), "9000", null, null, trechoDaRua),
+                    new EnderecoFrete(Fixtures.enderecoRioDeJaneiro(), "50", null, null),
+                    "Ana Pereira", "21977776666", "Caixas", new BigDecimal("12.00"), new BigDecimal("180.00"),
+                    Fixtures.DIA_COMUM, CategoriaVeiculo.UTILITARIO, TipoCarga.CAIXAS);
+            frete.aceitarPeloValorAnunciado(Fixtures.motorista(CategoriaVeiculo.UTILITARIO), null, MOTORISTA);
+
+            Coordenadas campinas = new Coordenadas(-22.9056, -47.0608);
+            assertThrows(RegraNegocioException.class, () -> frete.registrarChegada(campinas, CONDICOES, MOTORISTA));
+
+            Coordenadas cincoKmAdiante = new Coordenadas(-23.5953, -46.633081);
+            frete.registrarChegada(cincoKmAdiante, CONDICOES, MOTORISTA);
             assertNotNull(frete.getEstadia().getChegadaColetaEm());
         }
     }

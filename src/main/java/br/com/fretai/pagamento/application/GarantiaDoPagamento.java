@@ -1,6 +1,7 @@
 package br.com.fretai.pagamento.application;
 
 import br.com.fretai.frete.domain.GarantiaDoFrete;
+import br.com.fretai.pagamento.domain.Finalidade;
 import br.com.fretai.pagamento.domain.PagamentoRepository;
 import br.com.fretai.pagamento.domain.StatusPagamento;
 import java.util.UUID;
@@ -26,12 +27,14 @@ class GarantiaDoPagamento implements GarantiaDoFrete {
     @Override
     @Transactional(readOnly = true)
     public boolean dependeDoCanhoto(UUID freteId) {
-        return pagamentoRepository.existsByFreteIdAndStatusNot(freteId, StatusPagamento.ESTORNADO);
+        return pagamentoRepository.existsByFreteIdAndFinalidadeAndStatusNot(freteId, Finalidade.FRETE,
+                StatusPagamento.ESTORNADO);
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean pixGarantido(UUID freteId) {
-        return !exigirPix || pagamentoRepository.existsByFreteIdAndStatus(freteId, StatusPagamento.RETIDO);
+        return !exigirPix || pagamentoRepository.existsByFreteIdAndFinalidadeAndStatus(freteId, Finalidade.FRETE,
+                StatusPagamento.RETIDO);
     }
 }

@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom'
 import { api, comoProblema } from '../../../api/cliente'
 import type { Frete, Proposta, Veiculo } from '../../../api/tipos'
 import { useRecurso } from '../../../api/useRecurso'
-import { exigenciaDoFrete, porQueNaoLeva } from '../../../compatibilidade'
+import { exigenciaDoFrete, veiculoQueLeva } from '../../../compatibilidade'
 import { FecharFolha, Folha } from '../../../components/Folha'
 import { Aviso } from '../../../components/ui'
 import { contratante, maiuscula, porKm, reais } from '../../../formato'
+import { lerProposta, propostaInicial } from '../../../negociacao'
 import { ehIdentidadeNecessaria } from '../../../rosto'
 import { useSessao } from '../../../sessao'
 import { Falha, Painel } from './Acoes'
@@ -54,13 +55,13 @@ export function MinhaProposta({ proposta, frete, aoMudar }: { proposta: Proposta
   )
 }
 
-/** Aceitar pelo valor ou propor outro. O aceite vai com o primeiro veículo que leva o frete. */
+/** Aceitar pelo valor ou propor outro, com o veículo que leva o frete. Quem tem mais de um lê com qual vai. */
 export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void }) {
   const { conta } = useSessao()
   const [veiculos] = useRecurso(() => api<Veiculo[]>('GET', `/api/motoristas/${conta?.usuarioId ?? ''}/veiculos`).catch(() => [] as Veiculo[]), [conta?.usuarioId])
   const [propondo, setPropondo] = useState(false)
   const valor = frete.valorTotal ?? frete.valor
-  const [proposto, setProposto] = useState(valor != null ? String(valor) : '')
+  const [proposto, setProposto] = useState(propostaInicial(valor))
   const [adiantamento, setAdiantamento] = useState(40)
   const [enviando, setEnviando] = useState<'aceite' | 'proposta' | null>(null)
   const travado = useRef(false)
@@ -68,8 +69,9 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
   const [semRosto, setSemRosto] = useState(false)
 
   const lista = veiculos.fase === 'pronto' ? veiculos.dados : null
-  const leva = lista?.find((v) => porQueNaoLeva(frete, v) == null) ?? null
-  const { numero, valido } = lerProposto(proposto)
+  const leva = veiculoQueLeva(frete, lista)
+  const placa = lista && lista.length > 1 && leva ? leva.placa : null
+  const { numero, valido } = lerProposta(proposto)
 
   async function executar(acao: 'aceite' | 'proposta', e?: FormEvent) {
     e?.preventDefault()
@@ -100,11 +102,11 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
   const abrir = (aberta: boolean) => { setPropondo(aberta); setFalha(null) }
   return (
     <>
-      <AceitarOuPropor frete={frete} valor={valor} falha={propondo ? null : falha} semRosto={semRosto} semLista={lista == null}
+      <AceitarOuPropor frete={frete} valor={valor} falha={propondo ? null : falha} semRosto={semRosto} semLista={lista == null} placa={placa}
         enviando={enviando} aceitar={() => executar('aceite')} propor={() => abrir(true)} />
       <Folha aberta={propondo} rotulo="Propor outro valor" aoFechar={() => abrir(false)}>
         {propondo && (
-          <FormularioDaProposta frete={frete} proposto={proposto} setProposto={setProposto} numero={numero} valido={valido}
+          <FormularioDaProposta frete={frete} placa={placa} proposto={proposto} setProposto={setProposto} numero={numero} valido={valido}
             adiantamento={adiantamento} setAdiantamento={setAdiantamento} falha={falha} semRosto={semRosto}
             enviando={enviando} enviar={(e) => executar('proposta', e)} fechar={() => abrir(false)} />
         )}
@@ -113,17 +115,11 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
   )
 }
 
-/** O valor digitado na proposta, com milhar e vírgula como a pessoa escreve. */
-function lerProposto(proposto: string) {
-  const numero = Number(proposto.replace(/\./g, '').replace(',', '.'))
-  return { numero, valido: Number.isFinite(numero) && numero > 0 }
-}
-
 type Enviando = 'aceite' | 'proposta' | null
 
 /** Propor outro valor: o valor, o adiantamento (só para empresa) e o envio. Fechar a folha não perde o que foi digitado. */
-function FormularioDaProposta({ frete, proposto, setProposto, numero, valido, adiantamento, setAdiantamento, falha, semRosto, enviando, enviar, fechar }: {
-  frete: Frete; proposto: string; setProposto: (v: string) => void; numero: number; valido: boolean
+function FormularioDaProposta({ frete, placa, proposto, setProposto, numero, valido, adiantamento, setAdiantamento, falha, semRosto, enviando, enviar, fechar }: {
+  frete: Frete; placa: string | null; proposto: string; setProposto: (v: string) => void; numero: number; valido: boolean
   adiantamento: number; setAdiantamento: (v: number) => void; falha: string | null; semRosto: boolean
   enviando: Enviando; enviar: (e: FormEvent) => Promise<void>; fechar: () => void
 }) {
@@ -139,6 +135,7 @@ function FormularioDaProposta({ frete, proposto, setProposto, numero, valido, ad
         <AjudaDoValor frete={frete} numero={numero} valido={valido} />
       </div>
       {!frete.cliente && <Adiantamento adiantamento={adiantamento} setAdiantamento={setAdiantamento} numero={numero} valido={valido} />}
+      {placa && <p className="campo__ajuda">Você vai com o <span className="placa-mono">{placa}</span>.</p>}
       {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
       <button type="submit" className="botao botao--primario botao--largo" disabled={!valido || enviando != null}>{enviando === 'proposta' ? 'Enviando…' : 'Enviar proposta'}</button>
     </form>
@@ -177,15 +174,15 @@ function Adiantamento({ adiantamento, setAdiantamento, numero, valido }: { adian
   )
 }
 
-function AceitarOuPropor({ frete, valor, falha, semRosto, semLista, enviando, aceitar, propor }: {
-  frete: Frete; valor: number | null; falha: string | null; semRosto: boolean; semLista: boolean
+function AceitarOuPropor({ frete, valor, falha, semRosto, semLista, placa, enviando, aceitar, propor }: {
+  frete: Frete; valor: number | null; falha: string | null; semRosto: boolean; semLista: boolean; placa: string | null
   enviando: Enviando; aceitar: () => void; propor: () => void
 }) {
   if (valor == null || frete.valorACombinar) {
     return <Painel ajuda="Este frete é a combinar: diga por quanto você faz."><button type="button" className="botao botao--primario botao--largo" aria-haspopup="dialog" onClick={propor}>Propor um valor</button></Painel>
   }
   return (
-    <Painel ajuda={!falha && 'Aceitar fecha na hora. Você só sai depois que o Pix cair.'}>
+    <Painel ajuda={!falha && <>Aceitar fecha na hora{placa && <>, com o <span className="placa-mono">{placa}</span></>}. Você só sai depois que o Pix cair.</>}>
       {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
       <div className="frete-m__par">
         <button type="button" className="botao botao--primario" disabled={semLista || enviando != null} onClick={aceitar}>

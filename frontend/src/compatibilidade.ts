@@ -9,16 +9,19 @@ export const EXIGE: Record<CategoriaVeiculo, string> = {
 }
 
 /**
- * Por que este veículo não leva este frete; null quando leva. Frete de pessoa física: o tamanho
- * (CategoriaVeiculo.leva da API). Frete de empresa: tipo, carroceria e rastreador, como a API confere.
+ * Por que este veículo não leva este frete; null quando leva. O peso vale para todos (van e utilitário têm teto).
+ * Frete de pessoa física: também o tamanho (CategoriaVeiculo.leva da API). Frete de empresa: tipo, carroceria e
+ * rastreador, como a API confere.
  */
 export function porQueNaoLeva(frete: Frete, v: Veiculo): string | null {
-  if (frete.cliente) {
-    const nome = CATEGORIAS[v.categoria].nome.split(' ')[0].toLowerCase()
-    if (!levaCategoria(v.categoria, frete.categoriaVeiculo)) return `sua ${nome} não leva esse frete`
-    if (!suportaPeso(v.categoria, frete.pesoKg)) return `sua ${nome} leva até ${CAPACIDADE_KG[v.categoria]} kg`
-    return null
-  }
+  const nome = CATEGORIAS[v.categoria].nome.split(' ')[0].toLowerCase()
+  if (frete.cliente && !levaCategoria(v.categoria, frete.categoriaVeiculo)) return `sua ${nome} não leva esse frete`
+  if (!suportaPeso(v.categoria, frete.pesoKg)) return `sua ${nome} leva até ${CAPACIDADE_KG[v.categoria]?.toLocaleString('pt-BR')} kg`
+  return frete.cliente ? null : porQueNaoServe(frete, v)
+}
+
+/** O que a empresa pediu no anúncio e este veículo não tem. */
+function porQueNaoServe(frete: Frete, v: Veiculo): string | null {
   if (frete.veiculosAceitos.length && (!v.tipo || !frete.veiculosAceitos.includes(v.tipo))) return 'tipo não aceito'
   if (frete.carroceriasAceitas.length && (!v.carroceria || !frete.carroceriasAceitas.includes(v.carroceria))) return 'carroceria não aceita'
   if (frete.exigeRastreador && !v.rastreador) return 'sem rastreador'
@@ -32,8 +35,14 @@ export function motivoDeNenhumLevar(frete: Frete, veiculos: Veiculo[] | null): s
   return motivos.includes(null) ? null : motivos[0]
 }
 
-/** O veículo dele que leva o frete, para desenhar; null quando nenhum serve ou ainda não se sabe quais ele tem. */
-export const veiculoQueLeva = (frete: Frete, veiculos: Veiculo[] | null) => veiculos?.find((v) => porQueNaoLeva(frete, v) === null) ?? null
+/**
+ * O veículo dele que vai no frete: o primeiro que serve e que, pela capacidade cadastrada, aguenta a carga. Se nenhum
+ * aguenta no papel, o primeiro que serve: o número é digitado à mão. null quando nenhum serve ou não se sabe quais ele tem.
+ */
+export function veiculoQueLeva(frete: Frete, veiculos: Veiculo[] | null): Veiculo | null {
+  const servem = veiculos?.filter((v) => porQueNaoLeva(frete, v) === null) ?? []
+  return servem.find((v) => v.capacidadeKg == null || frete.pesoKg == null || v.capacidadeKg >= frete.pesoKg) ?? servem[0] ?? null
+}
 
 /** O nome do frete no cartão: o começo da descrição ("Mudança de 1 quarto"); sem ela, o tipo de carga. */
 export function tituloDoFrete(f: Frete) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { contar, faixaDoPeso, iniciais, lerReais, linkDeLigacao, reais, suportaPeso, telefone } from '../src/formato.ts'
+import { contar, digitarKg, faixaDoPeso, iniciais, lerReais, linkDeLigacao, reais, suportaPeso, telefone } from '../src/formato.ts'
 
 describe('contar: o número com a palavra no singular ou no plural', () => {
   it('um é singular: "1 frete", nunca "1 fretes"', () => {
@@ -71,6 +71,19 @@ describe('lerReais: número digitado do jeito brasileiro', () => {
   it('vazio não é zero: é ilegível', () => {
     assert.ok(Number.isNaN(lerReais('')))
     assert.ok(Number.isNaN(lerReais('   ')))
+  })
+})
+
+describe('digitarKg: só os algarismos do peso, até cinco', () => {
+  it('colar "30.000" com o ponto é 30000, e não 3000', () => {
+    assert.equal(digitarKg('30.000'), '30000')
+    assert.equal(digitarKg('30.000 kg'), '30000')
+    assert.equal(digitarKg('14000'), '14000')
+  })
+
+  it('o sexto algarismo não entra', () => {
+    assert.equal(digitarKg('300000'), '30000')
+    assert.equal(digitarKg(''), '')
   })
 })
 

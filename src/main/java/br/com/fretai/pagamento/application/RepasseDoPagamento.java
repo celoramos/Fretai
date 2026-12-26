@@ -32,7 +32,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Manda a cada um a parte dele, uma vez só: ao motorista o adiantamento e o saldo; a quem contratou, o que uma
+ * Manda a cada um a parte dele, uma vez só: ao motorista o adiantamento, o saldo e a estadia; a quem contratou, o que uma
  * contestação procedente mandou devolver. O perigo é o Pix sair e o Fretaí não ficar sabendo (a resposta se
  * perde, o banco recusa a gravação, a aplicação cai) e mandar outro na rodada seguinte. Por isso são três passos, com
  * o PSP fora de transação:
@@ -141,7 +141,8 @@ class RepasseDoPagamento {
             pagamento.getFrete().anotar(quem, "Devolução para quem contratou reenviada pelo suporte.");
         } else {
             boolean chaveNova = pagamento.usarChaveAtualDoMotorista();
-            pagamento.getFrete().anotar(quem, "Pix do " + parcela.name().toLowerCase(Locale.ROOT)
+            pagamento.getFrete().anotar(quem, (parcela == Parcela.ESTADIA ? "Pix da " : "Pix do ")
+                    + parcela.name().toLowerCase(Locale.ROOT)
                     + " reenviado pelo suporte" + (chaveNova ? ", para a chave Pix nova do motorista." : "."));
         }
         return Envio.de(repasseRepository.save(
@@ -333,6 +334,11 @@ class RepasseDoPagamento {
                     pagamento.getValorAdiantamento()));
             return;
         }
+        if (parcela == Parcela.ESTADIA) {
+            pagamento.registrarEstadia(transferenciaId);
+            eventos.publishEvent(new EventosPagamento.EstadiaLiberada(frete.getId(), pagamento.getValorTotal()));
+            return;
+        }
         pagamento.registrarSaldo(transferenciaId);
         frete.registrarPagamento(Autor.SISTEMA);
         freteRepository.saveAndFlush(frete);
@@ -367,7 +373,11 @@ class RepasseDoPagamento {
             if (repasse.getParcela() == Parcela.DEVOLUCAO) {
                 devolucao = new GatewayPagamento.Devolucao(referencia, pagamento.getCobrancaId(), repasse.getValor());
             } else {
-                String parte = repasse.getParcela() == Parcela.ADIANTAMENTO ? "Adiantamento" : "Saldo";
+                String parte = switch (repasse.getParcela()) {
+                    case ADIANTAMENTO -> "Adiantamento";
+                    case ESTADIA -> "Estadia";
+                    default -> "Saldo";
+                };
                 pix = new GatewayPagamento.Transferencia(referencia, repasse.getValor(),
                         pagamento.chavePixParaTransferir(), parte + " do frete " + pagamento.getFrete().getId());
             }

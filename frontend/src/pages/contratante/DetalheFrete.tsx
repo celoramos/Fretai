@@ -5,6 +5,8 @@ import type { EventoFrete, Frete, Pagamento, Problema, Proposta } from '../../ap
 import { ouNulo, useRecurso } from '../../api/useRecurso'
 import { Avaliar } from '../../components/Avaliar'
 import { Ocorrencias } from '../../components/Ocorrencias'
+import { PagarEstadia } from '../../components/PagarEstadia'
+import { PixPendente } from '../../components/PixPendente'
 import { ResumoEstadia } from '../../components/ResumoEstadia'
 import { CancelarFrete } from '../../components/CancelarFrete'
 import { ChipPiso, SeloGarantido, Valor } from '../../components/Dinheiro'
@@ -13,6 +15,7 @@ import { LiberarSaida } from '../../components/LiberarSaida'
 import { Estrada } from '../../components/Estrada'
 import { Aviso, ErroCarga, Esqueleto, Indicador, StatusFreteEtiqueta, Vazio } from '../../components/ui'
 import { dataHora, PAPEL, paraDigitar, reais, reaisCentavos, STATUS_FRETE, telefone } from '../../formato'
+import { pagamentoDoCancelado } from '../../situacao'
 import { useTitulo } from '../../useTitulo'
 import { useListaAoLado } from '../empresa/listaAoLado'
 import { Comparador } from './Comparador'
@@ -66,7 +69,7 @@ export function DetalheFrete() {
   return (
     <div className="detalhe-e">
       <Link to={doCliente ? '/cliente' : '/empresa'} className="voltar">{doCliente ? 'Seus fretes' : 'Todos os fretes'}</Link>
-      <AvisoDeVolta vindo={vindo} />
+      {frete.status === 'PUBLICADO' && <AvisoDeVolta vindo={vindo} />}
       <CabecaDoFrete frete={frete} eventos={eventos} pagamento={estado.dados.pagamento} garantido={garantido} />
 
       <LiberarSaida frete={frete} aoMudar={recarregar} className="cartao bloco" />
@@ -82,7 +85,7 @@ export function DetalheFrete() {
 type Vindo = { publicado?: boolean; editado?: boolean }
 type Dados = { frete: Frete; eventos: EventoFrete[]; propostas: Proposta[]; pagamento: Pagamento | null }
 
-/** A confirmação de quem acabou de publicar ou editar o frete. */
+/** A confirmação de quem acabou de publicar ou editar. O "vindo" fica no histórico do navegador: só vale antes da primeira proposta. */
 function AvisoDeVolta({ vindo }: { vindo: Vindo | null }) {
   if (!(vindo?.publicado || vindo?.editado)) return null
   return (
@@ -196,8 +199,7 @@ function Pedido({ frete }: { frete: Frete }) {
 function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagamento: Pagamento | null; aoMudar: () => void }) {
   const [enviando, setEnviando] = useState(false)
   const [problema, setProblema] = useState<Problema | null>(null)
-  const [copiado, setCopiado] = useState(false)
-  const aceito = !['PUBLICADO', 'PROPOSTA_ENVIADA', 'CANCELADO'].includes(frete.status)
+  const aceito = !['PUBLICADO', 'PROPOSTA_ENVIADA'].includes(frete.status)
 
   async function gerar() {
     setEnviando(true)
@@ -212,15 +214,10 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
     }
   }
 
-  async function copiar(texto: string) {
-    await navigator.clipboard.writeText(texto)
-    setCopiado(true)
-    setTimeout(() => setCopiado(false), 2500)
-  }
-
   if (!aceito) {
     return <Vazio titulo="A cobrança abre depois do aceite.">Aceite uma proposta e o Pix é gerado aqui. O dinheiro fica guardado até a entrega.</Vazio>
   }
+  if (frete.status === 'CANCELADO') return <PagamentoDoCancelado pagamento={pagamento} />
   if (!pagamento) {
     return (
       <div className="pagamento-e cartao" aria-live="polite">
@@ -234,26 +231,21 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
   }
   return (
     <div className="pagamento-e cartao">
-      {pagamento.status === 'PENDENTE' && <PixPendente pagamento={pagamento} copiado={copiado} copiar={copiar} />}
+      {pagamento.status === 'PENDENTE' && <PixPendente pix={pagamento} />}
       <DatasDoPagamento pagamento={pagamento} />
-      {frete.estadia && <ResumoEstadia estadia={frete.estadia} />}
+      {frete.estadia && <ResumoEstadia estadia={frete.estadia}><PagarEstadia frete={frete} /></ResumoEstadia>}
     </div>
   )
 }
 
-/** O QR Code e o copia e cola de um Pix ainda não pago. O "copiado" fica no painel, que não sai da tela. */
-function PixPendente({ pagamento, copiado, copiar }: { pagamento: Pagamento; copiado: boolean; copiar: (texto: string) => Promise<void> }) {
+/** Frete cancelado: se o Pix foi pago, quanto era e quando voltou. */
+function PagamentoDoCancelado({ pagamento }: { pagamento: Pagamento | null }) {
+  const { titulo, texto } = pagamentoDoCancelado(pagamento)
+  if (!pagamento || pagamento.status === 'PENDENTE') return <Vazio titulo={titulo}>{texto}</Vazio>
   return (
-    <div className="pix">
-      {pagamento.pixQrCodeBase64 && <img className="pix__qr" src={`data:image/png;base64,${pagamento.pixQrCodeBase64}`} width={220} height={220} alt="QR Code do Pix" />}
-      <div className="pix__texto">
-        <p className="bloco__titulo">Pix copia e cola</p>
-        {pagamento.pixCopiaECola && <code className="pix__codigo">{pagamento.pixCopiaECola}</code>}
-        <div className="pix__acoes" aria-live="polite">
-          {pagamento.pixCopiaECola && <button type="button" className="botao botao--secundario" onClick={() => copiar(pagamento.pixCopiaECola ?? '')}>{copiado ? 'Copiado' : 'Copiar código'}</button>}
-          {pagamento.vencimento && <span className="detalhe">Vence {dataHora(pagamento.vencimento)}</span>}
-        </div>
-      </div>
+    <div className="pagamento-e cartao">
+      <Aviso tom="info" titulo={titulo}>{texto}</Aviso>
+      <DatasDoPagamento pagamento={pagamento} />
     </div>
   )
 }
@@ -271,7 +263,7 @@ function DatasDoPagamento({ pagamento }: { pagamento: Pagamento }) {
           <dd>R$&nbsp;{reaisCentavos(pagamento.valorDevolucao)}{pagamento.devolvidoEm ? `, devolvidos em ${dataHora(pagamento.devolvidoEm)}` : ', a caminho'}</dd>
         </div>
       )}
-      {pagamento.estornadoEm && <div><dt>Estornado</dt><dd>{dataHora(pagamento.estornadoEm)}</dd></div>}
+      {pagamento.estornadoEm && <div><dt>Devolvido em</dt><dd>{dataHora(pagamento.estornadoEm)}</dd></div>}
     </dl>
   )
 }

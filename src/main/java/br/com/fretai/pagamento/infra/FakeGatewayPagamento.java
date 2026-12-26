@@ -48,6 +48,8 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     private final byte[] tokenWebhook;
     /** Id da cobrança → valor. */
     private final Map<String, BigDecimal> cobrancas = new ConcurrentHashMap<>();
+    /** Id da cobrança → referência do pedido. */
+    private final Map<String, String> referencias = new ConcurrentHashMap<>();
     private final Set<String> estornadas = ConcurrentHashMap.newKeySet();
     private final List<Transferencia> transferencias = new CopyOnWriteArrayList<>();
     private final List<Devolucao> devolucoes = new CopyOnWriteArrayList<>();
@@ -77,6 +79,7 @@ public class FakeGatewayPagamento implements GatewayPagamento {
         esperar();
         String id = "fake_cob_" + UUID.randomUUID();
         cobrancas.put(id, cobranca.valor());
+        referencias.put(id, cobranca.referencia());
         String copiaECola = "00020126FAKE" + cobranca.referencia() + "5204000053039865406" + cobranca.valor();
         return new CobrancaPix(id, copiaECola,
                 Base64.getEncoder().encodeToString(copiaECola.getBytes(StandardCharsets.UTF_8)));
@@ -232,6 +235,12 @@ public class FakeGatewayPagamento implements GatewayPagamento {
     /** O que voltou para o pagador desta cobrança, na ordem. */
     public List<Devolucao> devolucoes(String cobrancaId) {
         return devolucoes.stream().filter(d -> d.cobrancaId().equals(cobrancaId)).toList();
+    }
+
+    /** Para os testes: as cobranças pedidas com esta referência que ninguém cancelou. */
+    public List<String> cobrancasAbertas(String referencia) {
+        return referencias.entrySet().stream().filter(c -> c.getValue().equals(referencia) && !foiEstornada(c.getKey()))
+                .map(Map.Entry::getKey).toList();
     }
 
     public boolean foiEstornada(String cobrancaId) {

@@ -39,7 +39,8 @@ export function Contestar() {
       await api('POST', '/api/canhotos/contestacao', { codigo, motivo: motivo.trim() })
       setFeito(true)
     } catch (falha) {
-      setProblema(comoProblema(falha))
+      const p = comoProblema(falha)
+      setProblema(p.status === 404 ? { ...p, erros: { codigo: 'Não achamos este código. Confira a mensagem da entrega.' } } : p)
     } finally {
       setEnviando(false)
     }

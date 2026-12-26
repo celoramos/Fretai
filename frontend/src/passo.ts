@@ -36,7 +36,7 @@ export function passoDoMotorista(s: Situacao, agora: number): Passo {
   if (etapa === 'contestado') {
     return { frase: `A entrega foi contestada. Os ${brl(s.pagamento?.valorSaldo ?? 0)} ficam parados até a decisão.`, acao: null, ajuda: null }
   }
-  return { frase: etapa === 'pago' ? frasePago(s.pagamento) : fraseEntregue(s.pagamento, agora), acao: 'volta', ajuda: `Saindo de perto de ${s.frete.entrega.cidade}, no seu caminhão.` }
+  return { frase: etapa === 'pago' ? frasePago(s.pagamento) : fraseEntregue(s.pagamento, agora), acao: 'volta', ajuda: `Saindo de perto de ${s.frete.entrega.cidade}, no seu veículo.` }
 }
 
 function naColeta({ frete, pagamento, pulou, quem }: Situacao): Passo {
@@ -64,11 +64,20 @@ function fraseDaViagem(p: Pagamento | null) {
 
 function fraseEntregue(p: Pagamento | null, agora: number) {
   if (p?.status === 'PENDENTE') return 'Entrega registrada, mas o Pix deste frete ainda não foi pago.'
+  if (p && p.valorDevolucao > 0) return fraseDecidida(p, agora)
   if (!p || p.valorSaldo <= 0) return 'Entrega registrada.'
   const saldo = brl(p.valorSaldo)
   if (!p.saldoLiberavelApos) return `Entregue. Os ${saldo} saem depois do prazo de contestação.`
   if (new Date(p.saldoLiberavelApos).getTime() <= agora) return `Entregue. O prazo de contestação acabou: os ${saldo} estão a caminho da sua conta.`
   return `Entregue. Os ${saldo} saem depois de ${diaMes(p.saldoLiberavelApos)}, às ${horaMinuto(p.saldoLiberavelApos)}, se ninguém contestar.`
+}
+
+/** Parte do saldo voltou para quem pagou: a contestação já foi decidida e ninguém contesta de novo. */
+function fraseDecidida(p: Pagamento, agora: number) {
+  if (p.valorSaldo <= 0) return 'A contestação foi decidida, e o saldo voltou para quem pagou.'
+  const quando = p.saldoLiberavelApos && new Date(p.saldoLiberavelApos).getTime() > agora
+    ? `saem depois de ${diaMes(p.saldoLiberavelApos)}, às ${horaMinuto(p.saldoLiberavelApos)}` : 'estão a caminho da sua conta'
+  return `A contestação foi decidida. Os ${brl(p.valorSaldo)} que ficaram com você ${quando}.`
 }
 
 /** Só o que saiu para ele: a parte que uma contestação devolveu não entra na soma. */

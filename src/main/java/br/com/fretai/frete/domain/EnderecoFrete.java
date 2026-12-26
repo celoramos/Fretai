@@ -2,8 +2,11 @@ package br.com.fretai.frete.domain;
 
 import br.com.fretai.endereco.domain.Coordenadas;
 import br.com.fretai.endereco.domain.Endereco;
+import br.com.fretai.endereco.domain.PrecisaoDoPonto;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import java.util.Optional;
 
 /**
@@ -28,6 +31,10 @@ public class EnderecoFrete {
     /** Nulos quando a geocodificação não achou o endereço. */
     private Double latitude;
     private Double longitude;
+    /** Nula sem coordenadas, e nos fretes de antes de ela ser gravada: ali o ponto vale como o número. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private PrecisaoDoPonto precisao;
 
     protected EnderecoFrete() {
     }
@@ -49,12 +56,13 @@ public class EnderecoFrete {
         if (coordenadas != null) {
             this.latitude = coordenadas.latitude();
             this.longitude = coordenadas.longitude();
+            this.precisao = coordenadas.precisao();
         }
     }
 
     public Optional<Coordenadas> getCoordenadas() {
         return (latitude != null && longitude != null)
-                ? Optional.of(new Coordenadas(latitude, longitude))
+                ? Optional.of(new Coordenadas(latitude, longitude, precisao == null ? PrecisaoDoPonto.NUMERO : precisao))
                 : Optional.empty();
     }
 

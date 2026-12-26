@@ -192,16 +192,16 @@ function ParteLocal({ local, longe, registrarLocal }: { local: Local | null; lon
   )
 }
 
-/** Com o GPS registrado: sem coordenadas no destino, longe demais ou dentro dos 500 m. */
+/** Com o GPS registrado: destino que o mapa não tem (ou só tem a rua, ou a cidade), longe demais ou dentro dos 500 m. */
 function EstadoDoLocal({ local, longe, registrarLocal }: { local: Local | null; longe: boolean; registrarLocal: () => void }) {
   if (local?.fase !== 'pronto') return null
-  if (local.distanciaKm == null) {
-    return <p className="frete-m__estado frete-m__estado--garantido">Localização registrada. O endereço de entrega não tem coordenadas, então a distância não é conferida.</p>
+  if (local.distanciaKm == null || (local.margemKm > 0 && !longe)) {
+    return <p className="frete-m__estado frete-m__estado--garantido">Localização registrada. O mapa não tem o número deste endereço, então a distância não é conferida.</p>
   }
   if (longe) {
     return (
       <>
-        <p className="frete-m__estado frete-m__estado--alerta">A {formatarDistancia(local.distanciaKm)} do endereço de entrega. O canhoto só vale a até 500 m.</p>
+        <p className="frete-m__estado frete-m__estado--alerta">A {formatarDistancia(local.distanciaKm)} do endereço de entrega. {local.margemKm > 0 ? 'O canhoto só vale na entrega.' : 'O canhoto só vale a até 500 m.'}</p>
         <button type="button" className="botao botao--secundario botao--largo" onClick={registrarLocal}>Conferir de novo</button>
       </>
     )

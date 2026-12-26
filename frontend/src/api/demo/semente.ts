@@ -1,6 +1,8 @@
 /** Os dados de exemplo da demonstração: pessoas, veículos, fretes, propostas, pagamentos e eventos. */
 import { precoNoDia, verificarData } from './calendario.ts'
-import type { Endereco, EventoFrete, Frete, Pagamento, PerfilEmpresa, PerfilMotorista, Proposta, StatusFrete, Veiculo } from '../tipos'
+import { estadia } from './estadia.ts'
+import { dia, iso } from './relogio.ts'
+import type { CobrancaEstadia, Endereco, EventoFrete, Frete, Pagamento, PerfilEmpresa, PerfilMotorista, Proposta, StatusFrete, Veiculo } from '../tipos'
 
 export const E1 = 'e1000000-0000-0000-0000-000000000001'
 export const E2 = 'e1000000-0000-0000-0000-000000000002'
@@ -12,8 +14,7 @@ export const U_EMPRESA = 'b1000000-0000-0000-0000-000000000001'
 export const U_ADMIN = 'c1000000-0000-0000-0000-000000000001'
 export const U_CLIENTE = 'd1000000-0000-0000-0000-000000000001'
 
-export const dia = (d: number) => new Date(Date.now() + d * 86_400_000)
-export const iso = (d: number) => dia(d).toISOString()
+export { dia, iso }
 export const data = (d: number) => dia(d).toISOString().slice(0, 10)
 
 /** Endereço de exemplo: sempre com coordenadas, ao contrário do Endereco da API. */
@@ -154,6 +155,7 @@ export const fretes: Frete[] = [
   frete({ id: 'f8', coleta: sorocaba, entrega: santos, valor: 2300, valorAcordado: 2300, adiantamentoPercentual: 40,
     distanciaKm: 120, status: 'ENTREGUE', motorista: { id: M1, nome: 'João Batista Ferreira', tipoVeiculo: 'CAMINHAO', placa: 'ABC1D23' },
     veiculo: resumoVeiculo('v1'), criadoEm: iso(-3), aceitoEm: iso(-2.5), concluidoEm: iso(-0.2), dataColeta: data(-1),
+    estadia: estadia(30000, { saida: -1, horas: 8.4 }, { saida: -0.2, horas: 1.2 }),
     descricaoCarga: 'Revestimentos cerâmicos', preco: { ...exemplo, pisoMinimo: 1490, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: 11.4 } }),
   frete({ id: 'f9', coleta: araucaria, entrega: joinville, empresa: empresas[E3], valor: 2650, distanciaKm: 140, dataColeta: data(2),
     descricaoCarga: 'Bobinas de papel', especieCarga: 'Bobinas', veiculosAceitos: ['CARRETA', 'CARRETA_LS'], carroceriasAceitas: ['SIDER', 'GRADE_BAIXA'],
@@ -179,7 +181,8 @@ export const fretes: Frete[] = [
   freteCliente({ id: 'f14', coleta: cambui, entrega: anhangabau, status: 'ENTREGUE', categoriaVeiculo: 'UTILITARIO', tipoCarga: 'MOVEIS', valor: 380, valorAcordado: 380,
     adiantamentoPercentual: 30, distanciaKm: 42, distanciaEstimada: true, descricaoCarga: 'Máquina de lavar e 6 caixas', pesoKg: 120,
     dataColeta: data(-1), nomeDestinatario: 'Lúcia Andrade', telefoneDestinatario: '11977665544', criadoEm: iso(-5), aceitoEm: iso(-4.5),
-    concluidoEm: iso(-0.3), motorista: { id: M3, nome: 'Ana Paula Siqueira', tipoVeiculo: 'VAN', placa: 'MUD5A12' }, veiculo: resumoVeiculo('v5') }),
+    concluidoEm: iso(-0.3), motorista: { id: M3, nome: 'Ana Paula Siqueira', tipoVeiculo: 'VAN', placa: 'MUD5A12' }, veiculo: resumoVeiculo('v5'),
+    estadia: estadia(1500, { saida: -1, horas: 0.4 }, { saida: -0.3, horas: 7.5 }) }),
   // Mais uma etapa cada: procurando motorista, em viagem, terminado e cancelado.
   freteCliente({ id: 'f15', coleta: perdizes, entrega: anhangabau, status: 'PUBLICADO', categoriaVeiculo: 'UTILITARIO', tipoCarga: 'CAIXAS',
     valor: 320, distanciaKm: 61, distanciaEstimada: true, descricaoCarga: 'Seis caixas de livros e uma estante desmontada',
@@ -215,6 +218,7 @@ export const fretes: Frete[] = [
     adiantamentoPercentual: 30, distanciaKm: 420, status: 'PAGO', descricaoCarga: 'Peças de reposição em caixas', especieCarga: 'Caixas', exigeRastreador: false,
     motorista: { id: M1, nome: 'João Batista Ferreira', tipoVeiculo: 'CAMINHAO', placa: 'ABC1D23' }, veiculo: resumoVeiculo('v1'),
     criadoEm: iso(-45), aceitoEm: iso(-44), concluidoEm: iso(-41), pagoEm: iso(-40), dataColeta: data(-42),
+    estadia: estadia(30000, { saida: -42, horas: 2 }, { saida: -41, horas: 10.5 }),
     preco: { ...exemplo, pisoMinimo: 3890, abaixoDoPiso: false, acimaDaMedia: false, mediaRotaPorKm: 9.9 } }),
   frete({ id: 'f22', coleta: jundiai, entrega: bh, empresa: empresas[E2], publicadoPorAgenciador: true, valor: 6800, valorAcordado: 6800,
     adiantamentoPercentual: 30, distanciaKm: 580, status: 'CANCELADO', descricaoCarga: 'Bobinas de aço', especieCarga: 'Bobinas', exigeRastreador: false,
@@ -281,6 +285,15 @@ export const pagamentos: Pagamento[] = [
   { ...pagamento('f23', 3900, 40, 'RETIDO'), pagoEm: iso(-1.8) },
   { ...pagamento('f24', 4600, 30, 'RETIDO'), pagoEm: iso(-1.4) },
 ]
+
+/** Os Pix de estadia já gerados. Os fretes f8 e f14 devem, e ninguém gerou ainda. */
+export const cobrancasEstadia: CobrancaEstadia[] = [
+  { ...cobrancaDaEstadia('f21', 450), status: 'LIBERADO', pagoEm: iso(-40.5), repassadoEm: iso(-40.5) },
+]
+
+export function cobrancaDaEstadia(freteId: string, valor: number): CobrancaEstadia {
+  return { id: `est-${freteId}`, freteId, status: 'PENDENTE', valor, cobrancaId: `cob_est_${freteId}`, pixCopiaECola: null, pixQrCodeBase64: null, vencimento: iso(1), pagoEm: null, repassadoEm: null }
+}
 
 export function pagamento(freteId: string, total: number, adiant: number, status: Pagamento['status']): Pagamento {
   const adiantamento = Math.round(total * adiant) / 100

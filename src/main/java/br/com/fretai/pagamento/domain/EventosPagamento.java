@@ -18,6 +18,13 @@ public final class EventosPagamento {
     public record SaldoLiberado(UUID freteId, BigDecimal valor) {
     }
 
+    /** Quem contratou pagou a estadia: falta mandar ao motorista. */
+    public record EstadiaRecebida(UUID pagamentoId) {
+    }
+
+    public record EstadiaLiberada(UUID freteId, BigDecimal valor) {
+    }
+
     /** Um administrador decidiu a contestação: quanto do saldo fica com cada parte. */
     public record SaldoDecidido(UUID freteId, BigDecimal paraOMotorista, BigDecimal paraOContratante) {
     }

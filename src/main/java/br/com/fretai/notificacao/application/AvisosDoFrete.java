@@ -187,6 +187,27 @@ class AvisosDoFrete {
                         valor(evento.valor()), rota(frete))));
     }
 
+    /** Com a entrega feita, a conta do tempo parado fechou. */
+    @TransactionalEventListener
+    public void estadiaAPagar(EventosEntrega.CanhotoRegistrado evento) {
+        semDerrubar("estadia a pagar", () -> frete(evento.freteId())
+                .filter(frete -> frete.estadiaAPagar().signum() > 0).ifPresent(frete -> {
+                    String valor = valor(frete.estadiaAPagar());
+                    enviar(telefoneDoContratante(frete), TipoNotificacao.ESTADIA_A_PAGAR, "O caminhão do frete "
+                            + rota(frete) + " ficou parado além das " + frete.getEstadia().getFranquiaHoras()
+                            + " h livres. A estadia deu " + valor + ": pague por Pix no Fretaí, e o valor inteiro vai "
+                            + "para o motorista.", rota(frete), valor);
+                }));
+    }
+
+    @TransactionalEventListener
+    public void estadiaPaga(EventosPagamento.EstadiaLiberada evento) {
+        semDerrubar("estadia paga", () -> frete(evento.freteId()).ifPresent(frete ->
+                enviar(frete.getMotorista().getTelefone(), TipoNotificacao.ESTADIA_PAGA, "A estadia de "
+                        + valor(evento.valor()) + " do frete " + rota(frete) + " foi enviada para a sua chave Pix.",
+                        valor(evento.valor()), rota(frete))));
+    }
+
     /** Na maioria das vezes é a chave do motorista que não serve mais: só ele corrige, e só o suporte reenvia. */
     @TransactionalEventListener
     public void repasseParado(EventosPagamento.RepasseParado evento) {

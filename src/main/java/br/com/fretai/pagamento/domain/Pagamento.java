@@ -36,6 +36,8 @@ import java.util.UUID;
  *       └──────────────────┴──cancelamento──▶ ESTORNADO
  * </pre>
  *
+ * A estadia é outra cobrança do mesmo frete ({@link #daEstadia}), sem parcelas nem espera: PENDENTE → RETIDO → LIBERADO.
+ *
  * O PSP também pode devolver o dinheiro por conta própria, em qualquer ponto: ver {@link #registrarEstornoDoPsp()}.
  * E um Pix aceito por ele pode falhar depois, o que volta um passo: ver {@link #desfazerRepasse}.
  */
@@ -67,6 +69,10 @@ public class Pagamento {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "motorista_id")
     private Motorista motorista;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Finalidade finalidade;
 
     @Convert(converter = ChavePixCifrada.class)
     @Column(name = "chave_pix_destino", length = 400)
@@ -135,6 +141,7 @@ public class Pagamento {
      */
     public Pagamento(Frete frete, BigDecimal valorTotal, BigDecimal adiantamentoPercentual, Instant vencimento,
                      String gateway, GatewayPagamento.CobrancaPix cobranca) {
+        this.finalidade = Finalidade.FRETE;
         this.frete = Objects.requireNonNull(frete);
         this.contratanteEmpresa = frete.getEmpresa();
         this.contratanteCliente = frete.getCliente();
@@ -153,7 +160,15 @@ public class Pagamento {
         this.criadoEm = Instant.now();
     }
 
-    /** O que caiu no PSP cobre o frete? Sem o valor não dá para saber, e o frete não é garantido por suposição. */
+    /** A cobrança da estadia: sem adiantamento, o valor inteiro sai de uma vez ({@link Parcela#ESTADIA}). */
+    public static Pagamento daEstadia(Frete frete, BigDecimal valor, Instant vencimento, String gateway,
+                                      GatewayPagamento.CobrancaPix cobranca) {
+        Pagamento pagamento = new Pagamento(frete, valor, BigDecimal.ZERO, vencimento, gateway, cobranca);
+        pagamento.finalidade = Finalidade.ESTADIA;
+        return pagamento;
+    }
+
+    /** O que caiu no PSP cobre a cobrança? Sem o valor não dá para saber, e nada é garantido por suposição. */
     public boolean cobertoPor(BigDecimal valorPago) {
         return valorPago != null && valorPago.compareTo(valorTotal) >= 0;
     }
@@ -170,13 +185,15 @@ public class Pagamento {
             case ADIANTAMENTO -> valorAdiantamento;
             case SALDO -> valorSaldo;
             case DEVOLUCAO -> valorDevolucao;
+            case ESTADIA -> valorTotal;
         };
     }
 
     /** Esta parcela é a próxima a sair? Para o saldo, não diz se já é a hora: ver {@link #saldoPodeSair}. */
     public boolean aguarda(Parcela parcela) {
         return switch (parcela) {
-            case ADIANTAMENTO -> status == StatusPagamento.RETIDO;
+            case ADIANTAMENTO -> finalidade == Finalidade.FRETE && status == StatusPagamento.RETIDO;
+            case ESTADIA -> finalidade == Finalidade.ESTADIA && status == StatusPagamento.RETIDO;
             case SALDO -> status == StatusPagamento.ADIANTAMENTO_LIBERADO;
             // Não depende das outras duas: só de o dinheiro ter entrado e ainda estar lá.
             case DEVOLUCAO -> valorDevolucao.signum() > 0 && devolvidoEm == null && pagoEm != null
@@ -190,6 +207,16 @@ public class Pagamento {
         this.status = StatusPagamento.ADIANTAMENTO_LIBERADO;
         this.adiantamentoTransferencia = transferenciaId;
         this.adiantamentoLiberadoEm = Instant.now();
+    }
+
+    /** O Pix da estadia saiu para o motorista. */
+    public void registrarEstadia(String transferenciaId) {
+        if (!aguarda(Parcela.ESTADIA)) {
+            throw new IllegalStateException("Não há estadia a repassar. (status atual: " + status + ")");
+        }
+        this.status = StatusPagamento.LIBERADO;
+        this.saldoTransferencia = transferenciaId;
+        this.saldoLiberadoEm = Instant.now();
     }
 
     /**
@@ -290,7 +317,8 @@ public class Pagamento {
         this.saldoTransferencia = null;
         this.saldoLiberadoEm = null;
         if (status == StatusPagamento.LIBERADO) {
-            this.status = estornadoEm == null ? StatusPagamento.ADIANTAMENTO_LIBERADO : StatusPagamento.ESTORNADO;
+            StatusPagamento anterior = parcela == Parcela.ESTADIA ? StatusPagamento.RETIDO : StatusPagamento.ADIANTAMENTO_LIBERADO;
+            this.status = estornadoEm == null ? anterior : StatusPagamento.ESTORNADO;
         }
     }
 
@@ -347,6 +375,7 @@ public class Pagamento {
     }
 
     public UUID getId() {return id;}
+    public Finalidade getFinalidade() {return finalidade;}
     public Frete getFrete() {return frete;}
     public Motorista getMotorista() {return motorista;}
 

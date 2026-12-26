@@ -11,6 +11,7 @@ import br.com.fretai.precificacao.application.PrecificacaoService;
 import br.com.fretai.precificacao.domain.PisoMinimo;
 import br.com.fretai.rota.domain.Rota;
 import br.com.fretai.rota.domain.RotaGateway;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -52,6 +53,10 @@ public class PreviaFreteService {
         if (origem.isEmpty()) {
             return Optional.empty();
         }
-        return geocodificacaoGateway.localizar(entrega, null).map(destino -> rotaGateway.calcular(origem.get(), destino));
+        boolean mesmaCidade = Objects.equals(coleta.localidade(), entrega.localidade())
+                && Objects.equals(coleta.uf(), entrega.uf());
+        return geocodificacaoGateway.localizar(entrega, null)
+                .filter(destino -> origem.get().medeAte(destino, mesmaCidade))
+                .map(destino -> rotaGateway.calcular(origem.get(), destino));
     }
 }

@@ -123,6 +123,20 @@ public class Estadia {
         return calcular(chegadaEntregaEm, saida, agora);
     }
 
+    /**
+     * As duas paradas somadas.
+     *
+     * @param saidaDaEntrega como em {@link #entrega}
+     * @return nulo quando não há capacidade para fazer a conta
+     */
+    public BigDecimal total(Instant saidaDaEntrega, Instant agora) {
+        return capacidadeKg == null ? null : valorDe(coleta(agora)).add(valorDe(entrega(saidaDaEntrega, agora)));
+    }
+
+    private static BigDecimal valorDe(Parada parada) {
+        return parada == null ? BigDecimal.ZERO : parada.valor();
+    }
+
     Parada calcular(Instant chegada, Instant saida, Instant agora) {
         if (chegada == null) {
             return null;

@@ -3,7 +3,8 @@ import { describe, it } from 'node:test'
 import { verificarData } from '../src/api/demo/calendario.ts'
 import { documentos } from '../src/api/demo/cadastros.ts'
 import { calcular, montarFrete, pedir } from '../src/api/demo/regras.ts'
-import { data, frete, fretes, M1, perfisMotorista } from '../src/api/demo/semente.ts'
+import { cobrancasEstadia, data, frete, fretes, M1, perfisMotorista } from '../src/api/demo/semente.ts'
+import { estadiaDevida } from '../src/cobrancaDaEstadia.ts'
 
 // O CI roda em UTC, onde um dia lido no fuso errado ainda parece certo. Quem usa o app está a oeste de lá.
 process.env.TZ = 'America/Sao_Paulo'
@@ -50,6 +51,20 @@ describe('os dados da demonstração', () => {
     assert.equal(piso('GRANEL_PRESSURIZADA', 4), null)
   })
 
+  it('a estadia tem um frete por pagar e um já pago, e só cobra quem deve', () => {
+    const devem = fretes.filter((f) => estadiaDevida(f) > 0)
+    const pagas = devem.filter((f) => cobrancasEstadia.some((c) => c.freteId === f.id && c.valor === estadiaDevida(f)))
+    assert.ok(pagas.length > 0 && pagas.length < devem.length)
+    assert.ok(devem.some((f) => f.cliente) && devem.some((f) => f.empresa), 'as duas telas de quem contratou têm o que mostrar')
+    for (const c of cobrancasEstadia) assert.ok(devem.some((f) => f.id === c.freteId), c.freteId)
+    for (const f of devem) {
+      const soma = (f.estadia?.coleta?.valor ?? 0) + (f.estadia?.entrega?.valor ?? 0)
+      assert.equal(f.estadia?.total, soma, f.id)
+      const folga = Date.parse(f.concluidoEm ?? '') - Date.parse(f.estadia?.entrega?.saida ?? '')
+      assert.ok(Math.abs(folga) < 60_000, `${f.id}: a entrega fecha a conta`)
+    }
+  })
+
   it('documento que o perfil diz conferido existe, conferido e dentro da validade', () => {
     for (const m of Object.values(perfisMotorista)) {
       for (const tipo of m.documentosVerificados) {
@@ -61,5 +76,12 @@ describe('os dados da demonstração', () => {
   it('e no cofre de quem entra na demonstração ele também aparece', () => {
     const noCofre = documentos.filter((d) => d.motoristaId === M1 && d.freteId == null && d.verificado).map((d) => d.tipo as string)
     assert.deepEqual(perfisMotorista[M1].documentosVerificados.filter((t) => !noCofre.includes(t)), [])
+  })
+})
+
+describe('o calendário da demonstração', () => {
+  it('diz quanto o feriado soma, como a API', () => {
+    assert.equal(verificarData('2026-12-25').adicionalPercentual, 13.5)
+    assert.equal(verificarData('2026-12-28').adicionalPercentual, null)
   })
 })

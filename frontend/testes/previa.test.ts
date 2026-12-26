@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { consultaDaPrevia, diferencaDoPiso, eixosDoPiso, menorCaminhao } from '../src/previa.ts'
+import { comAdicional, consultaDaPrevia, diferencaDoPiso, eixosDoPiso, menorCaminhao } from '../src/previa.ts'
 
 const ponta = (cep: string) => ({ cep, numero: '', complemento: '', pontoReferencia: '' })
 const pedido = (coleta: string, entrega: string, veiculos: string[] = []) => consultaDaPrevia({ coleta: ponta(coleta), entrega: ponta(entrega), tipoCarga: 'CARGA_GERAL', veiculos })
@@ -24,7 +24,7 @@ describe('o que se pergunta à API enquanto o frete é preenchido', () => {
 })
 
 describe('o valor digitado perto do piso', () => {
-  const conta = (valor: number, piso: number, mais = {}) => diferencaDoPiso({ valor, piso, exemplo: false, feriado: false, ...mais })
+  const conta = (valor: number, piso: number, mais = {}) => diferencaDoPiso({ valor, piso, exemplo: false, ...mais })
 
   it('acima e igual, só a diferença', () => {
     assert.deepEqual(conta(4850, 3920), { texto: 'R$\u00a0930 acima do piso', abaixo: false })
@@ -41,8 +41,8 @@ describe('o valor digitado perto do piso', () => {
     assert.equal(conta(14374.43, 14374.43)?.texto, 'Igual ao piso')
   })
 
-  it('em feriado a API soma o adicional antes de comparar: abaixo ainda não é reprovado', () => {
-    assert.deepEqual(conta(3800, 3920, { feriado: true }), { texto: 'R$\u00a0120 abaixo do piso, antes do adicional de feriado', abaixo: false })
+  it('em feriado vale o total, como na API: 3.800 fica abaixo, mas 4.313 com o adicional passa', () => {
+    assert.deepEqual(conta(comAdicional(3800, 13.5)?.total ?? 0, 3920), { texto: 'R$\u00a0393 acima do piso', abaixo: false })
   })
 
   it('sem valor, sem comparação', () => {
@@ -63,5 +63,21 @@ describe('os eixos da conta do piso', () => {
     assert.equal(eixosDoPiso(5, 1), '5 eixos')
     assert.equal(eixosDoPiso(5, 2), '5 eixos, o menor caminhão aceito')
     assert.equal(eixosDoPiso(2, 0), '2 eixos, o menor caminhão aceito')
+  })
+})
+
+describe('o adicional de feriado, antes de confirmar', () => {
+  it('soma o percentual do dia e arredonda ao centavo como a API', () => {
+    assert.deepEqual(comAdicional(300.9, 13.5), { adicional: 40.62, total: 341.52 })
+    assert.deepEqual(comAdicional(1500, 13.5), { adicional: 202.5, total: 1702.5 })
+    // Meio centavo sobe, como o HALF_UP da API: 1,00 x 13,5% = 0,135.
+    assert.deepEqual(comAdicional(1, 13.5), { adicional: 0.14, total: 1.14 })
+  })
+
+  it('dia comum, valor vazio ou API sem o percentual: não há o que somar', () => {
+    assert.equal(comAdicional(300, null), null)
+    assert.equal(comAdicional(300, undefined), null)
+    assert.equal(comAdicional(Number.NaN, 13.5), null)
+    assert.equal(comAdicional(0, 13.5), null)
   })
 })

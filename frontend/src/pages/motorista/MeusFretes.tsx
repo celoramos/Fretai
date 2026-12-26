@@ -2,7 +2,8 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, comoProblema } from '../../api/cliente'
-import type { Frete, Pagamento, Pagina, Proposta } from '../../api/tipos'
+import { buscarEstadia } from '../../api/estadia'
+import type { CobrancaEstadia, Frete, Pagamento, Pagina, Proposta } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { Valor } from '../../components/Dinheiro'
@@ -22,7 +23,7 @@ const ABAS = [
   { id: 'concluidos', rotulo: 'Concluídos' },
 ] as const
 type Aba = (typeof ABAS)[number]['id']
-type Dados = { propostas: Proposta[]; fretes: Record<string, Frete>; pagamentos: Pagamento[] }
+type Dados = { propostas: Proposta[]; fretes: Record<string, Frete>; pagamentos: Pagamento[]; estadias: CobrancaEstadia[] }
 
 function abaDe(p: Proposta, f: Frete | undefined): Aba {
   if (p.status !== 'ACEITA') return 'propostas'
@@ -53,11 +54,14 @@ export function MeusFretes() {
       Promise.all(ids.map((id) => api<Frete>('GET', `/api/fretes/${id}`).catch(() => null))),
       Promise.all(fechados.map((id) => api<Pagamento>('GET', `/api/fretes/${id}/pagamento`).catch(() => null))),
     ])
+    const meus = fretes.filter((f): f is Frete => f != null && fechados.includes(f.id))
+    const estadias = await Promise.all(meus.map((f) => buscarEstadia(f).catch(() => null)))
     return {
       // Propostas recusadas ou retiradas não pedem nada: ficam fora das abas.
       propostas: pagina.content.filter((p) => p.status === 'ENVIADA' || p.status === 'ACEITA'),
       fretes: Object.fromEntries(fretes.filter((f): f is Frete => f != null).map((f) => [f.id, f])),
       pagamentos: pagamentos.filter((p): p is Pagamento => p != null),
+      estadias: estadias.filter((e): e is CobrancaEstadia => e != null),
     }
   }, [])
 
@@ -97,9 +101,11 @@ function SeuDinheiro({ dados }: { dados: Dados }) {
       else aReceber += p.valorSaldo
     }
   }
+  // A estadia só conta aqui depois de paga: antes disso ninguém guardou o dinheiro.
+  for (const e of dados.estadias) if (e.status === 'RETIDO') aReceber += e.valor
   const [agora] = useState(() => new Date())
-  // A mesma conta do Extrato: adiantamento e saldo, cada um no mês em que caiu.
-  const noMes = recebidoNoMes(dados.pagamentos, agora)
+  // A mesma conta do Extrato: adiantamento, saldo e estadia, cada um no mês em que caiu.
+  const noMes = recebidoNoMes(dados.pagamentos, agora, dados.estadias)
   const mes = agora.toLocaleDateString('pt-BR', { month: 'long' })
   return (
     <section className="meus-m__dinheiro" aria-label="Seu dinheiro">

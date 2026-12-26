@@ -8,6 +8,7 @@ import br.com.fretai.pagamento.application.dto.ComprovanteRendaResponse.Mes;
 import br.com.fretai.pagamento.application.dto.VerificacaoComprovanteResponse;
 import br.com.fretai.pagamento.domain.ComprovanteRenda;
 import br.com.fretai.pagamento.domain.ComprovanteRendaRepository;
+import br.com.fretai.pagamento.domain.Finalidade;
 import br.com.fretai.pagamento.domain.Pagamento;
 import br.com.fretai.pagamento.domain.PagamentoRepository;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
@@ -117,7 +118,8 @@ public class ComprovanteRendaService {
                         p.getValorAdiantamento()));
             }
             if (dentro(p.getSaldoLiberadoEm(), inicio, fim)) {
-                linhas.add(new Linha(dia(p.getSaldoLiberadoEm()), frete.getId(), rota, "Saldo", p.getValorSaldo()));
+                linhas.add(new Linha(dia(p.getSaldoLiberadoEm()), frete.getId(), rota,
+                        p.getFinalidade() == Finalidade.ESTADIA ? "Estadia" : "Saldo", p.getValorSaldo()));
             }
         }
         linhas.sort(Comparator.comparing(Linha::data));

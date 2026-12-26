@@ -75,7 +75,7 @@ function PropostasDeOutroValor({ frete, perfis, propostasEstado, propostas, ocup
   return (
     <section className="frete-c__propostas" aria-labelledby="t-prop">
       <h2 id="t-prop">Propostas de outro valor</h2>
-      <p className="frete-c__texto">{frete.valor != null ? `Ninguém aceitou ${brl(frete.valor)} ainda.` : 'Ninguém aceitou ainda.'} Você pode fechar com uma proposta ou esperar.</p>
+      <p className="frete-c__texto">{frete.valorTotal != null ? `Ninguém aceitou ${brl(frete.valorTotal)} ainda.` : 'Ninguém aceitou ainda.'} Você pode fechar com uma proposta ou esperar.</p>
       {propostasEstado.fase === 'pronto' && propostas.length === 0 && <p className="frete-c__texto">Você recusou todas. Novas propostas aparecem aqui.</p>}
       <div className="frete-c__lista">
         {propostas.map((p) => <PropostaDeOutroValor key={p.id} p={p} perfil={perfis[p.motorista.id]} ocupado={ocupado} aceitar={aceitar} recusar={recusar} />)}

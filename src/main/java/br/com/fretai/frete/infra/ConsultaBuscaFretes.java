@@ -2,6 +2,8 @@ package br.com.fretai.frete.infra;
 
 import br.com.fretai.frete.domain.FiltroBusca;
 import br.com.fretai.frete.domain.OpcaoFiltro;
+import br.com.fretai.usuario.domain.CategoriaVeiculo;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -14,6 +16,7 @@ import java.util.TreeMap;
 final class ConsultaBuscaFretes {
 
     private static final String PONTO = "ST_SetSRID(ST_MakePoint(:%s, :%s), 4326)::geography";
+    private static final String SEM_RESTRICAO = "NOT EXISTS (SELECT 1 FROM %s t WHERE t.frete_id = f.id)";
 
     private final StringBuilder where = new StringBuilder();
     private final Map<String, Object> parametros = new TreeMap<>();
@@ -43,6 +46,9 @@ final class ConsultaBuscaFretes {
             parametros.put("carrocerias", filtro.carrocerias().stream().map(Enum::name).sorted().toList());
             where.append(aceitaQualquerOu("frete_tipo_carroceria", "tipo_carroceria", "carrocerias"));
         }
+        if (filtro.categoria() != null) {
+            soOQueCabeEm(filtro.categoria());
+        }
         booleano(filtro.exigeRastreador(), "f.exige_rastreador", "exigeRastreador");
         booleano(filtro.agenciador(), "f.publicado_por_agenciador", "agenciador");
         booleano(filtro.comPreco(), "(f.valor IS NOT NULL)", "comPreco");
@@ -67,9 +73,24 @@ final class ConsultaBuscaFretes {
         return PONTO.formatted(lng, lat);
     }
 
+    /** As regras do aceite (Frete.exigirVeiculoDoTamanho e aceitaVeiculo), para não sugerir o que ele recusaria. */
+    private void soOQueCabeEm(CategoriaVeiculo categoria) {
+        parametros.put("categorias", Arrays.stream(CategoriaVeiculo.values()).filter(categoria::leva)
+                .map(Enum::name).sorted().toList());
+        where.append(" AND (f.categoria_veiculo IS NULL OR f.categoria_veiculo IN (:categorias))");
+        if (categoria.capacidadeKg() != null) {
+            parametros.put("capacidadeKg", categoria.capacidadeKg());
+            where.append(" AND f.peso_kg <= :capacidadeKg");
+        }
+        if (categoria != CategoriaVeiculo.CAMINHAO) {
+            where.append(" AND ").append(SEM_RESTRICAO.formatted("frete_tipo_veiculo"))
+                    .append(" AND ").append(SEM_RESTRICAO.formatted("frete_tipo_carroceria"));
+        }
+    }
+
     /** Frete sem restrição de tipo aceita qualquer um; com restrição, precisa listar o tipo pedido. */
     private static String aceitaQualquerOu(String tabela, String coluna, String parametro) {
-        return " AND (NOT EXISTS (SELECT 1 FROM " + tabela + " t WHERE t.frete_id = f.id)"
+        return " AND (" + SEM_RESTRICAO.formatted(tabela)
                 + " OR EXISTS (SELECT 1 FROM " + tabela + " t WHERE t.frete_id = f.id AND t." + coluna
                 + " IN (:" + parametro + ")))";
     }

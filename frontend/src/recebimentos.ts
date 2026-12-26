@@ -1,4 +1,4 @@
-import type { Pagamento } from './api/tipos'
+import type { CobrancaEstadia, Pagamento } from './api/tipos'
 
 /** Uma parcela que saiu do Fretaí para a chave Pix do motorista. */
 export interface Recebimento {
@@ -30,18 +30,14 @@ export function recebimentos(pagamento: Pagamento): Recebimento[] {
  * Quanto caiu no mês de `agora` e de quantos fretes veio. Cada parcela conta no mês em que saiu: o
  * adiantamento de outubro e o saldo de novembro do mesmo frete ficam cada um no seu mês.
  */
-export function recebidoNoMes(pagamentos: Pagamento[], agora: Date): { total: number; fretes: number } {
-  let total = 0
-  const fretes = new Set<string>()
-  for (const pagamento of pagamentos) {
-    for (const parcela of recebimentos(pagamento)) {
-      if (!parcela.quando) continue
-      const quando = new Date(parcela.quando)
-      if (quando.getFullYear() === agora.getFullYear() && quando.getMonth() === agora.getMonth()) {
-        total += parcela.valor
-        fretes.add(pagamento.freteId)
-      }
-    }
-  }
-  return { total, fretes: fretes.size }
+export function recebidoNoMes(pagamentos: Pagamento[], agora: Date, estadias: CobrancaEstadia[] = []): { total: number; fretes: number } {
+  const caiu = [
+    ...pagamentos.flatMap((p) => recebimentos(p).map((r) => ({ freteId: p.freteId, valor: r.valor, quando: r.quando }))),
+    ...estadias.map((e) => ({ freteId: e.freteId, valor: e.valor, quando: e.repassadoEm })),
+  ].filter(({ quando }) => {
+    if (!quando) return false
+    const dia = new Date(quando)
+    return dia.getFullYear() === agora.getFullYear() && dia.getMonth() === agora.getMonth()
+  })
+  return { total: caiu.reduce((t, c) => t + c.valor, 0), fretes: new Set(caiu.map((c) => c.freteId)).size }
 }

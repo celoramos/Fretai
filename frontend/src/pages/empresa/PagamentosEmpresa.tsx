@@ -1,7 +1,10 @@
+import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/cliente'
-import type { Frete, Pagamento, Pagina, StatusPagamento } from '../../api/tipos'
+import { buscarEstadia } from '../../api/estadia'
+import type { CobrancaEstadia, Frete, Pagamento, Pagina, StatusPagamento } from '../../api/tipos'
 import { ouNulo, useRecurso } from '../../api/useRecurso'
+import { estadiaDevida } from '../../cobrancaDaEstadia'
 import { Valor } from '../../components/Dinheiro'
 import { Etiqueta, ErroCarga, Esqueleto, Km, Vazio } from '../../components/ui'
 import { dataCurta, dataHora, reaisCentavos, type Tom } from '../../formato'
@@ -18,7 +21,8 @@ const SITUACAO: Record<StatusPagamento | 'SEM_PIX', { rotulo: string; tom: Tom }
   ESTORNADO: { rotulo: 'Devolvido a você', tom: 'neutro' },
 }
 
-type Linha = { frete: Frete; pagamento: Pagamento | null }
+/** A estadia é outro Pix, que só existe depois da entrega: null enquanto não foi gerado. */
+type Linha = { frete: Frete; pagamento: Pagamento | null; estadia: CobrancaEstadia | null }
 
 /** Depois de uma contestação que procede, o saldo tem dois destinos. */
 function divisaoDoSaldo(p: Pagamento) {
@@ -49,9 +53,12 @@ export function PagamentosEmpresa() {
   const [estado, recarregar] = useRecurso(async () => {
     const pagina = await api<Pagina<Frete>>('GET', `/api/fretes/empresa/${empresaId}?size=100`)
     const fechados = pagina.content.filter((f) => !['PUBLICADO', 'PROPOSTA_ENVIADA'].includes(f.status))
-    const pagamentos = await Promise.all(fechados.map((f) => ouNulo(api<Pagamento>('GET', `/api/fretes/${f.id}/pagamento`))))
+    const [pagamentos, estadias] = await Promise.all([
+      Promise.all(fechados.map((f) => ouNulo(api<Pagamento>('GET', `/api/fretes/${f.id}/pagamento`)))),
+      Promise.all(fechados.map(buscarEstadia)),
+    ])
     // Cancelado antes de gerar o Pix não tem dinheiro nenhum para mostrar.
-    return fechados.map((frete, i) => ({ frete, pagamento: pagamentos[i] })).filter((l) => l.pagamento != null || l.frete.status === 'ACEITO')
+    return fechados.map((frete, i) => ({ frete, pagamento: pagamentos[i], estadia: estadias[i] })).filter((l) => l.pagamento != null || l.frete.status === 'ACEITO')
   }, [empresaId])
 
   return (
@@ -69,13 +76,23 @@ export function PagamentosEmpresa() {
   )
 }
 
+function somarEstadia({ frete, estadia }: Linha) {
+  if (!estadia || estadia.status === 'PENDENTE') return { pago: 0, garantia: 0, aPagar: estadiaDevida(frete) }
+  return { pago: estadia.valor, garantia: estadia.status === 'RETIDO' ? estadia.valor : 0, aPagar: 0 }
+}
+
 /** Os totais do resumo: o que já foi pago, o que está em garantia, o que falta pagar e o que voltou. */
 function somar(linhas: Linha[]) {
   let pago = 0
   let garantia = 0
   let aPagar = 0
   let devolvido = 0
-  for (const { frete, pagamento: p } of linhas) {
+  for (const linha of linhas) {
+    const { frete, pagamento: p } = linha
+    const estadia = somarEstadia(linha)
+    pago += estadia.pago
+    garantia += estadia.garantia
+    aPagar += estadia.aPagar
     if (!p || p.status === 'PENDENTE') aPagar += p?.valorTotal ?? frete.valorAcordado ?? frete.valorTotal ?? 0
     else if (p.status === 'ESTORNADO') devolvido += p.valorTotal
     else {
@@ -133,7 +150,12 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
             </tr>
           </thead>
           <tbody>
-            {linhas.map((l) => <LinhaDoPagamento key={l.frete.id} linha={l} />)}
+            {linhas.map((l) => (
+              <Fragment key={l.frete.id}>
+                <LinhaDoPagamento linha={l} />
+                {estadiaDevida(l.frete) > 0 && <LinhaDaEstadia linha={l} />}
+              </Fragment>
+            ))}
           </tbody>
         </table>
       </div>
@@ -149,6 +171,24 @@ function resumoDaLinha({ frete: f, pagamento: p }: Linha) {
     valor: p?.valorTotal ?? f.valorAcordado ?? f.valorTotal,
     aPagar: !p || p.status === 'PENDENTE',
   }
+}
+
+/** O tempo parado, logo abaixo do frete dele. */
+function LinhaDaEstadia({ linha: { frete: f, estadia: e } }: { linha: Linha }) {
+  const situacao = SITUACAO[e?.status ?? 'SEM_PIX']
+  const pagar = `/empresa/fretes/${f.id}?aba=pagamento`
+  const paga = e != null && e.status !== 'PENDENTE'
+  return (
+    <tr>
+      <td>Estadia de {f.coleta.cidade} → {f.entrega.cidade}</td>
+      <td className="tabela__data">{e?.pagoEm ? dataCurta(e.pagoEm) : '—'}</td>
+      <td className="tabela__num">R$ {reaisCentavos(e?.valor ?? estadiaDevida(f))}</td>
+      <td><Etiqueta tom={situacao.tom}>{situacao.rotulo}</Etiqueta></td>
+      <td className="tabela__sub">
+        {!paga ? <Link to={pagar} className="pagamentos-e__pagar">Pagar a estadia</Link> : e.repassadoEm ? `Tudo repassado em ${dataCurta(e.repassadoEm)}` : 'A caminho do motorista'}
+      </td>
+    </tr>
+  )
 }
 
 function LinhaDoPagamento({ linha }: { linha: Linha }) {

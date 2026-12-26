@@ -363,11 +363,12 @@ public class Frete {
         return motorista != null && motorista.getId().equals(usuario.id());
     }
 
-    /** O caminhão atende ao que a empresa pediu? Lista vazia de tipos ou carrocerias = qualquer um serve. */
+    /** O veículo leva o peso e atende ao que a empresa pediu? Lista vazia de tipos ou carrocerias = qualquer um serve. */
     public boolean aceitaVeiculo(Veiculo veiculo) {
         return (veiculosAceitos.isEmpty() || veiculosAceitos.contains(veiculo.getTipo()))
                 && (carroceriasAceitas.isEmpty() || carroceriasAceitas.contains(veiculo.getCarroceria()))
-                && (!exigeRastreador || veiculo.isRastreador());
+                && (!exigeRastreador || veiculo.isRastreador())
+                && veiculo.getCategoria().suporta(pesoKg);
     }
 
     public Frete(Cliente cliente, EnderecoFrete pontoColeta, EnderecoFrete pontoEntrega,
@@ -385,14 +386,11 @@ public class Frete {
     }
 
     /**
-     * Frete de pessoa física: o veículo tem que ser do tamanho pedido ou maior e levar o peso da carga.
-     * Vale no aceite e também na proposta, para o cliente não fechar com quem não leva a carga. Sem veículo
-     * escolhido, vale o tipo que o motorista declarou no cadastro.
+     * O veículo tem que levar o peso da carga e, em frete de pessoa física, ser do tamanho pedido ou maior (o de
+     * empresa diz tipo e carroceria, ver {@link #aceitaVeiculo}). Vale no aceite e também na proposta, para ninguém
+     * fechar com quem não leva a carga. Sem veículo escolhido, vale o tipo que o motorista declarou no cadastro.
      */
     public void exigirVeiculoDoTamanho(Motorista candidato, Veiculo veiculo) {
-        if (empresa != null) {
-            return;
-        }
         CategoriaVeiculo doCandidato = veiculo != null ? veiculo.getCategoria() : candidato.getTipoVeiculo();
         if (!doCandidato.leva(categoriaVeiculo)) {
             throw new RegraNegocioException("Este frete precisa de " + categoriaVeiculo.exigencia() + ".");
@@ -423,6 +421,11 @@ public class Frete {
             this.adicionalFeriado = AdicionalFeriado.calcular(valor, percentual);
             this.valorTotal = valor.add(adicionalFeriado);
         }
+    }
+
+    public boolean dentroDaMesmaCidade() {
+        return Objects.equals(pontoColeta.getCidade(), pontoEntrega.getCidade())
+                && Objects.equals(pontoColeta.getUf(), pontoEntrega.getUf());
     }
 
     /** A distância entra na formação do preço, então só pode mudar antes de um motorista aceitar. */
@@ -560,11 +563,12 @@ public class Frete {
             return;
         }
         double km = alvo.distanciaLinhaRetaKm(ondeEstava);
-        if (km > raioMaximoKm) {
+        double limiteKm = raioMaximoKm + alvo.precisao().margemKm();
+        if (km > limiteKm) {
             NumberFormat f = NumberFormat.getNumberInstance(Locale.of("pt", "BR"));
             f.setMaximumFractionDigits(1);
             throw new RegraNegocioException("Você está a " + f.format(km) + " km do endereço de " + onde
-                    + ". A chegada vale a até " + f.format(raioMaximoKm) + " km dele.");
+                    + ". A chegada vale a até " + f.format(limiteKm) + " km dele.");
         }
     }
 
@@ -586,6 +590,19 @@ public class Frete {
     /** Nunca nula: sem chegada registrada, vem vazia. */
     public Estadia getEstadia() {
         return estadia == null ? Estadia.vazia() : estadia;
+    }
+
+    /**
+     * Quanto quem contratou deve pelo tempo parado, com a entrega já feita e a conta fechada.
+     *
+     * @return zero sem chegada marcada, dentro das horas livres ou sem capacidade para a conta
+     */
+    public BigDecimal estadiaAPagar() {
+        if (status != StatusFrete.ENTREGUE && status != StatusFrete.PAGO) {
+            throw new IllegalStateException("A estadia é cobrada depois da entrega, com o tempo parado já fechado.");
+        }
+        BigDecimal total = getEstadia().total(concluidoEm, concluidoEm);
+        return total == null ? BigDecimal.ZERO : total;
     }
 
     public void concluir(Autor autor) {
@@ -640,16 +657,13 @@ public class Frete {
             throw new RegraNegocioException("O veículo " + caminhao.getPlaca()
                     + " não está mais no cadastro do motorista.");
         }
-        if (empresa != null) {
-            if (caminhao == null) {
-                throw new RegraNegocioException("Informe com qual veículo o frete será feito.");
-            }
-            if (!aceitaVeiculo(caminhao)) {
-                throw new RegraNegocioException("O veículo " + caminhao.getPlaca()
-                        + " não atende ao tipo, carroceria ou rastreador exigidos pelo frete.");
-            }
-        } else {
-            exigirVeiculoDoTamanho(candidato, caminhao);
+        if (empresa != null && caminhao == null) {
+            throw new RegraNegocioException("Informe com qual veículo o frete será feito.");
+        }
+        exigirVeiculoDoTamanho(candidato, caminhao);
+        if (empresa != null && !aceitaVeiculo(caminhao)) {
+            throw new RegraNegocioException("O veículo " + caminhao.getPlaca()
+                    + " não atende ao tipo, carroceria ou rastreador exigidos pelo frete.");
         }
     }
 

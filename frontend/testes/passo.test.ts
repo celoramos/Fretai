@@ -61,6 +61,12 @@ describe('a frase diz onde está o dinheiro, só com o que a API confirmou', () 
     assert.equal(passo(frete('ENTREGUE'), pix('PENDENTE')).frase, 'Entrega registrada, mas o Pix deste frete ainda não foi pago.')
     assert.equal(passo(frete('ENTREGUE'), null).frase, 'Entrega registrada.')
   })
+  it('contestação decidida: quanto é dele, sem falar em contestar de novo', () => {
+    const p = pix('ADIANTAMENTO_LIBERADO', { valorSaldo: 200.5, valorDevolucao: 119.5, saldoLiberavelApos: new Date(2026, 11, 23, 19, 0).toISOString() })
+    assert.equal(passo(frete('ENTREGUE'), p).frase, 'A contestação foi decidida. Os R$ 200,50 que ficaram com você saem depois de 23/12, às 19h00.')
+    assert.equal(passo(frete('ENTREGUE'), p, false, new Date(2026, 11, 23, 20, 0).getTime()).frase, 'A contestação foi decidida. Os R$ 200,50 que ficaram com você estão a caminho da sua conta.')
+    assert.equal(passo(frete('ENTREGUE'), { ...p, valorSaldo: 0 }).frase, 'A contestação foi decidida, e o saldo voltou para quem pagou.')
+  })
   it('contestado: quanto fica parado', () =>
     assert.equal(passo(frete('ENTREGUE'), pix('ADIANTAMENTO_LIBERADO', { saldoBloqueado: true })).frase, 'A entrega foi contestada. Os R$ 3.060 ficam parados até a decisão.'))
   it('pago: soma só o que saiu para ele, não o que voltou', () => {

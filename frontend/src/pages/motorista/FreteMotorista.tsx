@@ -1,8 +1,8 @@
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api/cliente'
-import type { Contato, FotoCarga, Frete, EventoFrete, Pagamento, Pagina, PerfilEmpresa, Proposta, Conta, Veiculo } from '../../api/tipos'
+import type { Coeficiente, Contato, FotoCarga, Frete, EventoFrete, Pagamento, Pagina, PerfilEmpresa, Proposta, Conta, Veiculo } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
-import { exigenciaDoFrete, porQueNaoLeva, tituloDoFrete } from '../../compatibilidade'
+import { exigenciaDoFrete, tituloDoFrete, veiculoQueLeva } from '../../compatibilidade'
 import { Avaliar } from '../../components/Avaliar'
 import { SobraDaViagem } from '../../components/SobraDaViagem'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
@@ -13,10 +13,11 @@ import { Estrada } from '../../components/Estrada'
 import { FretesDeVolta } from '../../components/FretesDeVolta'
 import { Ocorrencias } from '../../components/Ocorrencias'
 import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
-import { carga, contar, contratante, faixaDoPeso, porKm } from '../../formato'
+import { carga, contar, contratante, faixaDoPeso, paraDigitar, porKm, reais } from '../../formato'
 import { type Modelo, modeloDe } from '../../frota/veiculos'
 import { useComputador } from '../../largura'
-import type { Impedimento } from '../../negociacao'
+import { type Impedimento, respostaDaProposta } from '../../negociacao'
+import { comPisoDoVeiculo } from '../../piso'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 import { Acoes } from './frete/Acoes'
@@ -37,9 +38,18 @@ export function FreteMotorista() {
   useTitulo(estado.fase === 'pronto' ? tituloDoFrete(estado.dados.frete) : 'Frete')
 
   if (estado.fase === 'carregando') return <div className="frete-m">{estado.mostrarEsqueleto && <><Esqueleto linhas={2} /><Esqueleto linhas={5} /></>}</div>
-  if (estado.fase === 'erro') return <div className="frete-m"><ErroCarga problema={estado.problema} tentarDeNovo={recarregar} /></div>
+  if (estado.fase === 'erro') return <div className="frete-m">{estado.problema.status === 404 ? <SaiuDoAr /> : <ErroCarga problema={estado.problema} tentarDeNovo={recarregar} />}</div>
 
   return <FreteCarregado dados={estado.dados} conta={conta} aoMudar={recarregar} />
+}
+
+/** A API só mostra o frete fechado ou cancelado a quem participou dele: para os outros, o link antigo ou a lista parada dá 404. */
+function SaiuDoAr() {
+  return (
+    <Aviso tom="info" titulo="Este frete saiu da lista." acao={<Link to="/motorista" className="botao botao--primario">Ver outros fretes</Link>}>
+      Ele fechou com outro motorista ou foi cancelado.
+    </Aviso>
+  )
 }
 
 function FreteCarregado({ dados, conta, aoMudar }: { dados: Awaited<ReturnType<typeof carregar>>; conta: Conta | null; aoMudar: () => void }) {
@@ -87,21 +97,22 @@ async function carregar(id: string, usuarioId: string | undefined) {
     talvez(api<FotoCarga[]>('GET', `/api/fretes/${id}/fotos`)),
     // Falhou o contato, o frete abre do mesmo jeito, só sem o botão de conversar.
     vistaDoFrete(frete, usuarioId).fechado ? api<Contato>('GET', `/api/fretes/${id}/contato`).catch(() => null) : null,
-    usuarioId && naVitrine(frete) ? oQuePrecisaParaNegociar(frete, usuarioId) : { impedimento: null, meuVeiculo: null },
+    usuarioId && naVitrine(frete) ? oQuePrecisaParaNegociar(frete, usuarioId) : { frete, impedimento: null, meuVeiculo: null },
   ])
-  // A proposta que este motorista mandou e quem contratou ainda não respondeu: no lugar de negociar de novo.
-  const minha = minhas?.content.find((p) => p.freteId === id && p.status === 'ENVIADA') ?? null
-  return { frete, eventos: eventos ?? [], pagamento, perfil, minha, fotos: fotos ?? [], contato, ...paraNegociar }
+  // A que ainda espera resposta entra no lugar de negociar de novo; a recusada vira a frase da situação.
+  const { minha, recusada } = respostaDaProposta(minhas?.content, id)
+  return { ...paraNegociar, eventos: eventos ?? [], pagamento, perfil, minha, recusada, fotos: fotos ?? [], contato }
 }
 
-/** Só na vitrine: o que falta para propor e o veículo deste motorista que serve no frete, para a estrada mostrar. */
-async function oQuePrecisaParaNegociar(frete: Frete, usuarioId: string): Promise<{ impedimento: Impedimento | null; meuVeiculo: Modelo | null }> {
-  const [impedimento, veiculos] = await Promise.all([
+/** Só na vitrine: o que falta para propor, o veículo deste motorista que serve (a estrada mostra) e o frete com o piso dele. */
+async function oQuePrecisaParaNegociar(frete: Frete, usuarioId: string): Promise<{ frete: Frete; impedimento: Impedimento | null; meuVeiculo: Modelo | null }> {
+  const [impedimento, veiculos, tabela] = await Promise.all([
     buscarImpedimento(frete, usuarioId),
     talvez(api<Veiculo[]>('GET', `/api/motoristas/${usuarioId}/veiculos`)),
+    frete.preco?.pisoMinimo != null ? talvez(api<Coeficiente[]>('GET', '/api/piso-antt')) : null,
   ])
-  const serve = veiculos?.find((v) => porQueNaoLeva(frete, v) === null)
-  return { impedimento, meuVeiculo: serve ? modeloDe(serve) : null }
+  const serve = veiculoQueLeva(frete, veiculos)
+  return { frete: comPisoDoVeiculo(frete, serve, tabela), impedimento, meuVeiculo: serve ? modeloDe(serve) : null }
 }
 
 type Quem = ReturnType<typeof contratante>
@@ -165,7 +176,7 @@ function LinkDaCalculadora({ frete, valor }: { frete: Frete; valor: number | nul
   if (frete.distanciaKm == null) return null
   return (
     <Link className="frete-m__conta" to={`/motorista/calculadora?${new URLSearchParams(Object.entries({
-      km: String(frete.distanciaKm), valor: valor != null ? String(valor) : '', carga: frete.tipoCargaAntt ?? '',
+      km: paraDigitar(frete.distanciaKm), valor: valor != null ? reais(valor) : '', carga: frete.tipoCargaAntt ?? '',
       eixos: frete.preco?.eixosConsiderados != null ? String(frete.preco.eixosConsiderados) : '',
     }).filter(([, v]) => v))}`}>Esse frete paga a viagem? Fazer a conta</Link>
   )
@@ -200,7 +211,8 @@ function BlocoQuem({ frete, perfil, quem }: { frete: Frete; perfil: PerfilEmpres
       <h2 id="t-quem">{frete.cliente ? 'Cliente' : frete.publicadoPorAgenciador ? 'Agenciador' : 'Empresa'}</h2>
       {frete.cliente
         ? <p>{abreviado(frete.cliente.nome)} · pessoa física</p>
-        : <Reputacao nome={frete.empresa?.razaoSocial ?? quem.nome} perfil={perfil ?? undefined} />}
+        : <Reputacao nome={quem.nome} perfil={perfil ?? undefined} />}
+      {frete.empresa && frete.empresa.razaoSocial !== quem.nome && <p className="frete-c__texto--menor">Razão social: {frete.empresa.razaoSocial}</p>}
       {perfil && <p className="frete-c__texto--menor">Na plataforma desde {new Date(perfil.naPlataformaDesde).getFullYear()} · {contar(perfil.fretesConcluidos, 'frete concluído', 'fretes concluídos')}</p>}
     </section>
   )

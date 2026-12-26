@@ -37,7 +37,7 @@ export function EvidenciaCanhoto({ canhoto, aoRecarregar, children }: { canhoto:
             <dd>
               {canhoto.localConferido && canhoto.distanciaDestinoKm != null
                 ? `A ${Math.round(canhoto.distanciaDestinoKm * 1000)} m do endereço de entrega`
-                : 'Não conferido: o endereço de entrega não tinha coordenadas'}
+                : 'Não conferido: o mapa não tem o número do endereço de entrega'}
             </dd>
           </div>
         </dl>

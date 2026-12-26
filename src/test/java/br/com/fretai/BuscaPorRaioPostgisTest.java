@@ -16,6 +16,7 @@ import br.com.fretai.frete.domain.RequisitosFrete;
 import br.com.fretai.precificacao.domain.TipoCargaAntt;
 import br.com.fretai.support.Fixtures;
 import br.com.fretai.support.Postgis;
+import br.com.fretai.usuario.domain.CategoriaVeiculo;
 import br.com.fretai.veiculo.domain.TipoVeiculo;
 import java.math.BigDecimal;
 import java.util.List;
@@ -107,6 +108,24 @@ class BuscaPorRaioPostgisTest {
 
         assertEquals(List.of(deSaoPaulo),
                 resultado.getContent().stream().map(BuscaFretes.Encontrado::freteId).toList());
+    }
+
+    @Test
+    @DisplayName("Van não vê frete que exige tipo de caminhão nem carga acima do que ela leva")
+    void veiculoPequeno() {
+        UUID pesada = freteRepository.save(Frete.publicar(empresaRepository.findAll().getFirst(),
+                new EnderecoFrete(Fixtures.enderecoSaoPaulo(), "1", null, null, CAMPINAS),
+                new EnderecoFrete(Fixtures.enderecoRioDeJaneiro(), "1", null, null, RIO),
+                new DadosCarga("Carga", "Diversos", TipoCargaAntt.CARGA_GERAL, new BigDecimal("20000")), null,
+                Fixtures.DIA_COMUM, new RequisitosFrete(Set.of(), Set.of(), false, false), Autor.SISTEMA)).getId();
+
+        assertEquals(List.of(deCampinas), visiveisPara(CategoriaVeiculo.VAN));
+        assertTrue(visiveisPara(CategoriaVeiculo.CAMINHAO).contains(pesada));
+    }
+
+    private List<UUID> visiveisPara(CategoriaVeiculo categoria) {
+        return buscaFretes.buscar(new FiltroBusca(CAMPINAS, 500, null, 0, null, null, null, null, null, null, categoria),
+                PageRequest.of(0, 10)).getContent().stream().map(BuscaFretes.Encontrado::freteId).toList();
     }
 
     private static FiltroBusca filtro(double raioKm, Set<TipoVeiculo> tipos, OpcaoFiltro comPreco) {

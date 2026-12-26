@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import type { Estadia } from '../api/tipos'
 import { contaDaParada, duracao } from '../estadia'
 import { horaMinuto, reaisCentavos } from '../formato'
@@ -39,14 +39,15 @@ function textoDoValor(c: ReturnType<typeof contaDaParada>, saiu: boolean, livres
   return `Estadia: ${c.horas} h${valor}${saiu ? '' : ' até agora'}`
 }
 
-/** As duas paradas, o total e a regra, para quem contratou. */
-export function ResumoEstadia({ estadia }: { estadia: Estadia }) {
+/** As duas paradas e a regra, para quem contratou. children: o pagamento, depois da entrega. */
+export function ResumoEstadia({ estadia, children }: { estadia: Estadia; children?: ReactNode }) {
   return (
     <section className="estadia-resumo" aria-labelledby="estadia-titulo">
       <h3 id="estadia-titulo" className="estadia-resumo__titulo">Estadia</h3>
       <ParadaDaEstadia estadia={estadia} onde="coleta" />
       <ParadaDaEstadia estadia={estadia} onde="entrega" />
       <BaseDaConta estadia={estadia} />
+      {children}
     </section>
   )
 }

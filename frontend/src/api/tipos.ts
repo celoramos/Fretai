@@ -45,6 +45,8 @@ export interface Endereco {
   enderecoCompleto: string | null
   latitude: number | null
   longitude: number | null
+  /** Quantos km o ponto pode estar longe do endereço de verdade: 0 quando o mapa achou o número. */
+  margemKm?: number | null
 }
 
 /** Utilitário, van ou caminhão. Os dados de caminhão (tipo, carroceria, eixos) só o frete de empresa exige. */
@@ -136,6 +138,21 @@ export interface Estadia {
   valorToneladaHora: number | null
   franquiaHoras: number | null
   total: number | null
+}
+
+/** O Pix da estadia, separado do Pix do frete. RETIDO: pago, a caminho do motorista. LIBERADO: já com ele. */
+export interface CobrancaEstadia {
+  id: string
+  freteId: string
+  status: 'PENDENTE' | 'RETIDO' | 'LIBERADO'
+  valor: number
+  cobrancaId: string | null
+  /** O código e o QR Code só vêm enquanto falta pagar. */
+  pixCopiaECola: string | null
+  pixQrCodeBase64: string | null
+  vencimento: string | null
+  pagoEm: string | null
+  repassadoEm: string | null
 }
 
 export interface FreteEncontrado {
@@ -367,6 +384,8 @@ export interface VerificacaoData {
   data: string
   feriado: boolean
   nomeFeriado: string | null
+  /** Quanto o dia soma ao valor do frete, em %; null fora de feriado. */
+  adicionalPercentual: number | null
   domingo: boolean
   diaUtil: boolean
 }
@@ -381,7 +400,7 @@ export interface Canhoto {
   latitude: number
   longitude: number
   distanciaDestinoKm: number | null
-  /** false quando o destino não tinha coordenadas para comparar com o GPS. */
+  /** false quando o mapa não achou o número do endereço de entrega para comparar com o GPS. */
   localConferido: boolean
   registradoEm: string
   contestacaoAte: string
@@ -446,7 +465,7 @@ export interface ComprovanteRenda {
   mediaMensal: number
   fretes: number
   meses: { mes: string; total: number; fretes: number }[]
-  linhas: { data: string; freteId: string; rota: string; parcela: 'Adiantamento' | 'Saldo'; valor: number }[]
+  linhas: { data: string; freteId: string; rota: string; parcela: 'Adiantamento' | 'Saldo' | 'Estadia'; valor: number }[]
   emitidoEm: string
 }
 
@@ -609,7 +628,7 @@ export interface RepasseParado {
   /** O motorista; na devolução, quem contratou o frete. */
   destinatario: string
   telefone: string | null
-  parcela: 'ADIANTAMENTO' | 'SALDO' | 'DEVOLUCAO'
+  parcela: 'ADIANTAMENTO' | 'SALDO' | 'DEVOLUCAO' | 'ESTADIA'
   valor: number
   tentativas: number
   /** O que o provedor de pagamento disse na última falha. */

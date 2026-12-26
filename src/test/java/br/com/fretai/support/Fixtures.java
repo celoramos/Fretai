@@ -89,6 +89,13 @@ public final class Fixtures {
                 Set.of(TipoCarroceria.SIDER, TipoCarroceria.BAU), true, false);
     }
 
+    /** Frete publicado de SP para um ponto do RJ, com a precisão que o mapa deu. */
+    public static Frete freteComEntregaEm(Coordenadas entrega) {
+        return Frete.publicar(embarcador(), new EnderecoFrete(enderecoSaoPaulo(), "100", null, null),
+                new EnderecoFrete(enderecoRioDeJaneiro(), "50", null, null, entrega), cargaCeramica(),
+                new BigDecimal("6500.00"), DIA_COMUM, requisitosCarretaSider(), new Autor(null, Papel.EMPRESA));
+    }
+
     /** Frete de empresa de SP para o RJ, R$ 6.500,00. */
     public static Frete fretePublicado(Empresa empresa) {
         return fretePublicado(empresa, new BigDecimal("6500.00"));
