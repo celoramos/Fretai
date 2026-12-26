@@ -611,6 +611,21 @@ export interface Empresa {
   telefone: string
   ativa: boolean
   criadoEm: string
+  /** Só a aprovada publica; motivoRecusa vem com RECUSADA. */
+  situacao: 'EM_ANALISE' | 'APROVADA' | 'RECUSADA'
+  motivoRecusa: string | null
+}
+
+/** GET /api/empresas/pendentes: empresa nova na fila do admin, com quem fez o cadastro. */
+export interface EmpresaPendente {
+  id: string
+  cnpj: string
+  razaoSocial: string
+  nomeFantasia: string | null
+  tipo: TipoEmpresa
+  telefone: string
+  responsavel: { nome: string; cpfMascarado: string; email: string; telefone: string }
+  naFilaDesde: string
 }
 
 /** GET /api/piso-antt e PUT /api/piso-antt/{tipoCarga}/{eixos}. Piso = distância × ccd + cc. */

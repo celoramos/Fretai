@@ -67,11 +67,18 @@ public final class Fixtures {
     public static final String CNPJ_VALIDO = "11222333000181";
 
     public static Empresa embarcador() {
-        return new Empresa(CNPJ_VALIDO, "Cerâmica Paulista Ltda", "Cerâmica SP", TipoEmpresa.EMBARCADOR, "1133334444");
+        return aprovada(new Empresa(CNPJ_VALIDO, "Cerâmica Paulista Ltda", "Cerâmica SP", TipoEmpresa.EMBARCADOR,
+                "1133334444"));
     }
 
     public static Empresa agenciador() {
-        return new Empresa("19131243000197", "Agência de Cargas Ltda", null, TipoEmpresa.AGENCIADOR, "1133335555");
+        return aprovada(new Empresa("19131243000197", "Agência de Cargas Ltda", null, TipoEmpresa.AGENCIADOR,
+                "1133335555"));
+    }
+
+    private static Empresa aprovada(Empresa nova) {
+        nova.aprovar(null);
+        return nova;
     }
 
     public static Veiculo carretaSider(Motorista motorista) {

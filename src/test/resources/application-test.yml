@@ -29,6 +29,10 @@ fretai:
     # Os testes que não são sobre preço publicam com valores redondos, sem olhar o piso da ANTT. O
     # PrecificacaoIntegrationTest liga o bloqueio de volta, que é o padrão da aplicação.
     bloquear-abaixo-do-piso: false
+  empresa:
+    # Os testes que não são sobre a aprovação publicam logo depois do cadastro. O AprovacaoEmpresaIntegrationTest
+    # liga a exigência de volta, que é o padrão da aplicação.
+    exigir-aprovacao: false
   habilitacao:
     # Idem para a habilitação ANTT: o HabilitacaoIntegrationTest liga de volta.
     exigir-em-frete-de-empresa: false

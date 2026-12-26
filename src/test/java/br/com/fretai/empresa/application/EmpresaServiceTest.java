@@ -42,7 +42,7 @@ class EmpresaServiceTest {
     @BeforeEach
     void setUp() {
         service = new EmpresaService(empresaRepository, usuarioEmpresaRepository, empresaGateway, usuarioService,
-                passwordEncoder);
+                passwordEncoder, true);
     }
 
     private static CadastroEmpresaRequest pedido() {

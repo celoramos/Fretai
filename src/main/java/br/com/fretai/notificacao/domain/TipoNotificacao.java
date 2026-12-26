@@ -26,6 +26,10 @@ public enum TipoNotificacao {
     CHAVE_PIX_TROCADA,
     /** Para o suporte: há um Pix parado na fila do painel. */
     PIX_PARADO,
+    /** Para a empresa nova: já pode publicar. */
+    EMPRESA_APROVADA,
+    /** Para a empresa nova, com o motivo: pode pedir outra análise. */
+    EMPRESA_RECUSADA,
     ENTREGA_REGISTRADA,
     /** Para o motorista: o saldo fica parado até a decisão. */
     ENTREGA_CONTESTADA,

@@ -1,5 +1,5 @@
 /** Cadastros da demonstração: motorista, cliente, veículos, conferência facial, documentos e empresa. */
-import type { AcessoDocumento, Cliente, Documento, Empresa, Frete, IdentidadePendente, Motorista, SituacaoIdentidade, StatusFrete, Veiculo } from '../tipos'
+import type { AcessoDocumento, Cliente, Documento, Empresa, EmpresaPendente, Frete, IdentidadePendente, Motorista, SituacaoIdentidade, StatusFrete, Veiculo } from '../tipos'
 import { telefones } from './entrega.ts'
 import { E1, M1, M2, M3, U_CLIENTE, U_EMPRESA, clientes, empresas, fretes, iso } from './semente.ts'
 
@@ -116,5 +116,13 @@ export const semUrl = ({ url: _url, ...doc }: Documento & { url: string }): Docu
 
 export const dadosEmpresa: Record<string, Empresa> = {
   [E1]: { id: E1, cnpj: '11222333000181', razaoSocial: empresas[E1].razaoSocial, nomeFantasia: empresas[E1].nomeFantasia,
-    tipo: 'EMBARCADOR', telefone: '1932104400', ativa: true, criadoEm: '2025-03-11T12:00:00Z' },
+    tipo: 'EMBARCADOR', telefone: '1932104400', ativa: true, criadoEm: '2025-03-11T12:00:00Z', situacao: 'APROVADA', motivoRecusa: null },
 }
+
+/** Empresas novas na fila do admin. */
+export const empresasPendentes: EmpresaPendente[] = [
+  { id: 'e1000000-0000-0000-0000-0000000000a1', cnpj: '12345678000195', razaoSocial: 'Tijolos do Vale Ltda', nomeFantasia: 'Tijolos do Vale', tipo: 'EMBARCADOR', telefone: '1236001200',
+    responsavel: { nome: 'Renata Moraes', cpfMascarado: '***.624.118-**', email: 'renata@tijolosdovale.exemplo', telefone: '12990001200' }, naFilaDesde: iso(-1.2) },
+  { id: 'e1000000-0000-0000-0000-0000000000a2', cnpj: '98765432000198', razaoSocial: 'Serra Alta Agenciamento de Cargas Ltda', nomeFantasia: null, tipo: 'AGENCIADOR', telefone: '1130005600',
+    responsavel: { nome: 'Diego Farias', cpfMascarado: '***.305.877-**', email: 'diego.farias@exemplo.com', telefone: '11990005600' }, naFilaDesde: iso(-0.2) },
+]

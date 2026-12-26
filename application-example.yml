@@ -74,6 +74,8 @@ fretai:
       PIX_NAO_CHEGOU: fretai_pix_nao_chegou             # template novo: {{1}} valor, {{2}} rota
       CHAVE_PIX_TROCADA: fretai_chave_pix_trocada       # template novo: sem parâmetros
       PIX_PARADO: fretai_pix_parado                     # template novo: {{1}} valor, {{2}} rota
+      EMPRESA_APROVADA: fretai_empresa_aprovada         # template novo: sem parâmetros
+      EMPRESA_RECUSADA: fretai_empresa_recusada         # template novo: {{1}} motivo
       ENTREGA_REGISTRADA: fretai_entrega
       ENTREGA_CONTESTADA: fretai_entrega_contestada     # template novo: {{1}} rota
       CONTESTACAO_DECIDIDA: fretai_contestacao_decidida # template novo: {{1}} rota, {{2}} valor do motorista, {{3}} valor devolvido

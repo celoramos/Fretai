@@ -1,5 +1,6 @@
 package br.com.fretai.empresa.domain;
 
+import br.com.fretai.shared.exception.RegraNegocioException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -45,6 +46,20 @@ public class Empresa {
     @Column(nullable = false)
     private Instant criadoEm;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private SituacaoEmpresa situacao;
+
+    /** Desde quando está nesta situação. */
+    @Column(nullable = false)
+    private Instant situacaoEm;
+
+    /** O administrador que decidiu; nulo enquanto está em análise. */
+    private UUID analisadaPor;
+
+    @Column(length = 300)
+    private String motivoRecusa;
+
     protected Empresa() {
     }
 
@@ -56,6 +71,51 @@ public class Empresa {
         this.tipo = Objects.requireNonNull(tipo, "Tipo da empresa é obrigatório.");
         this.telefone = Objects.requireNonNull(telefone, "Telefone é obrigatório.");
         this.criadoEm = Instant.now();
+        mudarPara(SituacaoEmpresa.EM_ANALISE, null, null);
+    }
+
+    /** @throws IllegalStateException se já foi decidida */
+    public void aprovar(UUID administradorId) {
+        exigirSituacao(SituacaoEmpresa.EM_ANALISE, "Este cadastro já foi analisado.");
+        mudarPara(SituacaoEmpresa.APROVADA, administradorId, null);
+    }
+
+    /** @throws IllegalStateException se já foi decidida */
+    public void recusar(UUID administradorId, String motivo) {
+        exigirSituacao(SituacaoEmpresa.EM_ANALISE, "Este cadastro já foi analisado.");
+        mudarPara(SituacaoEmpresa.RECUSADA, administradorId, Objects.requireNonNull(motivo, "Motivo é obrigatório."));
+    }
+
+    /** @throws IllegalStateException se não foi recusada */
+    public void pedirNovaAnalise() {
+        exigirSituacao(SituacaoEmpresa.RECUSADA, "Só um cadastro recusado pede outra análise.");
+        mudarPara(SituacaoEmpresa.EM_ANALISE, null, null);
+    }
+
+    /** @throws RegraNegocioException desativada, em análise ou recusada */
+    public void exigirQuePublique() {
+        if (!ativa) {
+            throw new RegraNegocioException("Empresa desativada não pode publicar fretes.");
+        }
+        if (situacao == SituacaoEmpresa.EM_ANALISE) {
+            throw EmpresaNaoAprovadaException.emAnalise();
+        }
+        if (situacao == SituacaoEmpresa.RECUSADA) {
+            throw EmpresaNaoAprovadaException.recusada(motivoRecusa);
+        }
+    }
+
+    private void exigirSituacao(SituacaoEmpresa esperada, String recusa) {
+        if (situacao != esperada) {
+            throw new IllegalStateException(recusa);
+        }
+    }
+
+    private void mudarPara(SituacaoEmpresa nova, UUID administradorId, String motivo) {
+        this.situacao = nova;
+        this.situacaoEm = Instant.now();
+        this.analisadaPor = administradorId;
+        this.motivoRecusa = motivo;
     }
 
     public void atualizar(String nomeFantasia, String telefone) {
@@ -79,4 +139,9 @@ public class Empresa {
     public String getTelefone() {return telefone;}
     public boolean isAtiva() {return ativa;}
     public Instant getCriadoEm() {return criadoEm;}
+    public SituacaoEmpresa getSituacao() {return situacao;}
+    public boolean isAprovada() {return situacao == SituacaoEmpresa.APROVADA;}
+    public Instant getSituacaoEm() {return situacaoEm;}
+    public UUID getAnalisadaPor() {return analisadaPor;}
+    public String getMotivoRecusa() {return motivoRecusa;}
 }

@@ -59,6 +59,7 @@ export const rotasDeFretes: Rota<Autenticado>[] = [
     responder: ({ b }) => {
       const erros = errosDaPublicacao(b)
       if (Object.keys(erros).length) return json({ title: 'Confira os campos', detail: 'Confira os campos marcados.', status: 400, erros }, 400)
+      // A API também recusa quem deve estadia. Aqui não: f8 já nasce devendo, e a publicação não teria como ser vista.
       return json(publicar(b), 201)
     },
   },

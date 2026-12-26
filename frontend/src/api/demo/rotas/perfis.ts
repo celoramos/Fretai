@@ -189,6 +189,14 @@ export const rotasDePerfis: Rota<Autenticado>[] = [
     },
   },
   {
+    metodo: 'POST', caminho: /^\/api\/empresas\/([^/]+)\/analise$/,
+    responder: (_c, m) => {
+      const e = dadosEmpresa[m[1]]
+      if (e?.situacao !== 'RECUSADA') return problema(409, 'Não dá para fazer isso agora', 'Só um cadastro recusado pede outra análise.')
+      return json(Object.assign(e, { situacao: 'EM_ANALISE', motivoRecusa: null }))
+    },
+  },
+  {
     metodo: 'GET', caminho: /^\/api\/empresas\/([^/]+)\/perfil$/,
     responder: (_c, m) => json(perfisEmpresa[m[1]]),
   },

@@ -16,6 +16,7 @@ import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.IdentidadeGoogle;
 import br.com.fretai.usuario.application.UsuarioService;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,15 +31,18 @@ public class EmpresaService {
     private final EmpresaGateway empresaGateway;
     private final UsuarioService usuarioService;
     private final PasswordEncoder passwordEncoder;
+    private final boolean exigirAprovacao;
 
     public EmpresaService(EmpresaRepository empresaRepository, UsuarioEmpresaRepository usuarioEmpresaRepository,
                           EmpresaGateway empresaGateway, UsuarioService usuarioService,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder,
+                          @Value("${fretai.empresa.exigir-aprovacao:true}") boolean exigirAprovacao) {
         this.empresaRepository = empresaRepository;
         this.usuarioEmpresaRepository = usuarioEmpresaRepository;
         this.empresaGateway = empresaGateway;
         this.usuarioService = usuarioService;
         this.passwordEncoder = passwordEncoder;
+        this.exigirAprovacao = exigirAprovacao;
     }
 
     /**
@@ -63,8 +67,12 @@ public class EmpresaService {
                     + "\" na Receita Federal não pode se cadastrar.");
         }
         String nomeFantasia = request.nomeFantasia() != null ? request.nomeFantasia() : receita.nomeFantasia();
-        Empresa empresa = empresaRepository.save(new Empresa(cnpj, receita.razaoSocial(), nomeFantasia,
-                request.tipo(), UsuarioService.somenteDigitos(request.telefone())));
+        Empresa nova = new Empresa(cnpj, receita.razaoSocial(), nomeFantasia, request.tipo(),
+                UsuarioService.somenteDigitos(request.telefone()));
+        if (!exigirAprovacao) {
+            nova.aprovar(null);
+        }
+        Empresa empresa = empresaRepository.save(nova);
 
         UsuarioEmpresa responsavel = new UsuarioEmpresa(cpf, r.nome().trim(), email,
                 google != null ? null : passwordEncoder.encode(r.senha()), UsuarioService.somenteDigitos(r.telefone()), empresa);

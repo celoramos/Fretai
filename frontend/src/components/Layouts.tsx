@@ -183,6 +183,7 @@ export function LayoutAdmin() {
     <LayoutEscritorio links={<>
       <LinkTopo para="/admin">Documentos</LinkTopo>
       <LinkTopo para="/admin/rostos">Rostos</LinkTopo>
+      <LinkTopo para="/admin/empresas">Empresas</LinkTopo>
       <LinkTopo para="/admin/contestacoes">Contestações</LinkTopo>
       <LinkTopo para="/admin/pix-parados">Pix parados</LinkTopo>
       <LinkTopo para="/admin/piso-antt">Piso ANTT</LinkTopo>

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { Frete, StatusFrete } from '../../api/tipos'
 import { useRecurso, type Recurso } from '../../api/useRecurso'
 import { useTitulo } from '../../useTitulo'
+import { CadastroEmAnalise } from '../../components/CadastroEmAnalise'
 import { CenaVazia } from '../../components/Estrada'
 import { ErroCarga, Esqueleto, Indicador, Km, Placa, StatusFreteEtiqueta, Vazio } from '../../components/ui'
 import { dataCurta } from '../../formato'
@@ -11,6 +12,7 @@ import { useComputador } from '../../largura'
 import { useSessao } from '../../sessao'
 import { transicao } from '../../movimento'
 import { carregarFretes } from './carregarFretes'
+import { useCadastroPendente } from './useCadastro'
 
 const TODOS: { id: string; rotulo: string; status: StatusFrete[] | null } = { id: 'todos', rotulo: 'Todos', status: null }
 const FILTROS = [TODOS, ...GRUPOS]
@@ -23,6 +25,7 @@ export function FretesEmpresa() {
   const filtro = FILTROS.find((f) => f.id === params.get('filtro')) ?? FILTROS[0]
 
   const [estado, recarregar] = useRecurso(() => carregarFretes(conta?.empresaId), [conta?.empresaId])
+  const [pendente, mudarCadastro] = useCadastroPendente(conta?.empresaId)
 
   const todos = estado.fase === 'pronto' ? estado.dados.fretes : []
   const visiveis = filtro.status ? todos.filter((f) => filtro.status?.includes(f.status)) : todos
@@ -32,8 +35,9 @@ export function FretesEmpresa() {
     <div className="fretes-e">
       <div className="fretes-e__cabeca">
         <h1 className="titulo-pagina">Fretes</h1>
-        <Link to="/empresa/fretes/novo" className="botao botao--primario">Publicar frete</Link>
+        {!pendente && <Link to="/empresa/fretes/novo" className="botao botao--primario">Publicar frete</Link>}
       </div>
+      {pendente && <CadastroEmAnalise empresa={pendente} aoMudar={mudarCadastro} />}
 
       {estado.fase === 'pronto' && <PrecisaDeVoce fretes={todos} semPix={estado.dados.semPix} />}
 

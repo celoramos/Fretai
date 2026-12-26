@@ -247,9 +247,7 @@ public class Frete {
         Objects.requireNonNull(empresa, "Empresa é obrigatória.");
         Objects.requireNonNull(carga, "Dados da carga são obrigatórios.");
         Objects.requireNonNull(requisitos, "Requisitos do frete são obrigatórios.");
-        if (!empresa.isAtiva()) {
-            throw new RegraNegocioException("Empresa desativada não pode publicar fretes.");
-        }
+        empresa.exigirQuePublique();
         Frete frete = new Frete(pontoColeta, pontoEntrega, carga.descricao(), carga.pesoKg(), valor, dataColeta,
                 autor);
         frete.empresa = empresa;

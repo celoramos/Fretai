@@ -3,6 +3,7 @@ import { api, comoProblema } from '../../api/cliente'
 import type { Empresa, PerfilEmpresa, Problema } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { Reputacao } from '../../components/CardFrete'
+import { CadastroEmAnalise } from '../../components/CadastroEmAnalise'
 import { SairSemSalvar } from '../../components/SairSemSalvar'
 import { Aviso, Campo, Cartao, ErroCarga, Esqueleto } from '../../components/ui'
 import { cnpj, mesAno, telefone, TIPO_EMPRESA } from '../../formato'
@@ -37,6 +38,7 @@ export function DadosEmpresa() {
   return (
     <div className="conta">
       <h1 className="titulo-pagina">{nome}</h1>
+      <CadastroEmAnalise empresa={empresa} aoMudar={setSalva} />
 
       <Cartao id="titulo-vitrine" titulo="Como o motorista vê a empresa">
         <Reputacao nome={nome} perfil={perfil ?? undefined} />

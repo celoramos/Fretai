@@ -1,6 +1,6 @@
 /** O que só o administrador faz: documentos, contestações e o piso ANTT. */
 import type { Frete, Pagamento } from '../../tipos'
-import { dataDaqui, documentos, semUrl } from '../cadastros'
+import { dataDaqui, documentos, empresasPendentes, semUrl } from '../cadastros'
 import { rotuloDocumento, temValidade } from '../../../documento'
 import { reaisCentavos } from '../../../formato'
 import { soAdmin } from '../contas'
@@ -28,6 +28,19 @@ function validadeRecusada(tipo: string, validoAte: string | null) {
 }
 
 export const rotasDoAdmin: Rota<Autenticado>[] = [
+  { metodo: 'GET', caminho: '/api/empresas/pendentes', responder: ({ token }) => soAdmin(token) ?? json(empresasPendentes) },
+  {
+    metodo: 'POST', caminho: /^\/api\/empresas\/([^/]+)\/(aprovacao|recusa)$/,
+    responder: ({ b, token }, m) => {
+      const negado = soAdmin(token)
+      if (negado) return negado
+      const i = empresasPendentes.findIndex((e) => e.id === m[1])
+      if (i < 0) return problema(409, 'Não dá para fazer isso agora', 'Este cadastro já foi analisado.')
+      if (m[2] === 'recusa' && !String(b.motivo ?? '').trim()) return invalido({ motivo: 'Diga à empresa por que o cadastro foi recusado.' })
+      empresasPendentes.splice(i, 1)
+      return json({ id: m[1], situacao: m[2] === 'recusa' ? 'RECUSADA' : 'APROVADA' })
+    },
+  },
   { metodo: 'GET', caminho: '/api/admin/liquidez', responder: ({ token }) => soAdmin(token) ?? json(liquidezDemo()) },
   {
     metodo: 'GET', caminho: '/api/documentos/pendentes',
