@@ -3,3 +3,8 @@ target/
 .git/
 dados/
 *.iml
+**/node_modules/
+**/dist/
+**/.env
+**/.env.local
+deploy/backups/

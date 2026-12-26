@@ -11,6 +11,8 @@ FROM eclipse-temurin:21.0.12.1_1-jre-alpine
 WORKDIR /app
 # Sem root dentro do contêiner.
 RUN addgroup -S fretai && adduser -S fretai -G fretai
+# O volume dos documentos nasce com o dono desta pasta; sem ela, seria do root e nenhum envio gravaria.
+RUN mkdir -p /dados/arquivos && chown -R fretai:fretai /dados
 USER fretai
 COPY --from=build /app/target/fretai-*.jar app.jar
 EXPOSE 8080

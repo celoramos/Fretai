@@ -1,0 +1,107 @@
+# O Fretaí no ar, num servidor só: site, app, API, conferência de rosto e banco. Passo a passo no README desta pasta.
+# Só o web abre porta para fora. Os valores vêm do .env ao lado, que o preparar.sh cria.
+name: fretai
+
+services:
+  # Site em DOMINIO, app em app.DOMINIO, /api repassada para a API. O Caddy tira e renova o certificado sozinho.
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args:
+        DOMINIO: ${DOMINIO:?rode ./preparar.sh}
+        VITE_GOOGLE_CLIENT_ID: ${FRETAI_GOOGLE_CLIENT_ID:-}
+        VITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes:
+      - certificados:/data
+
+  app:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rosto:
+        condition: service_started
+    environment:
+      # Sem o profile dev, a API confere esta lista na subida e diz o que falta (ValidadorConfiguracaoProducao).
+      SPRING_PROFILES_ACTIVE: asaas
+      DB_URL: jdbc:postgresql://postgres:5432/fretai
+      DB_USER: fretai
+      DB_PASSWORD: ${DB_PASSWORD:?rode ./preparar.sh}
+      FRETAI_URL_FRONT: https://app.${DOMINIO}
+      FRETAI_URL_PUBLICA: https://app.${DOMINIO}
+      FRETAI_JWT_SEGREDO: ${FRETAI_JWT_SEGREDO:?rode ./preparar.sh}
+      FRETAI_DADOS_CHAVE: ${FRETAI_DADOS_CHAVE:?rode ./preparar.sh}
+      FRETAI_ARQUIVOS_DIR: /dados/arquivos
+      FRETAI_ARQUIVOS_SEGREDO: ${FRETAI_ARQUIVOS_SEGREDO:?rode ./preparar.sh}
+      FRETAI_ROSTO_PROVEDOR: uniface
+      FRETAI_ROSTO_URL: http://rosto:8090
+      FRETAI_ROSTO_TOKEN: ${FRETAI_ROSTO_TOKEN:?rode ./preparar.sh}
+      FRETAI_ROSTO_CHAVE: ${FRETAI_ROSTO_CHAVE:?rode ./preparar.sh}
+      FRETAI_ADMIN_EMAIL: ${FRETAI_ADMIN_EMAIL:?preencha no .env}
+      FRETAI_ADMIN_SENHA: ${FRETAI_ADMIN_SENHA:?preencha no .env}
+      FRETAI_ADMIN_CPF: ${FRETAI_ADMIN_CPF:?preencha no .env}
+      ASAAS_CHAVE: ${ASAAS_CHAVE:?preencha no .env}
+      ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:?rode ./preparar.sh}
+      FRETAI_EMAIL_HABILITADO: "true"
+      FRETAI_EMAIL_REMETENTE: ${FRETAI_EMAIL_REMETENTE:?preencha no .env}
+      SPRING_MAIL_HOST: ${SMTP_HOST:?preencha no .env}
+      SPRING_MAIL_PORT: ${SMTP_PORTA:-587}
+      SPRING_MAIL_USERNAME: ${SMTP_USUARIO:?preencha no .env}
+      SPRING_MAIL_PASSWORD: ${SMTP_SENHA:?preencha no .env}
+      WHATSAPP_HABILITADO: ${WHATSAPP_HABILITADO:-false}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      FRETAI_SUPORTE_TELEFONE: ${FRETAI_SUPORTE_TELEFONE:-}
+      FRETAI_GOOGLE_CLIENT_ID: ${FRETAI_GOOGLE_CLIENT_ID:-}
+      FRETAI_CAPTCHA_SEGREDO: ${FRETAI_CAPTCHA_SEGREDO:-}
+      GRAPHHOPPER_CHAVE: ${GRAPHHOPPER_CHAVE:-}
+      NOMINATIM_CONTATO: https://${DOMINIO}
+      FRETAI_LOG_FORMATO: ecs
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+    volumes:
+      - documentos:/dados
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 90s
+
+  # Conferência de rosto: não guarda nada, e só a API fala com ela.
+  rosto:
+    build: ../servicos/rosto
+    restart: unless-stopped
+    environment:
+      FRETAI_ROSTO_TOKEN: ${FRETAI_ROSTO_TOKEN}
+
+  postgres:
+    image: postgis/postgis:17-3.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fretai
+      POSTGRES_USER: fretai
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - banco:/var/lib/postgresql/data
+    healthcheck:
+      # -h: durante a primeira subida o Postgres reinicia, e só o socket local responde antes da hora.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fretai -d fretai"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  banco:
+  documentos:
+  certificados:
