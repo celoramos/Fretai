@@ -183,10 +183,11 @@ public class UsuarioService {
     @Transactional
     public MotoristaResponse definirBase(UUID motoristaId, BaseMotoristaRequest request) {
         Motorista motorista = carregarMotorista(motoristaId);
-        Coordenadas base = request.latitude() != null && request.longitude() != null
-                ? new Coordenadas(request.latitude(), request.longitude())
+        boolean peloGps = request.latitude() != null && request.longitude() != null;
+        Coordenadas base = peloGps ? new Coordenadas(request.latitude(), request.longitude())
                 : localizarCep(request.cep());
-        motorista.definirBase(base.latitude(), base.longitude(), request.raioKm());
+        motorista.definirBase(base.latitude(), base.longitude(), request.raioKm(),
+                peloGps ? null : request.cep().replaceFirst("^(\\d{5})-?(\\d{3})$", "$1-$2"));
         return MotoristaResponse.de(motorista);
     }
 

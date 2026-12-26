@@ -9,6 +9,25 @@ export const ORDENS: { id: Ordem; rotulo: string }[] = [
   { id: 'perto', rotulo: 'Mais perto' },
 ]
 
+/** Os raios que a busca e os avisos oferecem, em km. */
+export const RAIOS = [10, 25, 50]
+const RAIO_PADRAO = 25
+
+export type Origem = { cep: string; lat: string | null; lng: string | null }
+/** O que o motorista deixou no Perfil. */
+export type Base = { cep: string | null; raioKm: number | null }
+
+const raioDaTela = (km: number) => (RAIOS.includes(km) ? km : null)
+
+/** O que está na URL vale mais (voltar do detalhe devolve a mesma lista); sem escolha nenhuma, a busca abre pelo Perfil. */
+export function lerBusca(params: URLSearchParams, base: Base | null) {
+  const [lat, lng] = [params.get('lat'), params.get('lng')]
+  const gps = Boolean(lat && lng)
+  const origem: Origem = { cep: params.get('cep') ?? (gps ? '' : base?.cep ?? ''), lat, lng }
+  const raio = raioDaTela(Number(params.get('raio'))) ?? raioDaTela(base?.raioKm ?? 0) ?? RAIO_PADRAO
+  return { raio, ordem: ORDENS.find((o) => o.id === params.get('ordem'))?.id ?? 'km', origem, gps }
+}
+
 type ComValor = Pick<Frete, 'valor' | 'valorTotal' | 'valorACombinar'>
 
 /** O que o frete paga, já com o adicional de feriado; null quando é a combinar. */

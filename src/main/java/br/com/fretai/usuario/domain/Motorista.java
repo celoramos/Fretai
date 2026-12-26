@@ -76,8 +76,10 @@ public class Motorista extends Usuario {
     private Double baseLatitude;
     private Double baseLongitude;
     private Integer raioInteresseKm;
+    /** O CEP que virou essa posição, para a tela mostrar de volta; nulo quando ela veio do GPS. */
+    private String baseCep;
 
-    public void definirBase(double latitude, double longitude, int raioKm) {
+    public void definirBase(double latitude, double longitude, int raioKm, String cep) {
         if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
             throw new IllegalArgumentException("Coordenadas fora do intervalo válido.");
         }
@@ -87,12 +89,14 @@ public class Motorista extends Usuario {
         this.baseLatitude = latitude;
         this.baseLongitude = longitude;
         this.raioInteresseKm = raioKm;
+        this.baseCep = cep;
     }
 
     public String getChavePix() {return chavePix;}
     public Double getBaseLatitude() {return baseLatitude;}
     public Double getBaseLongitude() {return baseLongitude;}
     public Integer getRaioInteresseKm() {return raioInteresseKm;}
+    public String getBaseCep() {return baseCep;}
 
     public void definirAceitaFeriado(boolean aceitaFeriado) {
         this.aceitaFeriado = aceitaFeriado;

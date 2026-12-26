@@ -65,6 +65,7 @@ function definirBase({ b }: Autenticado) {
   if (!(raio >= 1 && raio <= 1000)) return invalido({ raioKm: 'O raio vai de 1 a 1000 km.' })
   if (b.cep != null && !/^\d{5}-?\d{3}$/.test(String(b.cep))) return invalido({ cep: 'Digite os 8 números do CEP.' })
   if (b.cep == null && (b.latitude == null || b.longitude == null)) return invalido({ origemInformada: 'Informe o CEP ou use a sua localização.' })
+  Object.assign(motoristaDemo, { baseCep: b.cep == null ? null : String(b.cep), raioInteresseKm: raio })
   return json(motoristaDemo)
 }
 

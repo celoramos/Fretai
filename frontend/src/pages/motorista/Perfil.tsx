@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { api, comoProblema } from '../../api/cliente'
 import type { Motorista, PerfilMotorista, Veiculo } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
+import { RAIOS } from '../../busca'
 import { Avatar } from '../../components/Avatar'
 import { BotaoGoogle } from '../../components/BotaoGoogle'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
@@ -17,8 +18,6 @@ import { Bloco } from './perfil/Bloco'
 import { Cofre } from './perfil/Cofre'
 import { Habilitacao } from './perfil/Habilitacao'
 import { Veiculos } from './perfil/Veiculos'
-
-const RAIOS = [10, 25, 50] as const
 
 /** O tipo de chave Pix só ajuda a pessoa a digitar e a conferir o formato; a API recebe a chave. */
 const TIPOS_PIX = {
@@ -245,8 +244,8 @@ function ProvaComGoogle({ enviando, erroProva, confirmarComGoogle }: { enviando:
 }
 
 function Avisos({ motorista }: { motorista: Motorista }) {
-  const [cep, setCep] = useState('')
-  const [raio, setRaio] = useState<number>(25)
+  const [cep, setCep] = useState(motorista.baseCep ?? '')
+  const [raio, setRaio] = useState(motorista.raioInteresseKm ?? 25)
   const [feriado, setFeriado] = useState(motorista.aceitaFeriado)
   const [estado, setEstado] = useState<{ fase: 'parado' | 'salvando' } | { fase: 'salvo'; texto: string } | { fase: 'erro'; texto: string }>({ fase: 'parado' })
 

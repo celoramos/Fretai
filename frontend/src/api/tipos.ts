@@ -448,6 +448,9 @@ export interface Motorista {
   /** Categoria no RNTRC e jeito de receber: nulos até o motorista declarar (habilitação ANTT). */
   categoriaAntt: CategoriaAntt | null
   enquadramentoFiscal: EnquadramentoFiscal | null
+  /** Onde costuma pegar carga e até que distância: a busca abre aqui. Nulos até ele escolher no Perfil. */
+  baseCep: string | null
+  raioInteresseKm: number | null
 }
 
 export type CategoriaAntt = 'TAC' | 'ETC' | 'CTC'

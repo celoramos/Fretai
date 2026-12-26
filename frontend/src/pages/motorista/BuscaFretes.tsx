@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { useSearchParams } from 'react-router-dom'
-import { api, MODO_DEMO } from '../../api/cliente'
-import type { Coeficiente, ConsultaCep, FreteEncontrado, Pagina, PerfilEmpresa, Veiculo } from '../../api/tipos'
+import { api } from '../../api/cliente'
+import type { Coeficiente, ConsultaCep, FreteEncontrado, Motorista, Pagina, PerfilEmpresa, Veiculo } from '../../api/tipos'
 import { ouNulo, useRecurso } from '../../api/useRecurso'
-import { ordenar, ORDENS, type Ordem } from '../../busca'
+import { lerBusca, ordenar, ORDENS, RAIOS, type Ordem, type Origem } from '../../busca'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { CardFrete } from '../../components/CardFrete'
 import { CenaVazia } from '../../components/Estrada'
@@ -17,33 +17,38 @@ import { comPisoDoVeiculo } from '../../piso'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
 
-const RAIOS = [10, 25, 50]
-const RAIO_PADRAO = 25
 const ESPERA_GPS_MS = 10_000
 /** A API devolve do mais perto para o mais longe: a ordem por dinheiro vale para estes, e a tela diz quando há mais. */
 const QUANTOS = 50
 const digitos = (s: string) => s.replace(/\D/g, '')
 const comMascara = (d: string) => `${d.slice(0, 5)}-${d.slice(5)}`
 
-type Origem = { cep: string; lat: string | null; lng: string | null }
 type Troca = Record<string, string | null>
 
-/** A origem, o raio e a ordem ficam na URL: voltar do detalhe devolve a mesma lista. */
-function lerBusca(params: URLSearchParams) {
-  const raio = Number(params.get('raio'))
-  const ordem = ORDENS.find((o) => o.id === params.get('ordem'))?.id ?? 'km'
-  const origem: Origem = { cep: params.get('cep') ?? (MODO_DEMO ? '13069-380' : ''), lat: params.get('lat'), lng: params.get('lng') }
-  return { raio: RAIOS.includes(raio) ? raio : RAIO_PADRAO, ordem, origem, gps: Boolean(origem.lat && origem.lng) }
+/** O CEP e o raio do Perfil, para a primeira busca. Sem eles (ou se a consulta falhar), a tela pergunta de onde ele sai. */
+function useBase() {
+  const { conta } = useSessao()
+  const id = conta?.usuarioId ?? ''
+  const [perfil] = useRecurso(() => api<Motorista>('GET', `/api/motoristas/${id}`).catch(() => null), [id])
+  if (perfil.fase !== 'pronto') return { base: null, lendo: perfil.fase === 'carregando' }
+  return { base: perfil.dados && { cep: perfil.dados.baseCep, raioKm: perfil.dados.raioInteresseKm }, lendo: false }
+}
+
+/** A busca pedida, e se já dá para fazer: "esperando" enquanto o Perfil não chega e a URL não diz de onde. */
+function useBusca(params: URLSearchParams) {
+  const { base, lendo } = useBase()
+  const busca = lerBusca(params, base)
+  const temOrigem = busca.gps || Boolean(busca.origem.cep)
+  return { ...busca, temOrigem, esperando: lendo && !temOrigem }
 }
 
 export function BuscaFretes() {
   useTitulo('Fretes perto de você')
   const [params, setParams] = useSearchParams()
-  const { raio, ordem, origem, gps } = lerBusca(params)
-  const temOrigem = gps || Boolean(origem.cep)
+  const { raio, ordem, origem, gps, temOrigem, esperando } = useBusca(params)
   const deOnde = useDeOnde(origem.cep, gps)
   const [mudando, setMudando] = useState(false)
-  const aberto = mudando || !temOrigem
+  const aberto = mudando || (!temOrigem && !esperando)
   const mudar = useRef<HTMLButtonElement>(null)
   const estavaAberto = useRef(aberto)
   // Escolheu, o painel fecha e some com o botão tocado: o foco volta para "Mudar".
@@ -66,7 +71,7 @@ export function BuscaFretes() {
 
   return (
     <div className="busca-m">
-      <CabecalhoPagina titulo={temOrigem ? <><span className="visualmente-oculto">Fretes </span>Até {raio} km {deOnde}</> : 'De onde você sai?'}>
+      <CabecalhoPagina titulo={temOrigem ? <><span className="visualmente-oculto">Fretes </span>Até {raio} km {deOnde}</> : <SemOrigem esperando={esperando} />}>
         {temOrigem && (
           <button ref={mudar} type="button" className="botao botao--fantasma busca-m__mudar" aria-expanded={aberto} aria-controls="busca-local" onClick={() => setMudando(!mudando)}>
             {aberto ? 'Fechar' : 'Mudar'}
@@ -74,16 +79,22 @@ export function BuscaFretes() {
         )}
       </CabecalhoPagina>
       {aberto && <MudarLocal raio={raio} cep={origem.cep} aoMudar={mudarLocal} />}
-      {temOrigem ? (
+      {temOrigem && (
         <>
           <OrdemDaLista ordem={ordem} aoEscolher={(o) => trocar({ ordem: o }, { replace: true })} />
           <Resultados raio={raio} origem={origem} ordem={ordem} aoAumentar={raio < 50 ? () => trocar({ raio: String(RAIOS[RAIOS.indexOf(raio) + 1]) }) : undefined} />
         </>
-      ) : (
-        <Vazio titulo="Diga de onde você sai." cena={<CenaVazia coleta="doca" />}>Com o CEP ou o GPS do celular, a lista mostra os fretes perto de você.</Vazio>
       )}
+      {!temOrigem && <PedirOrigem esperando={esperando} />}
     </div>
   )
+}
+
+const SemOrigem = ({ esperando }: { esperando: boolean }) => (esperando ? 'Fretes perto de você' : 'De onde você sai?')
+
+function PedirOrigem({ esperando }: { esperando: boolean }) {
+  if (esperando) return <div className="busca-m__lista lista-cards--reserva" />
+  return <Vazio titulo="Diga de onde você sai." cena={<CenaVazia coleta="doca" />}>Com o CEP ou o GPS do celular, a lista mostra os fretes perto de você.</Vazio>
 }
 
 /** "de Campinas" pelo CEP, "de você" pelo GPS; enquanto a cidade não chega, "do CEP 13069-380". */

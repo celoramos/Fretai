@@ -8,7 +8,7 @@ import { E1, M1, M2, M3, U_CLIENTE, U_EMPRESA, clientes, empresas, fretes, iso }
 export const motoristaDemo: Motorista = {
   id: M1, nome: 'João Batista Ferreira', email: 'motorista@demo.fretai', telefone: telefones[M1], tipoVeiculo: 'CAMINHAO',
   placa: 'ABC1D23', aceitaFeriado: true, temChavePix: true, temSenha: true, criadoEm: '2025-06-01T12:00:00Z',
-  categoriaAntt: 'TAC', enquadramentoFiscal: 'AUTONOMO_PF',
+  categoriaAntt: 'TAC', enquadramentoFiscal: 'AUTONOMO_PF', baseCep: '13069-380', raioInteresseKm: 25,
 }
 /** O cadastro do cliente de exemplo, que a tela "Meus dados" lê e corrige. O telefone vem só com dígitos, como na API. */
 export const clienteDemo: Cliente = {

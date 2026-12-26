@@ -109,7 +109,7 @@ export function Privacidade() {
           </div>
           <div>
             <dt>Motorista: o CEP e a distância que você escolhe para os avisos</dt>
-            <dd>Para avisar quando sai um frete perto de você.</dd>
+            <dd>Para avisar quando sai um frete perto de você e abrir a busca a partir dali.</dd>
           </div>
           <div>
             <dt>No canhoto: foto, assinatura, nome de quem recebeu e o GPS</dt>
