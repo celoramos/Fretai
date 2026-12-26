@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Frete, Habilitacao, PerfilMotorista, Proposta, StatusProposta } from '../src/api/tipos.ts'
-import { impedimentoParaNegociar, lerProposta, podeFecharCom, propostaInicial, respostaDaProposta } from '../src/negociacao.ts'
+import { adiantamentoInicial, aoAceitar, impedimentoParaNegociar, lerProposta, partesDoValor, podeFecharCom, propostaInicial, respostaDaProposta } from '../src/negociacao.ts'
 
 const deEmpresa = { empresa: { id: 'e1' }, cliente: null } as unknown as Frete
 const deCliente = { empresa: null, cliente: { id: 'c1' } } as unknown as Frete
@@ -111,5 +111,32 @@ describe('o que aconteceu com a minha proposta neste frete', () => {
   it('proposta de outro frete ou lista que não carregou: nada', () => {
     assert.deepEqual(respostaDaProposta([proposta('RECUSADA', '2026-12-24T10:00:00Z', 'f2')], 'f1'), { minha: null, recusada: null })
     assert.deepEqual(respostaDaProposta(undefined, 'f1'), { minha: null, recusada: null })
+  })
+})
+
+describe('o adiantamento, antes de fechar', () => {
+  const daEmpresa = { cliente: null, valorACombinar: false, adiantamentoAnunciado: 40 }
+  const dePessoa = { cliente: { id: 'u', nome: 'Paula' }, valorACombinar: false, adiantamentoAnunciado: 0 }
+
+  it('as duas partes somam o valor, no centavo', () => {
+    assert.deepEqual(partesDoValor(4850, 40), { naSaida: 1940, naEntrega: 2910 })
+    assert.deepEqual(partesDoValor(100.01, 30), { naSaida: 30, naEntrega: 70.01 })
+    assert.deepEqual(partesDoValor(4850, 0), { naSaida: 0, naEntrega: 4850 })
+  })
+  it('a proposta abre com o adiantamento do anúncio', () => {
+    assert.equal(adiantamentoInicial(daEmpresa), 40)
+    assert.equal(adiantamentoInicial({ ...daEmpresa, adiantamentoAnunciado: 0 }), 0)
+  })
+  it('a combinar, o anúncio não disse nada: abre em 40%', () => {
+    assert.equal(adiantamentoInicial({ ...daEmpresa, valorACombinar: true, adiantamentoAnunciado: 0 }), 40)
+  })
+  it('frete de pessoa física nunca leva adiantamento escondido', () => {
+    assert.equal(adiantamentoInicial(dePessoa), 0)
+    assert.equal(adiantamentoInicial({ ...dePessoa, valorACombinar: true }), 0)
+  })
+  it('quem aceita lê quanto sai em cada ponta', () => {
+    assert.equal(aoAceitar(4850, 40), 'R$\u00a01.940 vão para você na saída e R$\u00a02.910 depois da entrega confirmada.')
+    assert.equal(aoAceitar(4850, 0), 'O valor inteiro vai para você depois da entrega confirmada.')
+    assert.equal(aoAceitar(4850, 100), 'O valor inteiro vai para você na saída.')
   })
 })

@@ -16,7 +16,7 @@ import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
 import { carga, contar, contratante, faixaDoPeso, paraDigitar, porKm, reais } from '../../formato'
 import { type Modelo, modeloDe } from '../../frota/veiculos'
 import { useComputador } from '../../largura'
-import { type Impedimento, respostaDaProposta } from '../../negociacao'
+import { aoAceitar, type Impedimento, respostaDaProposta } from '../../negociacao'
 import { comPisoDoVeiculo } from '../../piso'
 import { useSessao } from '../../sessao'
 import { useTitulo } from '../../useTitulo'
@@ -146,11 +146,12 @@ function BlocoRota({ frete, eventos, pagamento, veiculo, participa }: { frete: F
 }
 
 function BlocoValor({ frete, valor, quem, aberto }: { frete: Frete; valor: number | null; quem: Quem; aberto: boolean }) {
+  const fechado = valor != null && !frete.valorACombinar
   return (
     <section className="frete-m__bloco" aria-label="Valor">
       <ValorDoFrete frete={frete} valor={valor} quem={quem} />
       <ChipPiso preco={frete.preco} valor={valor} />
-      {aberto && <p className="frete-c__texto--menor">Quando vocês fecham, {quem.quem} paga por Pix. O dinheiro fica guardado e vai para você depois da entrega confirmada.</p>}
+      {aberto && <p className="frete-c__texto--menor">Quando vocês fecham, {quem.quem} paga por Pix. {fechado ? `O dinheiro fica guardado. ${aoAceitar(valor, frete.adiantamentoAnunciado)}` : 'O dinheiro fica guardado até você sair com a carga e entregar.'}</p>}
       {!(frete.valorACombinar && !frete.valorAcordado) && <SobraDaViagem valor={valor} distanciaKm={frete.distanciaKm} />}
       <LinkDaCalculadora frete={frete} valor={valor} />
       {frete.preco?.acimaDaMedia && (

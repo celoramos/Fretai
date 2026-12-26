@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { Link } from 'react-router-dom'
 import type { Problema, VerificacaoData } from '../../../api/tipos'
+import { Adiantamento } from '../../../components/Adiantamento'
 import { CamposPonta } from '../../../components/CamposPonta'
 import { Aviso, Campo } from '../../../components/ui'
 import { CARGAS_ANTT, CARROCERIAS, dataCurta, hoje, TIPOS_CAMINHAO } from '../../../formato'
@@ -109,12 +110,16 @@ export function GrupoValor({ r, muda, erro }: PropsDoGrupo) {
       {r.aCombinar ? (
         <p className="campo__ajuda">O frete aparece sem valor e só fecha por proposta. Você compara as propostas lado a lado.</p>
       ) : (
-        <Campo id="valor" rotulo="Valor do frete (R$)" erro={erro('valor', 'valorCoerente')} ajuda="O motorista pode aceitar direto por esse valor ou mandar proposta.">
-          <input id="valor" inputMode="decimal" className="campo__entrada campo__entrada--numero publicar__valor" value={r.valor}
-            onChange={(e) => muda('valor')(e.target.value)} placeholder="4.850"
-            aria-invalid={erro('valor', 'valorCoerente') ? true : undefined}
-            aria-describedby={erro('valor', 'valorCoerente') ? 'valor-erro' : 'valor-ajuda'} />
-        </Campo>
+        <>
+          <Campo id="valor" rotulo="Valor do frete (R$)" erro={erro('valor', 'valorCoerente')} ajuda="O motorista pode aceitar direto por esse valor ou mandar proposta.">
+            <input id="valor" inputMode="decimal" className="campo__entrada campo__entrada--numero publicar__valor" value={r.valor}
+              onChange={(e) => muda('valor')(e.target.value)} placeholder="4.850"
+              aria-invalid={erro('valor', 'valorCoerente') ? true : undefined}
+              aria-describedby={erro('valor', 'valorCoerente') ? 'valor-erro' : 'valor-ajuda'} />
+          </Campo>
+          <Adiantamento rotulo="Quanto o motorista recebe na saída" percentual={r.adiantamento} mudar={muda('adiantamento')}
+            ajuda="Vale para quem aceita direto, e o motorista vê antes de aceitar. Na proposta ele pode pedir outra divisão." />
+        </>
       )}
     </fieldset>
   )

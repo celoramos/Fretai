@@ -106,6 +106,8 @@ export interface Frete {
   domingo: boolean
   distanciaKm: number | null
   distanciaEstimada: boolean | null
+  /** Quanto sai na partida para quem aceita o anúncio, em %. Quem negocia combina o seu na proposta. */
+  adiantamentoAnunciado: number
   valorAcordado: number | null
   adiantamentoPercentual: number | null
   prazoEntrega: string | null
@@ -371,6 +373,7 @@ export interface PublicarFrete {
   /** null quando valorACombinar: um dos dois, nunca ambos. */
   valor: number | null
   valorACombinar: boolean
+  adiantamentoPercentual: number
   dataColeta: string
   veiculosAceitos: string[]
   carroceriasAceitas: string[]

@@ -42,6 +42,7 @@ public class PublicacaoFreteService {
         Frete frete = Frete.publicar(empresa,
                 preparacao.montarEndereco(request.coleta()), preparacao.montarEndereco(request.entrega()),
                 request.carga(), request.valor(), request.dataColeta(), request.requisitos(), Autor.de(quem));
+        frete.definirAdiantamento(request.adiantamento());
         frete.definirExigenciaDeRosto(request.exigirRostoNaSaida());
         preparacao.completar(frete, request.dataColeta());
         Frete salvo = freteRepository.save(frete);
@@ -57,6 +58,7 @@ public class PublicacaoFreteService {
 
         frete.revisar(preparacao.montarEndereco(request.coleta()), preparacao.montarEndereco(request.entrega()),
                 request.carga(), request.valor(), request.dataColeta(), request.requisitos());
+        frete.definirAdiantamento(request.adiantamento());
         frete.definirExigenciaDeRosto(request.exigirRostoNaSaida());
         preparacao.completar(frete, request.dataColeta());
         return FreteResponse.de(freteRepository.saveAndFlush(frete));

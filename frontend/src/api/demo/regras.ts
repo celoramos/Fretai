@@ -120,6 +120,8 @@ export function previaDoFrete(q: URLSearchParams) {
   }
 }
 
+const ouZero = (v: unknown) => Number(v ?? 0)
+
 export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
   const coleta = ponta(b.coleta as Record<string, unknown>, anterior?.coleta)
   const entrega = ponta(b.entrega as Record<string, unknown>, anterior?.entrega)
@@ -134,7 +136,7 @@ export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
   return {
     coleta, entrega, dataColeta: String(b.dataColeta),
     descricaoCarga: String(b.descricaoCarga), especieCarga: String(b.especieCarga), tipoCargaAntt: String(b.tipoCargaAntt), pesoKg: Number(b.pesoKg),
-    valor, ...noDia, valorACombinar: Boolean(b.valorACombinar), veiculosAceitos: tipos,
+    valor, ...noDia, valorACombinar: Boolean(b.valorACombinar), adiantamentoAnunciado: ouZero(b.adiantamentoPercentual), veiculosAceitos: tipos,
     carroceriasAceitas: (b.carroceriasAceitas as string[] | undefined) ?? [], exigeRastreador: Boolean(b.exigeRastreador), complemento: Boolean(b.complemento),
     exigirRostoNaSaida: Boolean(b.exigirRostoNaSaida),
     feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo, distanciaKm, distanciaEstimada: mesmaRota ? anterior.distanciaEstimada : true,

@@ -201,6 +201,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       if (token === 'demo-motorista' && !rostoConferido(M1)) return rostoNecessario()
       const recusa = naoLeva(f, b.veiculoId)
       if (recusa) return recusa
+      if (f.cliente && Number(b.adiantamentoPercentual ?? 0) > 0) return problema(422, 'Não dá para fazer isso agora', 'Em frete de pessoa física o valor inteiro sai depois da entrega.')
       const nova = proposta({ id: `p${propostas.length + 1}`, freteId: f.id, motoristaId: M1, veiculoId: String(b.veiculoId ?? 'v1'), valor: Number(b.valor), adiant: Number(b.adiantamentoPercentual ?? 0), quando: 0 })
       propostas.push(nova)
       if (f.status === 'PUBLICADO') { registrar(f.id, f.status, 'PROPOSTA_ENVIADA', 'MOTORISTA'); f.status = 'PROPOSTA_ENVIADA' }
@@ -218,7 +219,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       encerrarPropostas(f.id)
       const v = veiculos.find((x) => x.id === b.veiculoId) ?? veiculos[0]
       Object.assign(f, {
-        status: 'ACEITO', aceitoEm: iso(0), valorAcordado: f.valorTotal, veiculo: resumoVeiculo(v.id),
+        status: 'ACEITO', aceitoEm: iso(0), valorAcordado: f.valorTotal, adiantamentoPercentual: f.adiantamentoAnunciado, veiculo: resumoVeiculo(v.id),
         motorista: { id: M1, nome: perfisMotorista[M1].nome, tipoVeiculo: v.categoria, placa: v.placa },
       })
       return json(f)

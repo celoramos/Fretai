@@ -978,10 +978,10 @@ ol.legal__itens { list-style: decimal; }
 .frete-m__par { display: flex; gap: var(--esp-2); }
 .frete-m__par > .botao { flex: 1 1 auto; padding-inline: var(--esp-3); }
 /* Seis opções numa linha só do celular: a pílula perde o recuo, o alvo continua com 48px de altura. */
-.frete-m__adiantamento { min-width: 0; margin: 0; padding: 0; border: 0; }
-.frete-m__adiantamento legend { padding: 0; }
-.frete-m__partes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--esp-1); padding-top: var(--esp-1); }
-.frete-m__partes .escolha { justify-content: center; padding: 0; font-variant-numeric: tabular-nums; }
+.adiantamento { min-width: 0; margin: 0; padding: 0; border: 0; }
+.adiantamento legend { padding: 0; }
+.adiantamento__partes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--esp-1); padding-top: var(--esp-1); }
+.adiantamento__partes .escolha { justify-content: center; padding: 0; font-variant-numeric: tabular-nums; }
 .frete-m__estado { display: flex; align-items: center; gap: var(--esp-2); font-weight: var(--peso-forte); }
 .frete-m__estado--garantido { color: var(--cor-garantido); }
 .frete-m__estado--alerta { display: block; color: var(--cor-alerta); }

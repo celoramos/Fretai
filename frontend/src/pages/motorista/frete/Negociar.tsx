@@ -4,17 +4,16 @@ import { api, comoProblema } from '../../../api/cliente'
 import type { Frete, Proposta, Veiculo } from '../../../api/tipos'
 import { useRecurso } from '../../../api/useRecurso'
 import { exigenciaDoFrete, veiculoQueLeva } from '../../../compatibilidade'
+import { Adiantamento } from '../../../components/Adiantamento'
 import { FecharFolha, Folha } from '../../../components/Folha'
 import { Aviso } from '../../../components/ui'
 import { contratante, maiuscula, porKm, reais } from '../../../formato'
-import { lerProposta, propostaInicial } from '../../../negociacao'
+import { adiantamentoInicial, lerProposta, partesDoValor, propostaInicial } from '../../../negociacao'
 import { ehIdentidadeNecessaria } from '../../../rosto'
 import { useSessao } from '../../../sessao'
 import { Falha, Painel } from './Acoes'
 
 const brl = (v: number) => `R$ ${reais(v)}`
-/** O adiantamento em um toque: do comum no frete de lotação (70 e 80) ao de quem está começando com a empresa. */
-const ADIANTAMENTOS = [0, 30, 40, 50, 70, 80]
 
 /** A proposta enviada fica onde estavam os botões de negociar, com retirar. */
 export function MinhaProposta({ proposta, frete, aoMudar }: { proposta: Proposta; frete: Frete; aoMudar: () => void }) {
@@ -62,7 +61,7 @@ export function Negociar({ frete, aoMudar }: { frete: Frete; aoMudar: () => void
   const [propondo, setPropondo] = useState(false)
   const valor = frete.valorTotal ?? frete.valor
   const [proposto, setProposto] = useState(propostaInicial(valor))
-  const [adiantamento, setAdiantamento] = useState(40)
+  const [adiantamento, setAdiantamento] = useState(adiantamentoInicial(frete))
   const [enviando, setEnviando] = useState<'aceite' | 'proposta' | null>(null)
   const travado = useRef(false)
   const [falha, setFalha] = useState<string | null>(null)
@@ -123,6 +122,7 @@ function FormularioDaProposta({ frete, placa, proposto, setProposto, numero, val
   adiantamento: number; setAdiantamento: (v: number) => void; falha: string | null; semRosto: boolean
   enviando: Enviando; enviar: (e: FormEvent) => Promise<void>; fechar: () => void
 }) {
+  const partes = partesDoValor(numero, adiantamento)
   return (
     <form className="folha__form" onSubmit={enviar} noValidate>
       <header className="folha__topo">
@@ -134,7 +134,10 @@ function FormularioDaProposta({ frete, placa, proposto, setProposto, numero, val
         <input id="valor-proposta" inputMode="decimal" className="campo__entrada campo__entrada--numero" value={proposto} onChange={(e) => setProposto(e.target.value)} />
         <AjudaDoValor frete={frete} numero={numero} valido={valido} />
       </div>
-      {!frete.cliente && <Adiantamento adiantamento={adiantamento} setAdiantamento={setAdiantamento} numero={numero} valido={valido} />}
+      {!frete.cliente && (
+        <Adiantamento rotulo="Quanto na saída" percentual={adiantamento} mudar={setAdiantamento}
+          ajuda={valido && <>R$&nbsp;{reais(partes.naSaida)} na saída e R$&nbsp;{reais(partes.naEntrega)} na entrega</>} />
+      )}
       {placa && <p className="campo__ajuda">Você vai com o <span className="placa-mono">{placa}</span>.</p>}
       {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
       <button type="submit" className="botao botao--primario botao--largo" disabled={!valido || enviando != null}>{enviando === 'proposta' ? 'Enviando…' : 'Enviar proposta'}</button>
@@ -153,27 +156,6 @@ function AjudaDoValor({ frete, numero, valido }: { frete: Frete; numero: number;
   )
 }
 
-function Adiantamento({ adiantamento, setAdiantamento, numero, valido }: { adiantamento: number; setAdiantamento: (v: number) => void; numero: number; valido: boolean }) {
-  return (
-    <fieldset className="campo frete-m__adiantamento">
-      <legend className="campo__rotulo">Quanto na saída</legend>
-      <div className="frete-m__partes">
-        {ADIANTAMENTOS.map((v) => (
-          <label key={v} className="escolha">
-            <input type="radio" name="adiantamento" className="escolha__caixa" value={v} checked={v === adiantamento} onChange={() => setAdiantamento(v)} />
-            {v}%
-          </label>
-        ))}
-      </div>
-      {valido && (
-        <p className="campo__ajuda campo__ajuda--numeros" aria-live="polite">
-          R$&nbsp;{reais((numero * adiantamento) / 100)} na saída e R$&nbsp;{reais(numero - (numero * adiantamento) / 100)} na entrega
-        </p>
-      )}
-    </fieldset>
-  )
-}
-
 function AceitarOuPropor({ frete, valor, falha, semRosto, semLista, placa, enviando, aceitar, propor }: {
   frete: Frete; valor: number | null; falha: string | null; semRosto: boolean; semLista: boolean; placa: string | null
   enviando: Enviando; aceitar: () => void; propor: () => void
@@ -182,7 +164,7 @@ function AceitarOuPropor({ frete, valor, falha, semRosto, semLista, placa, envia
     return <Painel ajuda="Este frete é a combinar: diga por quanto você faz."><button type="button" className="botao botao--primario botao--largo" aria-haspopup="dialog" onClick={propor}>Propor um valor</button></Painel>
   }
   return (
-    <Painel ajuda={!falha && <>Aceitar fecha na hora{placa && <>, com o <span className="placa-mono">{placa}</span></>}. Você só sai depois que o Pix cair.</>}>
+    <Painel ajuda={!falha && <>Aceitar fecha na hora{placa && <>, com o <span className="placa-mono">{placa}</span></>}{frete.adiantamentoAnunciado > 0 && `${placa ? ' e' : ', com'} ${frete.adiantamentoAnunciado}% na saída`}. Você só sai depois que o Pix cair.</>}>
       {falha && <FalhaNegociacao texto={falha} semRosto={semRosto} />}
       <div className="frete-m__par">
         <button type="button" className="botao botao--primario" disabled={semLista || enviando != null} onClick={aceitar}>

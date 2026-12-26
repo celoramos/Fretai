@@ -57,6 +57,8 @@ import java.util.UUID;
 @Entity
 public class Frete {
 
+    private static final BigDecimal CEM = BigDecimal.valueOf(100);
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -191,6 +193,10 @@ public class Frete {
 
     @Column(length = 500)
     private String motivoCancelamento;
+
+    /** O adiantamento de quem aceita o valor do anúncio. Quem negocia combina o seu na proposta. */
+    @Column(nullable = false, precision = 5, scale = 2)
+    private BigDecimal adiantamentoAnunciado = BigDecimal.ZERO;
 
     /** Condições da proposta aceita: é sobre isto que o pagamento é calculado. */
     @Column(precision = 12, scale = 2)
@@ -447,6 +453,26 @@ public class Frete {
         this.exigirRostoNaSaida = exigir;
     }
 
+    /** Quanto do valor sai na partida para quem aceita direto. Repetir o valor atual nunca é mudança. */
+    public void definirAdiantamento(BigDecimal percentual) {
+        if (percentual.compareTo(adiantamentoAnunciado) == 0) {
+            return;
+        }
+        exigirAdiantamentoValido(percentual);
+        exigirStatus(StatusFrete.PUBLICADO, "O adiantamento do anúncio não muda depois da primeira proposta.");
+        this.adiantamentoAnunciado = percentual;
+    }
+
+    /** Pessoa física paga sabendo que o valor fica guardado até a entrega: nada sai antes. */
+    void exigirAdiantamentoValido(BigDecimal percentual) {
+        if (percentual == null || percentual.signum() < 0 || percentual.compareTo(CEM) > 0) {
+            throw new RegraNegocioException("O adiantamento deve estar entre 0% e 100%.");
+        }
+        if (cliente != null && percentual.signum() > 0) {
+            throw new RegraNegocioException("Em frete de pessoa física o valor inteiro sai depois da entrega.");
+        }
+    }
+
     // ---------- Transições de estado ----------
 
     /** Primeira proposta tira o frete de PUBLICADO; as seguintes não mudam o status. */
@@ -510,7 +536,7 @@ public class Frete {
         // Antes de mexer no status: se o motorista não serve, o frete fica como estava.
         exigirMotoristaApto(motorista, veiculo);
         receberProposta(autor);
-        Proposta proposta = new Proposta(this, motorista, veiculo, autor, valorTotal, BigDecimal.ZERO, null,
+        Proposta proposta = new Proposta(this, motorista, veiculo, autor, valorTotal, adiantamentoAnunciado, null,
                 "Aceite pelo valor anunciado.");
         aceitarProposta(proposta, null, autor);
         return proposta;
@@ -722,6 +748,7 @@ public class Frete {
     }
     public Instant getPagoEm() {return pagoEm;}
     public BigDecimal getValorAcordado() {return valorAcordado;}
+    public BigDecimal getAdiantamentoAnunciado() {return adiantamentoAnunciado;}
     public BigDecimal getAdiantamentoPercentual() {return adiantamentoPercentual;}
     public LocalDate getPrazoEntrega() {return prazoEntrega;}
     public BigDecimal getPisoMinimo() {return pisoMinimo;}

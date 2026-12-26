@@ -14,9 +14,11 @@ import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -53,6 +55,12 @@ public record PublicarFreteRequest(
 
         boolean valorACombinar,
 
+        /* Quanto sai na partida para quem aceita o valor do anúncio. Omitido = nada. */
+        @PositiveOrZero(message = "O adiantamento não pode ser negativo.")
+        @DecimalMax(value = "100", message = "O adiantamento não pode passar de 100%.")
+        @Digits(integer = 3, fraction = 2, message = "Adiantamento com no máximo 2 casas decimais.")
+        BigDecimal adiantamentoPercentual,
+
         @NotNull(message = "A data da coleta é obrigatória.")
         @FutureOrPresent(message = "A data da coleta não pode estar no passado.")
         LocalDate dataColeta,
@@ -68,6 +76,10 @@ public record PublicarFreteRequest(
     @AssertTrue(message = "Informe o valor ou marque como \"a combinar\" (um dos dois, nunca ambos).")
     public boolean isValorCoerente() {
         return valorACombinar == (valor == null);
+    }
+
+    public BigDecimal adiantamento() {
+        return Objects.requireNonNullElse(adiantamentoPercentual, BigDecimal.ZERO);
     }
 
     public DadosCarga carga() {
