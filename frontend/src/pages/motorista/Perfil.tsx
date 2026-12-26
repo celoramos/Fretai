@@ -8,6 +8,7 @@ import { Avatar } from '../../components/Avatar'
 import { BotaoGoogle } from '../../components/BotaoGoogle'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { ConferirRosto } from '../../components/ConferirRosto'
+import { FecharConta } from '../../components/FecharConta'
 import { BotaoTema } from '../../components/Layouts'
 import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
 import { telefone as comMascara } from '../../formato'
@@ -67,6 +68,7 @@ export function Perfil() {
         <ConferirRosto motoristaId={motorista.id} />
         <Habilitacao motorista={motorista} aoMudar={recarregar} />
         <Cofre motoristaId={motorista.id} />
+        <Bloco id="t-fechar" titulo="Fechar a conta"><FecharConta /></Bloco>
       </div>
 
       <button type="button" className="botao botao--secundario botao--largo perfil-m__sair" onClick={async () => { await sair(); navegar('/entrar') }}>Sair</button>

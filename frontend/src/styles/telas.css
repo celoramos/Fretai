@@ -1098,10 +1098,11 @@ ol.legal__itens { list-style: decimal; }
 .perfil-m__novo { padding: var(--esp-3); border-radius: var(--raio-controle); border: var(--borda) dashed var(--cor-borda-campo); }
 .perfil-m__ok { color: var(--cor-garantido); font-weight: var(--peso-forte); }
 .perfil-m__pendente { color: var(--cor-alerta); font-weight: var(--peso-forte); }
-.perfil-m__sair { color: var(--cor-perigo); }
+.perfil-m__sair, .fechar-conta__botao { color: var(--cor-perigo); }
+.fechar-conta__botao { justify-self: start; }
 .perfil-m .cabecalho-pagina .botao--icone { margin-left: auto; }
-/* Dados do cliente: um bloco só, então a linha que separa um bloco do seguinte não tem o que separar. */
-.dados-c .perfil-m__bloco { padding-bottom: 0; border-bottom: 0; }
+/* Dados do cliente: depois do último bloco, a linha que separa um do seguinte não tem o que separar. */
+.dados-c .perfil-m__bloco:last-child { padding-bottom: 0; border-bottom: 0; }
 .dados-c__email { overflow-wrap: anywhere; }
 @media (min-width: 900px) {
   .perfil-m { gap: var(--esp-6); }
@@ -1112,7 +1113,7 @@ ol.legal__itens { list-style: decimal; }
   /* Dados do cliente: um formulário só, na largura de leitura que a entrega e a conta da empresa já usam.
      O bloco volta a ter o respiro de cartão que a regra de celular acima tirou. */
   .dados-c { max-width: var(--largura-pagamento); }
-  .dados-c .perfil-m__bloco { padding-bottom: var(--esp-6); }
+  .dados-c .perfil-m__bloco:last-child { padding-bottom: var(--esp-6); }
 }
 
 /* ---------- registrar entrega (Motorista-Entrega) ---------- */

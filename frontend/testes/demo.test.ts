@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { verificarData } from '../src/api/demo/calendario.ts'
 import { documentos } from '../src/api/demo/cadastros.ts'
-import { calcular, montarFrete, pedir } from '../src/api/demo/regras.ts'
+import { calcular, montarFrete, pedir, pendenciaDaConta } from '../src/api/demo/regras.ts'
 import { cobrancasEstadia, data, frete, fretes, M1, perfisMotorista } from '../src/api/demo/semente.ts'
 import { estadiaDevida } from '../src/cobrancaDaEstadia.ts'
 
@@ -63,6 +63,16 @@ describe('os dados da demonstração', () => {
       const folga = Date.parse(f.concluidoEm ?? '') - Date.parse(f.estadia?.entrega?.saida ?? '')
       assert.ok(Math.abs(folga) < 60_000, `${f.id}: a entrega fecha a conta`)
     }
+  })
+
+  it('a conta só fecha sem frete em aberto, e o aviso diz qual é', () => {
+    const daCliente = fretes.filter((f) => f.cliente)
+    const antes = daCliente.map((f) => f.status)
+    assert.match(pendenciaDaConta('CLIENTE') ?? '', /^Você tem um frete em aberto, .+ → .+\. Espere terminar ou cancele, e aí feche a conta\.$/)
+    daCliente.forEach((f) => { f.status = f.status === 'PUBLICADO' ? 'CANCELADO' : 'PAGO' })
+    assert.equal(pendenciaDaConta('CLIENTE'), null)
+    assert.ok(pendenciaDaConta('EMPRESA'), 'os fretes de um não prendem o outro')
+    daCliente.forEach((f, i) => { f.status = antes[i] })
   })
 
   it('documento que o perfil diz conferido existe, conferido e dentro da validade', () => {

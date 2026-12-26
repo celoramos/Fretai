@@ -1,7 +1,7 @@
-/** CEP e a própria conta: quem sou eu e confirmar o e-mail. As primeiras rotas depois do login. */
+/** CEP e a própria conta: quem sou eu, confirmar o e-mail e fechar a conta. As primeiras rotas depois do login. */
 import { clienteDemo, motoristaDemo } from '../cadastros'
-import { contaLogada, papelDo } from '../contas'
-import { REGIOES } from '../regras'
+import { apagarConta, contaLogada, CREDENCIAL_GOOGLE_DEMO, papelDo } from '../contas'
+import { pendenciaDaConta, REGIOES } from '../regras'
 import { json, problema } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
 import { E1, M1, U_ADMIN, U_CLIENTE, U_EMPRESA } from '../semente'
@@ -20,6 +20,22 @@ export const rotasDaConta: Rota<Autenticado>[] = [
     responder: ({ token }) => (contaLogada(papelDo(token))?.conta.faltaConfirmar
       ? new Response(null, { status: 204 })
       : problema(409, 'Não dá para fazer isso agora', 'O seu e-mail já está confirmado.')),
+  },
+  {
+    metodo: 'POST', caminho: '/api/conta/encerramento',
+    responder: ({ b, token }) => {
+      const papel = papelDo(token)
+      const logada = contaLogada(papel)
+      if (!logada) return problema(404, 'Não encontrado', 'Conta não encontrada.')
+      const { senha } = logada.conta
+      if (senha === null ? b.credencialGoogle !== CREDENCIAL_GOOGLE_DEMO : b.senhaAtual !== senha) {
+        return problema(422, 'Não deu para continuar', senha === null ? 'Confirme com a conta Google que você usa para entrar.' : 'A senha não confere.')
+      }
+      const pendencia = pendenciaDaConta(papel)
+      if (pendencia) return problema(422, 'Conta com pendência', pendencia)
+      apagarConta(logada.email)
+      return new Response(null, { status: 204 })
+    },
   },
   {
     metodo: 'GET', caminho: (p) => p.startsWith('/api/enderecos/cep/'),

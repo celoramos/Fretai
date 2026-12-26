@@ -39,9 +39,10 @@ function errosDoLogin(problema: Problema | null) {
 export function Entrar() {
   const computador = useComputador()
   useTitulo('Entrar')
-  const { conta, entrar, entrarComGoogle } = useSessao()
+  const { conta, entrar, entrarComGoogle, avisoDaSaida } = useSessao()
   const navegar = useNavigate()
   const { state } = useLocation() as { state: { aviso?: string } | null }
+  const aviso = state?.aviso ?? avisoDaSaida
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -121,7 +122,7 @@ export function Entrar() {
               <h1 className="entrar__h1">Entrar</h1>
               <p className="entrar__sub">Peça um frete ou pegue o próximo, com o pagamento garantido.</p>
             </div>
-            {state?.aviso && <Aviso tom="garantido" titulo={state.aviso} />}
+            {aviso && <Aviso tom="garantido" titulo={aviso} />}
 
             <CampoEmail refCampo={campoEmail} email={email} erro={erroEmail} mudar={(v) => { setEmail(v); setLink('parado') }} />
 

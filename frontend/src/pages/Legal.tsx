@@ -125,7 +125,7 @@ export function Privacidade() {
               Para as empresas saberem que quem dirige é o dono da conta: no cadastro e, nos fretes que pedirem, na saída da carga.
               No cadastro, um administrador do Fretaí vê a CNH e a selfie para conferir se as duas são suas, e a selfie é
               apagada assim que ele decide. Ficam o resultado, a nota da comparação, a data e um desenho do seu rosto,
-              cifrado, usado só para conferir de novo na saída. A selfie da saída não fica guardada. Quando você desativa a conta, o desenho do rosto e a selfie são apagados. A comparação
+              cifrado, usado só para conferir de novo na saída. A selfie da saída não fica guardada. Quando você fecha a conta, o desenho do rosto e a selfie são apagados. A comparação
               roda no próprio Fretaí: a foto não vai para outra empresa. Base: prevenção à fraude na identificação
               (LGPD, art. 11, II, "g").
             </dd>
@@ -255,7 +255,9 @@ export function Termos() {
 
       <section>
         <h2>Fechar a conta</h2>
-        <Lacuna>como pedir o fechamento da conta e o que acontece com fretes e pagamentos em andamento.</Lacuna>
+        <p>Você fecha a sua conta no app, na tela com os seus dados, confirmando com a senha ou com a conta Google.</p>
+        <p>Com frete em aberto, estadia por pagar ou Pix a caminho, a conta ainda não fecha: o app diz o que falta. Terminou, pode fechar.</p>
+        <p>Conta fechada sai de todos os aparelhos e não reabre pelo app. O histórico de fretes e pagamentos fica guardado, porque o outro lado também precisa dele. O cadastro do rosto do motorista é apagado.</p>
       </section>
 
       <section>

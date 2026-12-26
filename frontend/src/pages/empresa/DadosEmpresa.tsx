@@ -4,6 +4,7 @@ import type { Empresa, PerfilEmpresa, Problema } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { Reputacao } from '../../components/CardFrete'
 import { CadastroEmAnalise } from '../../components/CadastroEmAnalise'
+import { FecharConta } from '../../components/FecharConta'
 import { SairSemSalvar } from '../../components/SairSemSalvar'
 import { Aviso, Campo, Cartao, ErroCarga, Esqueleto } from '../../components/ui'
 import { cnpj, mesAno, telefone, TIPO_EMPRESA } from '../../formato'
@@ -56,6 +57,8 @@ export function DadosEmpresa() {
         </dl>
         <p className="campo__ajuda">Razão social e CNPJ vêm da Receita Federal e não mudam por aqui.</p>
       </Cartao>
+
+      <Cartao id="titulo-fechar" titulo="Fechar a conta"><FecharConta /></Cartao>
     </div>
   )
 }

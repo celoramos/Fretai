@@ -230,6 +230,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | POST | `/api/auth/senha/nova` | público; troca a senha com o token do link, que também confirma o e-mail |
 | POST | `/api/auth/email/link` | manda de novo o link que confirma o e-mail de quem está logado (vale 2 dias; 5 pedidos por conta na janela do limite) |
 | POST | `/api/auth/email/confirmacao` | público; confirma o e-mail com o token do link |
+| POST | `/api/conta/encerramento` | fecha a própria conta, com a senha ou o Google; 422 com o motivo se há frete, estadia ou Pix em aberto |
 | GET | `/api/enderecos/cep/{cep}` | bairro, cidade e UF do CEP, para o formulário mostrar antes de enviar |
 
 **Cadastros**
@@ -404,7 +405,7 @@ A saída mostra a resposta do Asaas onde a documentação não é clara. Os webh
 - Entidades não são devolvidas pela API: a resposta sempre passa por um DTO, e nenhum DTO de resposta tem senha, CPF ou chave Pix.
 - Telefone e e-mail de uma pessoa só saem para ela mesma e para o administrador. O outro lado do frete recebe o telefone por `/api/fretes/{id}/contato`, depois do aceite.
 - CPF, CNPJ, telefone e placa são guardados sem máscara.
-- Excluir pela API desativa; o histórico continua.
+- Excluir pela API desativa; o histórico continua. Fechar a própria conta também: ela não entra mais, e só o cadastro do rosto é apagado.
 
 ## Pendente
 

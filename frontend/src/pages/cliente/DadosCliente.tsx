@@ -5,6 +5,7 @@ import type { Cliente, Problema } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
 import { Avatar } from '../../components/Avatar'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
+import { FecharConta } from '../../components/FecharConta'
 import { BotaoTema } from '../../components/Layouts'
 import { SairSemSalvar } from '../../components/SairSemSalvar'
 import { Aviso, Campo, ErroCarga, Esqueleto } from '../../components/ui'
@@ -52,6 +53,10 @@ export function DadosCliente() {
         </span>
       </section>
       <Contato cliente={cliente} aoSalvar={setSalvo} />
+      <section className="perfil-m__bloco" aria-labelledby="t-fechar">
+        <h2 id="t-fechar">Fechar a conta</h2>
+        <FecharConta />
+      </section>
     </div>
   )
 }

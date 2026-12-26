@@ -9,7 +9,9 @@ interface Sessao {
   conta: Conta | null
   entrar: (email: string, senha: string) => Promise<Conta>
   entrarComGoogle: (credencial: string) => Promise<Conta>
-  sair: () => Promise<void>
+  /** O aviso aparece na tela de entrar, para onde a saída leva. */
+  sair: (aviso?: string) => Promise<void>
+  avisoDaSaida: string | null
   tema: Tema
   alternarTema: () => void
 }
@@ -22,6 +24,7 @@ const temaPadrao = (c: Conta | null): Tema => (c?.papel === 'MOTORISTA' ? 'escur
 
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [conta, setConta] = useState<Conta | null>(lerConta)
+  const [avisoDaSaida, setAvisoDaSaida] = useState<string | null>(null)
   const [escolhaTema, setEscolhaTema] = useState<Tema | null>(() => localStorage.getItem(CHAVE_TEMA) as Tema | null)
   const tema = escolhaTema ?? temaPadrao(conta)
 
@@ -54,9 +57,10 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     return nova
   }, [])
 
-  const sair = useCallback(async () => {
+  const sair = useCallback(async (aviso?: string) => {
     void apagarRascunhos()
     await sairApi()
+    setAvisoDaSaida(aviso ?? null)
     setConta(null)
   }, [])
 
@@ -66,7 +70,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     setEscolhaTema(proximo)
   }, [tema])
 
-  return <Contexto.Provider value={{ conta, entrar, entrarComGoogle, sair, tema, alternarTema }}>{children}</Contexto.Provider>
+  return <Contexto.Provider value={{ conta, entrar, entrarComGoogle, sair, avisoDaSaida, tema, alternarTema }}>{children}</Contexto.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

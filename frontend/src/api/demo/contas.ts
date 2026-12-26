@@ -33,6 +33,14 @@ export function guardarConta(email: string, conta: ContaDemo) {
   const novas = JSON.parse(localStorage.getItem(CHAVE_CONTAS) ?? '{}') as Record<string, ContaDemo>
   localStorage.setItem(CHAVE_CONTAS, JSON.stringify({ ...novas, [email]: conta }))
 }
+/** A conta fechada sai daqui. As quatro de exemplo voltam ao recarregar a página, como o resto da demonstração. */
+export function apagarConta(email: string) {
+  Reflect.deleteProperty(contas, email)
+  const novas = JSON.parse(localStorage.getItem(CHAVE_CONTAS) ?? '{}') as Record<string, ContaDemo>
+  Reflect.deleteProperty(novas, email)
+  localStorage.setItem(CHAVE_CONTAS, JSON.stringify(novas))
+}
+
 /** O token só diz o papel; quem entrou por último diz qual das contas dele é, para a senha e o e-mail a confirmar. */
 const CHAVE_LOGADO = 'fretai.demo.logado'
 export const gravarLogado = (email: string) => localStorage.setItem(CHAVE_LOGADO, email)
