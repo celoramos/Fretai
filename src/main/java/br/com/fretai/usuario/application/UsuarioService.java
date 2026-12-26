@@ -19,6 +19,7 @@ import br.com.fretai.usuario.application.dto.ClienteResponse;
 import br.com.fretai.usuario.application.dto.MotoristaResponse;
 import br.com.fretai.usuario.application.dto.PreferenciasMotoristaRequest;
 import br.com.fretai.usuario.application.dto.RegulatorioMotoristaRequest;
+import br.com.fretai.usuario.domain.ChavePixTrocada;
 import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.ClienteRepository;
 import br.com.fretai.usuario.domain.Motorista;
@@ -171,7 +172,11 @@ public class UsuarioService {
         Motorista motorista = carregarMotorista(motoristaId);
         // A prova é do dono da conta: nem uma sessão roubada nem um administrador mudam para onde vai o Pix.
         confirmador.confirmar(motoristaId, request.senhaAtual(), request.credencialGoogle());
+        String anterior = motorista.getChavePix();
         motorista.definirChavePix(request.chavePix());
+        if (!motorista.getChavePix().equals(anterior)) {
+            eventos.publishEvent(new ChavePixTrocada(motoristaId));
+        }
         return MotoristaResponse.de(motorista);
     }
 

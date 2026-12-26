@@ -71,6 +71,7 @@ fretai:
       ESTADIA_A_PAGAR: fretai_estadia_a_pagar           # template novo: {{1}} rota, {{2}} valor
       ESTADIA_PAGA: fretai_estadia_paga                 # template novo: {{1}} valor, {{2}} rota
       PIX_NAO_CHEGOU: fretai_pix_nao_chegou             # template novo: {{1}} valor, {{2}} rota
+      CHAVE_PIX_TROCADA: fretai_chave_pix_trocada       # template novo: sem parâmetros
       PIX_PARADO: fretai_pix_parado                     # template novo: {{1}} valor, {{2}} rota
       ENTREGA_REGISTRADA: fretai_entrega
       ENTREGA_CONTESTADA: fretai_entrega_contestada     # template novo: {{1}} rota

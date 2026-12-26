@@ -38,6 +38,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -160,7 +161,26 @@ class AvisosDoFreteIntegrationTest {
         assertThat(avisos(TipoNotificacao.MOTORISTA_ACEITOU)).isEmpty();
     }
 
+    @Test
+    @DisplayName("Chave Pix nova: o motorista é avisado, sem a chave na mensagem; repetir a mesma não avisa")
+    void trocaDaChavePixAvisaOMotorista() throws Exception {
+        trocarChave("beto@pix.com");
+        assertThat(avisos(TipoNotificacao.CHAVE_PIX_TROCADA))
+                .containsExactly(new Aviso(TEL_2, TipoNotificacao.CHAVE_PIX_TROCADA, List.of()));
+
+        clearInvocations(notificador);
+        trocarChave("beto@pix.com");
+        assertThat(avisos(TipoNotificacao.CHAVE_PIX_TROCADA)).isEmpty();
+    }
+
     // ---------- auxiliares ----------
+
+    private void trocarChave(String chave) throws Exception {
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", m2.id()).with(m2.login())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chavePix\": \"%s\", \"senhaAtual\": \"senhaForte1\"}".formatted(chave)))
+                .andExpect(status().isOk());
+    }
 
     private List<Aviso> avisos(TipoNotificacao tipo) {
         ArgumentCaptor<Notificador.Mensagem> mensagens = ArgumentCaptor.forClass(Notificador.Mensagem.class);

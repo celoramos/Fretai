@@ -20,6 +20,8 @@ public enum TipoNotificacao {
     ESTADIA_PAGA,
     /** Para o motorista: conferir a chave Pix. */
     PIX_NAO_CHEGOU,
+    /** Para o motorista: passou a receber em outra chave; se não foi ele, dá tempo de agir. */
+    CHAVE_PIX_TROCADA,
     /** Para o suporte: há um Pix parado na fila do painel. */
     PIX_PARADO,
     ENTREGA_REGISTRADA,
