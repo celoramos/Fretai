@@ -18,12 +18,12 @@ final class RespostaErroSeguranca {
     }
 
     static AuthenticationEntryPoint naoAutenticado() {
-        return (request, response, e) -> escrever(response, HttpStatus.UNAUTHORIZED, "Não autenticado",
-                "Envie um access token válido no cabeçalho Authorization: Bearer <token>.");
+        return (request, response, e) -> escrever(response, HttpStatus.UNAUTHORIZED, "Entre na sua conta",
+                "Sua sessão terminou. Entre de novo para continuar.");
     }
 
     static AccessDeniedHandler acessoNegado() {
-        return (request, response, e) -> escrever(response, HttpStatus.FORBIDDEN, "Acesso negado",
+        return (request, response, e) -> escrever(response, HttpStatus.FORBIDDEN, "Você não tem acesso a isso",
                 "Seu usuário não tem permissão para este recurso.");
     }
 

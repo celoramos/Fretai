@@ -30,7 +30,7 @@ export async function responderDemo(metodo: string, caminho: string, corpo: unkn
 
   const publica = despachar([...rotasPublicas, rotaDeConferencia], c)
   if (publica) return publica
-  if (!token) return problema(401, 'Não autenticado', 'Faça login de novo.')
+  if (!token) return problema(401, 'Entre na sua conta', 'Faça login de novo.')
 
   return despachar(rotasAutenticadas, { ...c, token }) ?? problema(404, 'Fora da demonstração', `O modo demo não cobre ${metodo} ${p}.`)
 }

@@ -81,7 +81,7 @@ class SegurancaIntegrationTest {
         mvc.perform(get("/api/fretes"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
-                .andExpect(jsonPath("$.title").value("Não autenticado"));
+                .andExpect(jsonPath("$.title").value("Entre na sua conta"));
         mvc.perform(get("/api/fretes").header(HttpHeaders.AUTHORIZATION, "Bearer token-forjado"))
                 .andExpect(status().isUnauthorized());
 
@@ -235,7 +235,7 @@ class SegurancaIntegrationTest {
 
         mvc.perform(put("/api/fretes/{id}", freteDeA).with(b).contentType(MediaType.APPLICATION_JSON).content(FRETE))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.title").value("Acesso negado"));
+                .andExpect(jsonPath("$.title").value("Você não tem acesso a isso"));
         mvc.perform(post("/api/fretes/empresa/{id}", empresaA).with(b)
                         .contentType(MediaType.APPLICATION_JSON).content(FRETE))
                 .andExpect(status().isForbidden());

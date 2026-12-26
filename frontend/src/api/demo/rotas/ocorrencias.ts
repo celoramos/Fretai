@@ -19,13 +19,13 @@ function abrir({ b, token }: Autenticado, freteId: string): Response {
   const f = fretes.find((x) => x.id === freteId)
   const papel = PAPEL_DO_TOKEN[token]
   if (!f) return problema(404, 'Não encontrado', 'Frete não encontrado.')
-  if (!papel) return problema(403, 'Acesso negado', 'Só o motorista e quem contratou abrem ocorrência neste frete.')
+  if (!papel) return problema(403, 'Você não tem acesso a isso', 'Só o motorista e quem contratou abrem ocorrência neste frete.')
   const tipo = b.tipo as TipoOcorrencia
   const descricao = String(b.descricao ?? '').trim()
   const erros = errosDoPedido(tipo, descricao)
   if (erros) return invalido(erros)
-  if (!['ACEITO', 'EM_TRANSITO', 'ENTREGUE'].includes(f.status)) return problema(422, 'Regra de negócio', 'Ocorrência vale com o frete fechado, do aceite até o saldo sair.')
-  if (doFrete(f.id).some((o) => !o.resolvidaEm)) return problema(422, 'Regra de negócio', 'Já há uma ocorrência aberta neste frete; o suporte já está cuidando.')
+  if (!['ACEITO', 'EM_TRANSITO', 'ENTREGUE'].includes(f.status)) return problema(422, 'Não deu para continuar', 'Ocorrência vale com o frete fechado, do aceite até o saldo sair.')
+  if (doFrete(f.id).some((o) => !o.resolvidaEm)) return problema(422, 'Não deu para continuar', 'Já há uma ocorrência aberta neste frete; o suporte já está cuidando.')
   const nova: Ocorrencia = {
     id: crypto.randomUUID(), freteId: f.id, tipo, rotulo: ROTULOS[tipo], descricao, abertaPor: papel, abertaEm: new Date().toISOString(),
     latitude: typeof b.latitude === 'number' ? b.latitude : null, longitude: typeof b.longitude === 'number' ? b.longitude : null,
@@ -69,7 +69,7 @@ export const rotasDeOcorrencia: Rota<Autenticado>[] = [
       const resolucao = String(b.resolucao ?? '').trim()
       if (!o) return problema(404, 'Não encontrado', 'Ocorrência não encontrada.')
       if (!resolucao) return invalido({ resolucao: 'obrigatório' })
-      if (o.resolvidaEm) return problema(422, 'Regra de negócio', 'Esta ocorrência já foi resolvida.')
+      if (o.resolvidaEm) return problema(422, 'Não deu para continuar', 'Esta ocorrência já foi resolvida.')
       Object.assign(o, { resolvidaEm: new Date().toISOString(), resolucao })
       const f = fretes.find((x) => x.id === o.freteId)
       if (f) (eventos[f.id] ??= []).push({ ...ev(f.status, f.status, 'ADMIN', 0), observacao: `Ocorrência resolvida pelo suporte: ${resolucao}` })

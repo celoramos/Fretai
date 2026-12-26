@@ -45,4 +45,4 @@ export function tokensDe(papel: ContaDemo['papel']): Tokens {
   }
 }
 export const soAdmin = (token: string | undefined) =>
-  token === 'demo-admin' ? null : problema(403, 'Acesso negado', 'Só o administrador do Fretaí faz isso.')
+  token === 'demo-admin' ? null : problema(403, 'Você não tem acesso a isso', 'Só o administrador do Fretaí faz isso.')

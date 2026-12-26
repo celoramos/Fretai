@@ -85,7 +85,7 @@ async function lerProblema(resposta: Response): Promise<Problema> {
   try {
     const corpo = await resposta.json()
     return {
-      title: corpo.title ?? 'Erro', detail: corpo.detail ?? '', status: resposta.status, erros: corpo.erros,
+      title: corpo.title ?? 'Não deu certo', detail: corpo.detail ?? '', status: resposta.status, erros: corpo.erros,
       codigo: corpo.codigo, email: corpo.email, nome: corpo.nome,
     }
   } catch {

@@ -11,17 +11,17 @@ import { cobrancaDaEstadia, cobrancasEstadia, distanciaReta, E1, M1, U_CLIENTE, 
 
 function naoLeva(f: Frete, veiculoId: unknown) {
   const v = veiculos.find((x) => x.id === veiculoId) ?? veiculos.find((x) => x.motoristaId === M1)
-  if (!v) return problema(422, 'Regra de negócio', 'Cadastre um veículo no Perfil antes de negociar.')
+  if (!v) return problema(422, 'Não deu para continuar', 'Cadastre um veículo no Perfil antes de negociar.')
   const ordem = ['UTILITARIO', 'VAN', 'CAMINHAO']
   if (f.categoriaVeiculo && ordem.indexOf(v.categoria) < ordem.indexOf(f.categoriaVeiculo)) {
     const exigencia = { UTILITARIO: 'qualquer veículo', VAN: 'van, furgão ou caminhão', CAMINHAO: 'caminhão' }[f.categoriaVeiculo]
-    return problema(422, 'Regra de negócio', `Este frete precisa de ${exigencia}.`)
+    return problema(422, 'Não deu para continuar', `Este frete precisa de ${exigencia}.`)
   }
   const teto = { UTILITARIO: 700, VAN: 1500, CAMINHAO: null }[v.categoria]
   if (f.cliente && teto != null && f.pesoKg != null && f.pesoKg > teto) {
     const comArtigo = { UTILITARIO: 'Um utilitário', VAN: 'Uma van ou furgão', CAMINHAO: 'Um caminhão' }[v.categoria]
     const kg = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
-    return problema(422, 'Regra de negócio', `${comArtigo} leva até ${kg(teto)} kg, e esta carga tem ${kg(f.pesoKg)} kg.`)
+    return problema(422, 'Não deu para continuar', `${comArtigo} leva até ${kg(teto)} kg, e esta carga tem ${kg(f.pesoKg)} kg.`)
   }
   return null
 }
@@ -60,7 +60,7 @@ const rotasDoFrete: RotaDoFrete[] = [
   {
     metodo: 'PUT', sub: '',
     responder: (f, { b }) => {
-      if (f.status !== 'PUBLICADO') return problema(409, 'Operação não permitida no status atual', 'O frete só pode ser editado antes de receber propostas.')
+      if (f.status !== 'PUBLICADO') return problema(409, 'Não dá para fazer isso agora', 'O frete só pode ser editado antes de receber propostas.')
       const erros = errosDaPublicacao(b)
       if (Object.keys(erros).length) return invalido(erros)
       Object.assign(f, montarFrete(b, f))
@@ -88,7 +88,7 @@ const rotasDoFrete: RotaDoFrete[] = [
       const lado = token === 'demo-motorista' ? 'MOTORISTA' : 'CONTRATANTE'
       if (avaliacoes.some((a) => a.freteId === f.id && a.lado === lado)) return problema(409, 'Já avaliado', 'Este frete já foi avaliado por você.')
       const nota = Number(b.nota)
-      if (!(nota >= 1 && nota <= 5)) return json({ title: 'Dados inválidos', detail: 'A nota vai de 1 a 5.', status: 400, erros: { nota: 'A nota vai de 1 a 5.' } }, 400)
+      if (!(nota >= 1 && nota <= 5)) return json({ title: 'Confira os campos', detail: 'A nota vai de 1 a 5.', status: 400, erros: { nota: 'A nota vai de 1 a 5.' } }, 400)
       const nova = novaAvaliacao(f, lado, nota, b.comentario)
       avaliacoes.push(nova)
       return json(nova, 201)
@@ -98,7 +98,7 @@ const rotasDoFrete: RotaDoFrete[] = [
   {
     sub: '/documentos',
     responder: (f, { corpo, token }) => {
-      if (token !== 'demo-motorista') return problema(403, 'Acesso negado', 'Só motoristas enviam documentos.')
+      if (token !== 'demo-motorista') return problema(403, 'Você não tem acesso a isso', 'Só motoristas enviam documentos.')
       const dados = corpo as FormData
       const arquivo = dados.get('arquivo')
       if (!(arquivo instanceof Blob)) return problema(400, 'Sem arquivo', 'Envie PDF, PNG ou JPEG.')
@@ -149,12 +149,12 @@ const rotasDoFrete: RotaDoFrete[] = [
   {
     sub: '/fotos',
     responder: (f, { corpo, token }) => {
-      if (token !== 'demo-cliente' || f.cliente?.id !== U_CLIENTE) return problema(403, 'Acesso negado', 'Só quem pediu o frete envia fotos.')
-      if (f.status !== 'PUBLICADO' && f.status !== 'PROPOSTA_ENVIADA') return problema(422, 'Regra de negócio', 'As fotos entram antes de o frete fechar.')
+      if (token !== 'demo-cliente' || f.cliente?.id !== U_CLIENTE) return problema(403, 'Você não tem acesso a isso', 'Só quem pediu o frete envia fotos.')
+      if (f.status !== 'PUBLICADO' && f.status !== 'PROPOSTA_ENVIADA') return problema(422, 'Não deu para continuar', 'As fotos entram antes de o frete fechar.')
       const lista = (fotosCarga[f.id] ??= [])
-      if (lista.length >= 5) return problema(422, 'Regra de negócio', 'Até 5 fotos por pedido.')
+      if (lista.length >= 5) return problema(422, 'Não deu para continuar', 'Até 5 fotos por pedido.')
       const foto = (corpo as FormData).get('foto')
-      if (!(foto instanceof Blob) || !['image/jpeg', 'image/png'].includes(foto.type)) return problema(422, 'Regra de negócio', 'A foto da carga deve ser JPEG ou PNG.')
+      if (!(foto instanceof Blob) || !['image/jpeg', 'image/png'].includes(foto.type)) return problema(422, 'Não deu para continuar', 'A foto da carga deve ser JPEG ou PNG.')
       const nova = { id: `fc${Date.now()}`, url: URL.createObjectURL(foto) }
       lista.push(nova)
       return json(nova, 201)
@@ -164,9 +164,9 @@ const rotasDoFrete: RotaDoFrete[] = [
     metodo: 'GET', sub: '/contato',
     responder: (f, { token }) => {
       const { ehMotorista, ehContratante } = quemParticipa(f, token)
-      if (!ehMotorista && !ehContratante) return problema(403, 'Acesso negado', 'Só quem participa do frete vê o contato.')
-      if (f.status === 'PUBLICADO' || f.status === 'PROPOSTA_ENVIADA') return problema(422, 'Regra de negócio', 'O contato aparece depois que o frete fecha.')
-      if (f.status === 'PAGO' || f.status === 'CANCELADO') return problema(422, 'Regra de negócio', 'Este frete já terminou.')
+      if (!ehMotorista && !ehContratante) return problema(403, 'Você não tem acesso a isso', 'Só quem participa do frete vê o contato.')
+      if (f.status === 'PUBLICADO' || f.status === 'PROPOSTA_ENVIADA') return problema(422, 'Não deu para continuar', 'O contato aparece depois que o frete fecha.')
+      if (f.status === 'PAGO' || f.status === 'CANCELADO') return problema(422, 'Não deu para continuar', 'Este frete já terminou.')
       const contato = contatoDoOutroLado(f, ehContratante)
       return contato ? json(contato) : problema(404, 'Sem contato', 'Este frete ainda não tem com quem falar.')
     },
@@ -248,7 +248,7 @@ const rotasDoFrete: RotaDoFrete[] = [
         return problema(409, 'Transição inválida', 'Não é possível cancelar: o frete já saiu para entrega, foi concluído ou já está cancelado.')
       }
       const motivo = String(b.motivo ?? '').trim()
-      if (!motivo) return json({ title: 'Dados inválidos', detail: 'Informe o motivo do cancelamento.', status: 400, erros: { motivo: 'Informe o motivo do cancelamento.' } }, 400)
+      if (!motivo) return json({ title: 'Confira os campos', detail: 'Informe o motivo do cancelamento.', status: 400, erros: { motivo: 'Informe o motivo do cancelamento.' } }, 400)
       ;(eventos[f.id] ??= []).push({ ...ev(f.status, 'CANCELADO', token === 'demo-motorista' ? 'MOTORISTA' : token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA', 0), observacao: motivo })
       Object.assign(f, { status: 'CANCELADO', motivoCancelamento: motivo, concluidoEm: iso(0) })
       encerrarPropostas(f.id)
@@ -281,9 +281,9 @@ function entregar(f: Frete, contestacaoAte: string) {
 /** Confirma na terceira consulta, como o Pix do frete, e na seguinte já está com o motorista. */
 function pixDaEstadia(f: Frete, token: string): Response {
   const { ehMotorista, ehContratante } = quemParticipa(f, token)
-  if (!ehMotorista && !ehContratante) return problema(403, 'Acesso negado', 'Só quem participa do frete vê o pagamento da estadia.')
+  if (!ehMotorista && !ehContratante) return problema(403, 'Você não tem acesso a isso', 'Só quem participa do frete vê o pagamento da estadia.')
   const c = cobrancasEstadia.find((x) => x.freteId === f.id)
-  if (!c) return problema(404, 'Recurso não encontrado', 'A estadia deste frete ainda não tem cobrança.')
+  if (!c) return problema(404, 'Não encontramos isso', 'A estadia deste frete ainda não tem cobrança.')
   if (c.status === 'RETIDO') Object.assign(c, { status: 'LIBERADO', repassadoEm: iso(0) })
   if (c.status === 'PENDENTE' && (consultasPix[c.id] = (consultasPix[c.id] ?? 0) + 1) >= 3) {
     Object.assign(c, { status: 'RETIDO', pagoEm: iso(0), pixCopiaECola: null })
@@ -292,10 +292,10 @@ function pixDaEstadia(f: Frete, token: string): Response {
 }
 
 function gerarPixDaEstadia(f: Frete, token: string): Response {
-  if (!quemParticipa(f, token).ehContratante) return problema(403, 'Acesso negado', 'Só quem contratou o frete gera a cobrança da estadia.')
-  if (f.status !== 'ENTREGUE' && f.status !== 'PAGO') return problema(409, 'Operação não permitida no status atual', 'A estadia é cobrada depois da entrega, com o tempo parado já fechado.')
+  if (!quemParticipa(f, token).ehContratante) return problema(403, 'Você não tem acesso a isso', 'Só quem contratou o frete gera a cobrança da estadia.')
+  if (f.status !== 'ENTREGUE' && f.status !== 'PAGO') return problema(409, 'Não dá para fazer isso agora', 'A estadia é cobrada depois da entrega, com o tempo parado já fechado.')
   const devida = estadiaDevida(f)
-  if (devida <= 0) return problema(422, 'Regra de negócio', 'Este frete não tem estadia a pagar.')
+  if (devida <= 0) return problema(422, 'Não deu para continuar', 'Este frete não tem estadia a pagar.')
   if (cobrancasEstadia.some((x) => x.freteId === f.id)) return problema(409, 'Conflito', 'A estadia deste frete já tem uma cobrança.')
   const nova = { ...cobrancaDaEstadia(f.id, devida), pixCopiaECola: `00020126580014br.gov.bcb.pix0136demo-estadia-${f.id}5204000053039865406${devida.toFixed(2)}5802BR6304ABCD` }
   cobrancasEstadia.push(nova)
@@ -305,10 +305,10 @@ function gerarPixDaEstadia(f: Frete, token: string): Response {
 /** Estadia da demonstração: Lei 11.442/2007, R$ 2,50 por tonelada/hora depois de 5 h, pelo tamanho do veículo. */
 function marcarChegada(f: Frete): Response {
   const onde = f.status === 'ACEITO' ? 'coleta' : f.status === 'EM_TRANSITO' ? 'entrega' : null
-  if (!onde) return problema(422, 'Regra de negócio', 'A chegada vale com o frete aceito (na coleta) ou em trânsito (na entrega).')
+  if (!onde) return problema(422, 'Não deu para continuar', 'A chegada vale com o frete aceito (na coleta) ou em trânsito (na entrega).')
   const caminhao = f.motorista?.tipoVeiculo === 'CAMINHAO'
   const e = (f.estadia ??= { coleta: null, entrega: null, capacidadeKg: caminhao ? 30000 : 1500, baseCapacidade: caminhao ? 'VEICULO' : 'CATEGORIA', valorToneladaHora: 2.5, franquiaHoras: 5, total: 0 })
-  if (e[onde]) return problema(422, 'Regra de negócio', `A chegada na ${onde} já foi registrada.`)
+  if (e[onde]) return problema(422, 'Não deu para continuar', `A chegada na ${onde} já foi registrada.`)
   e[onde] = { chegada: new Date().toISOString(), saida: null, minutos: 0, horasCobradas: 0, valor: 0 }
   ;(eventos[f.id] ??= []).push({ ...ev(f.status, f.status, 'MOTORISTA', 0), observacao: `Motorista chegou ao endereço de ${onde}. A estadia conta depois de 5 h.` })
   return json(f)

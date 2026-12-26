@@ -12,7 +12,7 @@ import { ev, eventos, fretes, iso, pagamentos, perfisMotorista, registrar } from
 
 /** A regra da API (Pagamento.dividirSaldo): o que não vai para o motorista volta para quem contratou. */
 function dividirSaldo(pg: Pagamento, f: Frete, parte: number) {
-  if (!(parte >= 0 && parte <= pg.valorSaldo)) return problema(422, 'Regra de negócio', `O saldo guardado é de R$ ${reaisCentavos(pg.valorSaldo)}: não dá para mandar mais que isso ao motorista.`)
+  if (!(parte >= 0 && parte <= pg.valorSaldo)) return problema(422, 'Não deu para continuar', `O saldo guardado é de R$ ${reaisCentavos(pg.valorSaldo)}: não dá para mandar mais que isso ao motorista.`)
   const devolucao = Math.round((pg.valorSaldo - parte) * 100) / 100
   Object.assign(pg, { valorSaldo: parte, valorDevolucao: devolucao, devolvidoEm: devolucao > 0 ? iso(0) : null })
   ;(eventos[f.id] ??= []).push({ ...ev(f.status, f.status, 'ADMIN', 0),
@@ -22,8 +22,8 @@ function dividirSaldo(pg: Pagamento, f: Frete, parte: number) {
 
 /** A regra da API (Documento.verificar): quem vence pede a validade, e vencido não se verifica. */
 function validadeRecusada(tipo: string, validoAte: string | null) {
-  if (temValidade(tipo) && !validoAte) return problema(422, 'Regra de negócio', `Informe a validade impressa no documento (${rotuloDocumento(tipo)}).`)
-  if (validoAte && validoAte < dataDaqui(0)) return problema(422, 'Regra de negócio', 'Documento vencido. Recuse-o para o motorista enviar um em dia.')
+  if (temValidade(tipo) && !validoAte) return problema(422, 'Não deu para continuar', `Informe a validade impressa no documento (${rotuloDocumento(tipo)}).`)
+  if (validoAte && validoAte < dataDaqui(0)) return problema(422, 'Não deu para continuar', 'Documento vencido. Recuse-o para o motorista enviar um em dia.')
   return null
 }
 
@@ -42,7 +42,7 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
       if (negado) return negado
       const doc = documentos.find((x) => x.id === m[1])
       if (!doc) return problema(404, 'Documento não encontrado', 'Esse documento não existe.')
-      if (doc.recusadoEm) return problema(422, 'Regra de negócio', 'Este documento foi recusado. O motorista precisa enviar outro.')
+      if (doc.recusadoEm) return problema(422, 'Não deu para continuar', 'Este documento foi recusado. O motorista precisa enviar outro.')
       const validoAte = typeof b?.validoAte === 'string' && b.validoAte ? b.validoAte : null
       const recusa = validadeRecusada(doc.tipo, validoAte)
       if (recusa) return recusa
@@ -59,8 +59,8 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
       if (negado) return negado
       const doc = documentos.find((x) => x.id === m[1])
       if (!doc) return problema(404, 'Documento não encontrado', 'Esse documento não existe.')
-      if (doc.verificado) return problema(422, 'Regra de negócio', 'Este documento já foi verificado.')
-      if (doc.recusadoEm) return problema(422, 'Regra de negócio', 'Este documento já foi recusado.')
+      if (doc.verificado) return problema(422, 'Não deu para continuar', 'Este documento já foi verificado.')
+      if (doc.recusadoEm) return problema(422, 'Não deu para continuar', 'Este documento já foi recusado.')
       const motivo = String(b.motivo ?? '').trim()
       if (!motivo) return invalido({ motivo: 'Diga ao motorista por que o documento foi recusado.' })
       if (motivo.length > 300) return invalido({ motivo: 'O motivo deve ter até 300 caracteres.' })
@@ -80,7 +80,7 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
       const negado = soAdmin(token)
       if (negado) return negado
       const c = canhotos[m[1]]
-      if (!c) return problema(404, 'Recurso não encontrado', 'Este frete ainda não tem canhoto.')
+      if (!c) return problema(404, 'Não encontramos isso', 'Este frete ainda não tem canhoto.')
       if (b.resolucao !== 'ENTREGA_CONFIRMADA' && b.resolucao !== 'CONTESTACAO_PROCEDENTE') return invalido({ resolucao: 'Informe a resolução.' })
       const pg = pagamentos.find((x) => x.freteId === c.freteId)
       const f = fretes.find((x) => x.id === c.freteId)
@@ -106,7 +106,7 @@ export const rotasDoAdmin: Rota<Autenticado>[] = [
       const negado = soAdmin(token)
       if (negado) return negado
       const c = coeficientes.find((x) => x.tipoCarga === m[1] && x.numeroEixos === Number(m[2]))
-      if (!c) return problema(404, 'Recurso não encontrado', 'Coeficiente não encontrado.')
+      if (!c) return problema(404, 'Não encontramos isso', 'Coeficiente não encontrado.')
       const erros: Record<string, string> = {}
       if (!(Number(b.ccd) >= 0)) erros.ccd = 'deve ser maior ou igual a 0'
       if (!(Number(b.cc) >= 0)) erros.cc = 'deve ser maior ou igual a 0'

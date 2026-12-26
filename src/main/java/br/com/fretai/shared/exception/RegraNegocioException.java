@@ -6,7 +6,7 @@ public class RegraNegocioException extends RuntimeException {
     private final String titulo;
 
     public RegraNegocioException(String message) {
-        this("Regra de negócio", message);
+        this("Não deu para continuar", message);
     }
 
     /** Para subclasses que querem um título próprio no ProblemDetail (ex.: "CEP não encontrado"). */

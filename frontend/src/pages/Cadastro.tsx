@@ -134,7 +134,7 @@ export function Cadastro() {
     e.preventDefault()
     setProblema(null)
     if (!aceite) {
-      setProblema({ title: 'Dados inválidos', detail: '', status: 400, erros: { aceite: 'Para criar a conta, aceite os termos de uso e a política de privacidade.' } })
+      setProblema({ title: 'Confira os campos', detail: '', status: 400, erros: { aceite: 'Para criar a conta, aceite os termos de uso e a política de privacidade.' } })
       return
     }
     setEnviando(true)

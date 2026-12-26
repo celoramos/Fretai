@@ -35,7 +35,7 @@ export const rotasDeRepasse: Rota<Autenticado>[] = [
       const parado = parados.find((x) => x.id === m[1])
       const f = fretes.find((x) => x.id === parado?.freteId)
       const pg = pagamentos.find((x) => x.freteId === parado?.freteId)
-      if (!parado || !f || !pg) return problema(409, 'Operação não permitida no status atual', 'Este Pix não está mais parado. Atualize a fila.')
+      if (!parado || !f || !pg) return problema(409, 'Não dá para fazer isso agora', 'Este Pix não está mais parado. Atualize a fila.')
       parados.splice(parados.indexOf(parado), 1)
       if (pg.valorDevolucao > 0) {
         ;(eventos[f.id] ??= []).push({ ...ev(f.status, f.status, 'ADMIN', 0), observacao: 'Devolução para quem contratou reenviada pelo suporte.' })

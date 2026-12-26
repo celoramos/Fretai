@@ -56,7 +56,7 @@ export const canhotos: Record<string, Canhoto> = {
 export function contestar(c: Canhoto, motivo: string): Response | null {
   if (new Date(c.contestacaoAte).getTime() < Date.now()) return problema(422, 'Fora do prazo', 'O prazo para contestar esta entrega terminou.')
   if (c.contestado) return problema(422, 'Já contestada', 'Esta entrega já foi contestada.')
-  if (!motivo.trim()) return json({ title: 'Dados inválidos', detail: 'Conte o que houve com a entrega.', status: 400, erros: { motivo: 'Conte o que houve com a entrega.' } }, 400)
+  if (!motivo.trim()) return json({ title: 'Confira os campos', detail: 'Conte o que houve com a entrega.', status: 400, erros: { motivo: 'Conte o que houve com a entrega.' } }, 400)
   Object.assign(c, { contestado: true, motivoContestacao: motivo.trim() })
   const pg = pagamentos.find((x) => x.freteId === c.freteId)
   if (pg) pg.saldoBloqueado = true

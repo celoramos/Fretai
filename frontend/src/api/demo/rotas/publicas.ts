@@ -72,7 +72,7 @@ export const rotasPublicas: Rota[] = [
     responder: ({ b }) => {
       const senha = String(b.senha ?? '')
       if (senha.length < 8 || senha.length > 72) return invalido({ senha: 'A senha deve ter entre 8 e 72 caracteres.' })
-      if (b.token !== 'demo') return problema(422, 'Regra de negócio', 'Este link não vale mais. Peça outro na tela de entrar.')
+      if (b.token !== 'demo') return problema(422, 'Não deu para continuar', 'Este link não vale mais. Peça outro na tela de entrar.')
       const doLink = emailDoLink.ler()
       if (doLink && contas[doLink]) guardarConta(doLink, { ...contas[doLink], senha })
       return new Response(null, { status: 204 })

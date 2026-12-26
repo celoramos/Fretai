@@ -27,7 +27,7 @@ export function NovaSenha() {
     if (!token) return
     setProblema(null)
     if (senha.length < 8 || senha.length > 72) {
-      setProblema({ title: 'Dados inválidos', detail: '', status: 400, erros: { senha: 'A senha deve ter entre 8 e 72 caracteres.' } })
+      setProblema({ title: 'Confira os campos', detail: '', status: 400, erros: { senha: 'A senha deve ter entre 8 e 72 caracteres.' } })
       campo.current?.focus()
       return
     }

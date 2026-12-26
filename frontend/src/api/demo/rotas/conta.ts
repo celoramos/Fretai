@@ -11,8 +11,8 @@ export const rotasDaConta: Rota<Autenticado>[] = [
     metodo: 'GET', caminho: (p) => p.startsWith('/api/enderecos/cep/'),
     responder: ({ p }) => {
       const cep = decodeURIComponent(p.slice('/api/enderecos/cep/'.length))
-      if (!/^\d{5}-?\d{3}$/.test(cep)) return problema(400, 'Requisição inválida', 'CEP inválido. Deve conter 8 dígitos numéricos.')
-      if (/^9{5}/.test(cep)) return problema(422, 'Regra de negócio', 'CEP não encontrado.')
+      if (!/^\d{5}-?\d{3}$/.test(cep)) return problema(400, 'Não entendemos o pedido', 'CEP inválido. Deve conter 8 dígitos numéricos.')
+      if (/^9{5}/.test(cep)) return problema(422, 'Não deu para continuar', 'CEP não encontrado.')
       const [, cidade, uf] = REGIOES.find(([r]) => r.test(cep)) ?? REGIOES[0]
       return json({ cep, logradouro: null, bairro: 'Centro', cidade, uf })
     },

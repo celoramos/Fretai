@@ -92,7 +92,7 @@ public class Repasse {
     /** @param transferenciaId nulo só na devolução: o PSP não dá um id a ela */
     public void registrarEnvio(String transferenciaId) {
         if (status != StatusRepasse.EM_ENVIO) {
-            throw new IllegalStateException("Repasse já enviado. (status atual: " + status + ")");
+            throw new IllegalStateException("Repasse já enviado.");
         }
         if (transferenciaId == null && parcela != Parcela.DEVOLUCAO) {
             throw new IllegalStateException("O PSP não devolveu o id da transferência.");
@@ -104,7 +104,7 @@ public class Repasse {
     /** O PSP avisou que o Pix chegou. */
     public void concluir() {
         if (status != StatusRepasse.ENVIADO && status != StatusRepasse.CONCLUIDO) {
-            throw new IllegalStateException("Só repasse enviado é concluído. (status atual: " + status + ")");
+            throw new IllegalStateException("Só repasse enviado é concluído.");
         }
         this.status = StatusRepasse.CONCLUIDO;
     }
@@ -115,7 +115,7 @@ public class Repasse {
      */
     public void registrarFalha(String transferenciaId, String motivo) {
         if (status != StatusRepasse.EM_ENVIO && status != StatusRepasse.ENVIADO) {
-            throw new IllegalStateException("Este repasse já terminou. (status atual: " + status + ")");
+            throw new IllegalStateException("Este repasse já terminou.");
         }
         this.transferenciaId = transferenciaId;
         this.motivoFalha = motivo == null || motivo.length() <= MAXIMO_DO_MOTIVO ? motivo

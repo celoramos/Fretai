@@ -75,7 +75,7 @@ export function Entrar() {
     setProblema(null)
     const digitado = email.trim()
     if (!EMAIL.test(digitado)) {
-      setProblema({ title: 'Dados inválidos', detail: '', status: 400, erros: { email: 'Digite o e-mail da sua conta para receber o link.' } })
+      setProblema({ title: 'Confira os campos', detail: '', status: 400, erros: { email: 'Digite o e-mail da sua conta para receber o link.' } })
       campoEmail.current?.focus()
       return
     }

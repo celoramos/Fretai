@@ -25,12 +25,12 @@ function aceitar(pr: Proposta, f: Frete) {
 type DocumentoDemo = (typeof documentos)[number]
 
 function acessosDoDocumento(doc: DocumentoDemo, { token }: Autenticado) {
-  if (token !== 'demo-admin' && !(token === 'demo-motorista' && doc.motoristaId === M1)) return problema(403, 'Acesso negado', 'Só o dono do documento vê quem o acessou.')
+  if (token !== 'demo-admin' && !(token === 'demo-motorista' && doc.motoristaId === M1)) return problema(403, 'Você não tem acesso a isso', 'Só o dono do documento vê quem o acessou.')
   return json(acessos[doc.id] ?? [])
 }
 
 function linkDoDocumento(doc: DocumentoDemo, { token }: Autenticado) {
-  if (!podeVer(doc, token)) return problema(403, 'Acesso negado', 'A empresa só vê os documentos do motorista depois de aceitar a proposta dele.')
+  if (!podeVer(doc, token)) return problema(403, 'Você não tem acesso a isso', 'A empresa só vê os documentos do motorista depois de aceitar a proposta dele.')
   const papel = token === 'demo-motorista' ? 'MOTORISTA' : token === 'demo-admin' ? 'ADMIN' : token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA'
   ;(acessos[doc.id] ??= []).push({ usuarioId: { MOTORISTA: M1, ADMIN: U_ADMIN, CLIENTE: U_CLIENTE, EMPRESA: U_EMPRESA }[papel], papel, origem: '127.0.0.1', acessadoEm: iso(0) })
   return json({ url: doc.url, expiraEm: iso(10 / 1440) })
