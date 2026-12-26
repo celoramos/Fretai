@@ -24,8 +24,7 @@ import { NaoEncontrada } from './pages/NaoEncontrada'
 import { NovaSenha } from './pages/NovaSenha'
 import { useSessao } from './sessao'
 
-/* A página pública carrega à parte: o GSAP e o CSS dela não entram no app logado. */
-const Inicio = lazy(() => import('./pages/Inicio').then((m) => ({ default: m.Inicio })))
+/* A página inicial pública é a do site (site/index.html). O app abre no login. */
 
 const Privacidade = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacidade })))
 const Termos = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Termos })))
@@ -57,7 +56,7 @@ export function App() {
   const { conta } = useSessao()
   return (
     <Routes>
-      <Route path="/" element={conta ? <Navigate to={INICIO[conta.papel]} replace /> : <Suspense fallback={null}><Inicio /></Suspense>} />
+      <Route path="/" element={<Navigate to={conta ? INICIO[conta.papel] : '/entrar'} replace />} />
       <Route path="/entrar" element={<Entrar />} />
       <Route path="/cadastro" element={<Cadastro />} />
       <Route path="/nova-senha" element={<NovaSenha />} />

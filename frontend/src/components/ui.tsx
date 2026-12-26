@@ -94,7 +94,7 @@ export function Esqueleto({ linhas = 3 }: { linhas?: number }) {
 /**
  * Marca do que está escolhido (aba, filtro, raio, item da navegação). Com o mesmo layoutId,
  * o Motion leva a marca da escolha antiga até a nova em vez de trocar de lugar num salto.
- * forma: "linha" é o sublinhado das abas e da navegação; "fundo" é o preenchimento de filtro e segmentado.
+ * forma: "linha" é o sublinhado das abas e da navegação; "fundo" é o preenchimento de filtro.
  */
 export function Indicador({ id, forma }: { id: string; forma: 'linha' | 'linha-topo' | 'fundo' }) {
   return <motion.span layoutId={id} className={`indicador indicador--${forma}`} transition={transicao} aria-hidden="true" />

@@ -156,7 +156,7 @@ export function Cadastro() {
     <div className="cadastro">
       <header className="topo-app topo-app--so-computador">
         <div className="topo-app__miolo">
-          <Link to="/" className="topo-app__marca" aria-label="Fretaí, página inicial"><Marca /></Link>
+          <Link to="/" className="topo-app__marca" aria-label="Fretaí, entrar no app"><Marca /></Link>
           <p className="formulario__troca">Já tem conta? <Link to="/entrar">Entrar</Link></p>
         </div>
       </header>

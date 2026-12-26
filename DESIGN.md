@@ -271,10 +271,9 @@ Firmes e ao alcance do polegar: pílula de 48 px em tinta cheia, cartão com som
 - **Motorista:** barra de baixo com quatro destinos, ícone sobre rótulo, como nos apps de entrega.
 - **Empresa e admin:** navegação no topo com três seções.
 - **Abas:** texto na tinta secundária sobre uma linha de baixo. A aba ativa vai para a tinta.
-- **Segmentado:** o indicador da escolha desliza (Motion) e o texto da opção ativa inverte para a cor do fundo.
 
 ### A estrada (signature)
-A assinatura do sistema (`components/Estrada.tsx`). Aparece no detalhe do frete dos três papéis e nos exemplos da página inicial, uma por tela. De cima para baixo:
+A assinatura do sistema (`components/Estrada.tsx`). Aparece no detalhe do frete dos três papéis, uma por tela. De cima para baixo:
 - **As cidades,** uma em cada ponta, em Barlow Semi Condensed 700, com a UF ao lado na tinta secundária. No frete de pessoa física o nome grande é o bairro e a cidade fica ao lado. O km vai no meio. Embaixo de cada nome, o combinado (dia da coleta, prazo) vira o acontecido (hora da saída, hora da chegada).
 - **A cena:** a doca (empresa) ou a casa (pessoa física) nas duas pontas, e o veículo que leva a carga. Ele tem três lugares: coleta, estrada e entrega. A API não informa a posição, então a tela não finge rastrear.
 - **O asfalto,** com a faixa acesa no trecho andado e apagada (opacidade de 0,32) no que falta, e o dinheiro: "Na saída" e "Na entrega", cada um com o valor, um ícone e uma frase que diz onde ele está. As partes sempre somam o total do frete.

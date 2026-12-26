@@ -115,7 +115,7 @@ export function Entrar() {
     <main className="entrar">
       <section className="entrar__form-area">
         <div className="entrar__coluna">
-          <Link to="/" className="entrar__marca" aria-label="Fretaí, página inicial"><Marca /></Link>
+          <div className="entrar__marca"><Marca /></div>
           <form className="formulario" onSubmit={enviar} noValidate aria-describedby={geral ? 'erro-login' : undefined}>
             <div className="entrar__cabeca">
               <h1 className="entrar__h1">Entrar</h1>
