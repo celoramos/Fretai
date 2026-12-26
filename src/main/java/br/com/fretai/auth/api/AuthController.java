@@ -1,7 +1,9 @@
 package br.com.fretai.auth.api;
 
 import br.com.fretai.auth.application.AuthService;
+import br.com.fretai.auth.application.ConfirmacaoDeEmail;
 import br.com.fretai.auth.application.SenhaService;
+import br.com.fretai.auth.application.dto.ConfirmacaoEmailRequest;
 import br.com.fretai.auth.application.dto.PedidoLinkSenhaRequest;
 import br.com.fretai.auth.application.dto.SenhaNovaRequest;
 import br.com.fretai.auth.application.dto.EuResponse;
@@ -31,11 +33,14 @@ public class AuthController {
 
     private final AuthService authService;
     private final SenhaService senhaService;
+    private final ConfirmacaoDeEmail confirmacaoDeEmail;
     private final CookieSessao cookie;
 
-    AuthController(AuthService authService, SenhaService senhaService, CookieSessao cookie) {
+    AuthController(AuthService authService, SenhaService senhaService,
+                   ConfirmacaoDeEmail confirmacaoDeEmail, CookieSessao cookie) {
         this.authService = authService;
         this.senhaService = senhaService;
+        this.confirmacaoDeEmail = confirmacaoDeEmail;
         this.cookie = cookie;
     }
 
@@ -51,6 +56,20 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void definirSenha(@Valid @RequestBody SenhaNovaRequest request) {
         senhaService.definirSenha(request.token(), request.senha());
+    }
+
+    /** Manda de novo o link que confirma o e-mail de quem está logado. 409 se já está confirmado. */
+    @PostMapping("/email/link")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void pedirLinkEmail(@AuthenticationPrincipal UsuarioLogado quem) {
+        confirmacaoDeEmail.pedirLink(quem.id());
+    }
+
+    /** Pública: a pessoa pode abrir o link noutro aparelho, sem estar logada. Link vencido ou desconhecido: 422. */
+    @PostMapping("/email/confirmacao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmarEmail(@Valid @RequestBody ConfirmacaoEmailRequest request) {
+        confirmacaoDeEmail.confirmar(request.token());
     }
 
     @PostMapping("/login")

@@ -15,8 +15,10 @@ import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.IdentidadeGoogle;
 import br.com.fretai.usuario.application.UsuarioService;
+import br.com.fretai.usuario.domain.ContaCriada;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,17 +33,19 @@ public class EmpresaService {
     private final EmpresaGateway empresaGateway;
     private final UsuarioService usuarioService;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher eventos;
     private final boolean exigirAprovacao;
 
     public EmpresaService(EmpresaRepository empresaRepository, UsuarioEmpresaRepository usuarioEmpresaRepository,
                           EmpresaGateway empresaGateway, UsuarioService usuarioService,
-                          PasswordEncoder passwordEncoder,
+                          PasswordEncoder passwordEncoder, ApplicationEventPublisher eventos,
                           @Value("${fretai.empresa.exigir-aprovacao:true}") boolean exigirAprovacao) {
         this.empresaRepository = empresaRepository;
         this.usuarioEmpresaRepository = usuarioEmpresaRepository;
         this.empresaGateway = empresaGateway;
         this.usuarioService = usuarioService;
         this.passwordEncoder = passwordEncoder;
+        this.eventos = eventos;
         this.exigirAprovacao = exigirAprovacao;
     }
 
@@ -80,6 +84,7 @@ public class EmpresaService {
             responsavel.vincularGoogle(google.sub());
         }
         usuarioEmpresaRepository.save(responsavel);
+        eventos.publishEvent(new ContaCriada(responsavel.getId()));
         return EmpresaResponse.de(empresa);
     }
 

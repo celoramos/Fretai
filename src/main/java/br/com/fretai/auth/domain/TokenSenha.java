@@ -2,6 +2,8 @@ package br.com.fretai.auth.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -9,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Link de senha nova. Como no refresh token, só o hash SHA-256 fica no banco: quem ler o banco não troca
+ * Link que sai por e-mail: o de senha nova e o que confirma o e-mail do cadastro. Como no refresh token, só o hash SHA-256 fica no banco: quem ler o banco não troca
  * a senha de ninguém. Vale uma vez e vence.
  */
 @Entity
@@ -18,6 +20,10 @@ public class TokenSenha {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private FinalidadeToken finalidade;
 
     @Column(nullable = false)
     private UUID usuarioId;
@@ -37,7 +43,8 @@ public class TokenSenha {
     protected TokenSenha() {
     }
 
-    public TokenSenha(UUID usuarioId, String hash, Instant expiraEm) {
+    public TokenSenha(FinalidadeToken finalidade, UUID usuarioId, String hash, Instant expiraEm) {
+        this.finalidade = finalidade;
         this.usuarioId = usuarioId;
         this.hash = hash;
         this.expiraEm = expiraEm;

@@ -17,6 +17,7 @@ import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.Papel;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
+import br.com.fretai.usuario.application.EmailConfirmado;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.usuario.domain.MotoristaRepository;
 import br.com.fretai.veiculo.domain.Veiculo;
@@ -47,6 +48,7 @@ public class PropostaService {
     private final MotoristaRepository motoristaRepository;
     private final VeiculoRepository veiculoRepository;
     private final PreparacaoFrete preparacao;
+    private final EmailConfirmado email;
     private final IdentidadeDoMotorista identidade;
     private final DocumentosEmDia documentos;
     private final HabilitacaoAntt habilitacao;
@@ -54,14 +56,15 @@ public class PropostaService {
 
     public PropostaService(PropostaRepository propostaRepository, FreteRepository freteRepository,
                            MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
-                           PreparacaoFrete preparacao, IdentidadeDoMotorista identidade,
-                           DocumentosEmDia documentos, HabilitacaoAntt habilitacao,
+                           PreparacaoFrete preparacao, EmailConfirmado email,
+                           IdentidadeDoMotorista identidade, DocumentosEmDia documentos, HabilitacaoAntt habilitacao,
                            ApplicationEventPublisher eventos) {
         this.propostaRepository = propostaRepository;
         this.freteRepository = freteRepository;
         this.motoristaRepository = motoristaRepository;
         this.veiculoRepository = veiculoRepository;
         this.preparacao = preparacao;
+        this.email = email;
         this.identidade = identidade;
         this.documentos = documentos;
         this.habilitacao = habilitacao;
@@ -93,6 +96,7 @@ public class PropostaService {
             }
             motorista = carregarMotorista(request.motoristaId());
         }
+        email.exigir(quem.id());
         exigirAptoANegociar(motorista.getId(), quem);
         habilitacao.exigir(frete, motorista, quem.id().equals(motorista.getId()));
         if (propostaRepository.existsByFreteIdAndMotoristaIdAndStatus(freteId, motorista.getId(),
@@ -137,6 +141,7 @@ public class PropostaService {
         }
         Frete frete = proposta.getFrete();
         Veiculo veiculo = veiculoId == null ? null : carregarVeiculo(veiculoId, proposta.getMotorista().getId());
+        email.exigir(quem.id());
         exigirAptoANegociar(proposta.getMotorista().getId(), quem);
         habilitacao.exigir(frete, proposta.getMotorista(), quem.id().equals(proposta.getMotorista().getId()));
 

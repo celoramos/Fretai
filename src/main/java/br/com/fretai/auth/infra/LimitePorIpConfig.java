@@ -34,6 +34,7 @@ class LimitePorIpConfig {
             new Regra("POST", "/api/auth/logout", 600),
             new Regra("POST", "/api/auth/senha/link", 20),
             new Regra("POST", "/api/auth/senha/nova", 30),
+            new Regra("POST", "/api/auth/email/confirmacao", 30),
             new Regra("POST", "/api/clientes", 20),
             new Regra("POST", "/api/motoristas", 20),
             new Regra("POST", "/api/empresas", 20),

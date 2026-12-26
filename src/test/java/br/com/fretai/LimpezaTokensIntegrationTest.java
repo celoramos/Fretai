@@ -1,6 +1,7 @@
 package br.com.fretai;
 
 import br.com.fretai.auth.application.LimpezaTokens;
+import br.com.fretai.auth.domain.FinalidadeToken;
 import br.com.fretai.auth.domain.RefreshToken;
 import br.com.fretai.auth.domain.RefreshTokenRepository;
 import br.com.fretai.auth.domain.TokenSenha;
@@ -45,8 +46,8 @@ class LimpezaTokensIntegrationTest {
         refreshTokens.saveAndFlush(trocado(new RefreshToken(usuario, "limpeza-refresh-trocado-vencido", passou)));
         refreshTokens.saveAndFlush(new RefreshToken(usuario, "limpeza-refresh-valido", aindaVale));
         refreshTokens.saveAndFlush(trocado(new RefreshToken(usuario, "limpeza-refresh-trocado", aindaVale)));
-        tokensSenha.saveAndFlush(new TokenSenha(usuario, "limpeza-senha-vencido", passou));
-        tokensSenha.saveAndFlush(new TokenSenha(usuario, "limpeza-senha-valido", aindaVale));
+        tokensSenha.saveAndFlush(new TokenSenha(FinalidadeToken.SENHA, usuario, "limpeza-senha-vencido", passou));
+        tokensSenha.saveAndFlush(new TokenSenha(FinalidadeToken.SENHA, usuario, "limpeza-senha-valido", aindaVale));
 
         int apagados = limpeza.apagarVencidos();
 
@@ -54,11 +55,11 @@ class LimpezaTokensIntegrationTest {
         assertTrue(apagados >= 3, "apagados: " + apagados);
         assertFalse(refreshTokens.findByHash("limpeza-refresh-vencido").isPresent());
         assertFalse(refreshTokens.findByHash("limpeza-refresh-trocado-vencido").isPresent());
-        assertFalse(tokensSenha.findByHash("limpeza-senha-vencido").isPresent());
+        assertFalse(tokensSenha.findByHashAndFinalidade("limpeza-senha-vencido", FinalidadeToken.SENHA).isPresent());
         assertTrue(refreshTokens.findByHash("limpeza-refresh-valido").isPresent());
         assertTrue(refreshTokens.findByHash("limpeza-refresh-trocado").isPresent(),
                 "trocado e dentro da validade fica: é ele que denuncia a sessão copiada");
-        assertTrue(tokensSenha.findByHash("limpeza-senha-valido").isPresent());
+        assertTrue(tokensSenha.findByHashAndFinalidade("limpeza-senha-valido", FinalidadeToken.SENHA).isPresent());
     }
 
     private static RefreshToken trocado(RefreshToken token) {

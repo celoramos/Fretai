@@ -7,6 +7,7 @@ import { useRecurso } from '../api/useRecurso'
 import { Icone } from '../icones/Icone'
 import { useSessao } from '../sessao'
 import { Avatar } from './Avatar'
+import { ConfirmeEmail } from './ConfirmeEmail'
 import { Indicador } from './ui'
 import { Marca } from './Marca'
 import { MenuConta } from './MenuConta'
@@ -18,9 +19,12 @@ const FRETE_DA_EMPRESA = /^\/empresa\/fretes\/(?!novo$)[^/]+$/
 function Pagina() {
   const { pathname } = useLocation()
   return (
-    <motion.div key={FRETE_DA_EMPRESA.test(pathname) ? 'frete-da-empresa' : pathname} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
-      <Outlet />
-    </motion.div>
+    <>
+      <ConfirmeEmail />
+      <motion.div key={FRETE_DA_EMPRESA.test(pathname) ? 'frete-da-empresa' : pathname} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+        <Outlet />
+      </motion.div>
+    </>
   )
 }
 

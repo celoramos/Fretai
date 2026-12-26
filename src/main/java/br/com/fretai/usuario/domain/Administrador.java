@@ -17,6 +17,12 @@ public class Administrador extends Usuario {
         super(cpf, nome, email, senhaHash, telefone);
     }
 
+    /** O e-mail vem da configuração do servidor: não há cadastro a confirmar. */
+    @Override
+    public boolean emailConfirmado() {
+        return true;
+    }
+
     @Override
     public Papel getPapel() {
         return Papel.ADMIN;

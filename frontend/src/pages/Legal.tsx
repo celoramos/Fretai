@@ -84,8 +84,8 @@ export function Privacidade() {
             <dd>Até cinco fotos do que vai no veículo. Os motoristas que veem o pedido veem as fotos antes de aceitar, para decidir se o veículo leva. Base: execução do contrato.</dd>
           </div>
           <div>
-            <dt>Seu e-mail, quando você pede uma senha nova</dt>
-            <dd>Mandamos para ele um link que vale por pouco tempo e serve uma vez só. Base: execução do contrato e segurança.</dd>
+            <dt>Seu e-mail, quando você cria a conta ou pede uma senha nova</dt>
+            <dd>Mandamos para ele um link: o do cadastro confirma que o e-mail é seu e vale 2 dias; o da senha vale por pouco tempo e serve uma vez só. Base: execução do contrato e segurança.</dd>
           </div>
           <div>
             <dt>Seu telefone para o outro lado do frete</dt>
@@ -204,7 +204,7 @@ function QuemMaisRecebe() {
         <li><strong>OpenStreetMap</strong>: a rua, o número e a cidade da coleta e da entrega, para achar os pontos no mapa. Sem nome nem telefone.</li>
         <li><strong>GraphHopper</strong>: os pontos da coleta e da entrega, para calcular a distância de estrada, quando essa consulta estiver ligada.</li>
         <li><strong>Have I Been Pwned</strong>: um pedaço de 5 letras do código embaralhado da sua senha nova, para saber se ela já vazou. A senha não sai daqui.</li>
-        <li><strong>Serviço de e-mail</strong>: seu e-mail, para mandar o link de senha nova, quando o envio estiver ligado.</li>
+        <li><strong>Serviço de e-mail</strong>: seu e-mail, para mandar o link que confirma o cadastro e o de senha nova, quando o envio estiver ligado.</li>
       </ul>
       <Lacuna>onde o sistema fica hospedado, qual empresa guarda os arquivos e qual manda os e-mails.</Lacuna>
       <p>A gente não vende seus dados e não usa seus dados para treinar inteligência artificial.</p>
@@ -249,6 +249,7 @@ export function Termos() {
           <li>Empresa: descrever a carga como ela é e pagar no aceite.</li>
           <li>Os dois: avaliar com honestidade. A reputação é o que dá confiança para o outro lado.</li>
         </ul>
+        <p>Antes do primeiro frete, a gente confere duas coisas: o e-mail, pelo link que mandamos no cadastro, e, na conta de empresa, se o CNPJ é mesmo dela. Até lá, a conta entra e olha, mas não pede, não publica e não fecha frete.</p>
         <p>Conta com dados falsos, golpe ou calote pode ser suspensa.</p>
       </section>
 

@@ -1,11 +1,12 @@
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, CONTA_ATUALIZADA } from '../api/cliente'
+import { api } from '../api/cliente'
 import type { Eu, Frete, Pagina } from '../api/tipos'
 import { useRecurso } from '../api/useRecurso'
 import { Icone } from '../icones/Icone'
 import { useComputador } from '../largura'
 import { useSessao } from '../sessao'
+import { useEu } from '../useEu'
 import { Avatar } from './Avatar'
 import { FecharFolha, Folha } from './Folha'
 
@@ -88,19 +89,6 @@ export function MenuConta() {
       </Folha>
     </div>
   )
-}
-
-/** Quem está logado; o nome muda na tela de dados, e o avatar e o menu, que ficam na barra, buscam de novo. */
-function useEu(usuarioId: string | undefined) {
-  const [eu, recarregarEu] = useRecurso(() => api<Eu>('GET', '/api/auth/eu'), [usuarioId])
-  useEffect(() => {
-    window.addEventListener(CONTA_ATUALIZADA, recarregarEu)
-    return () => window.removeEventListener(CONTA_ATUALIZADA, recarregarEu)
-  }, [recarregarEu])
-  // Fica com o último nome enquanto busca de novo: o avatar não pisca vazio depois de salvar os dados.
-  const [pessoa, setPessoa] = useState<Eu | null>(null)
-  if (eu.fase === 'pronto' && eu.dados !== pessoa) setPessoa(eu.dados)
-  return { eu, pessoa }
 }
 
 /** Os fretes do cliente chegam quando o menu abre: fechado, só o avatar precisa do nome. */

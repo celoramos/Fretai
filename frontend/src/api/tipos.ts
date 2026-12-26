@@ -263,6 +263,10 @@ export interface Eu {
   empresaId: string | null
   nome: string
   email: string
+  /** Falso na conta que só entra pelo Google: ela confirma com ele o que a outra confirma com a senha. */
+  temSenha: boolean
+  /** Falso até a pessoa abrir o link do cadastro. */
+  emailConfirmado: boolean
 }
 
 /** GET /api/fretes/{id}/contato: o outro lado do frete, para o WhatsApp. Só depois do aceite. */

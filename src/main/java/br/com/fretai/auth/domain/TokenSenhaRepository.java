@@ -9,12 +9,14 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface TokenSenhaRepository extends JpaRepository<TokenSenha, UUID> {
 
-    Optional<TokenSenha> findByHash(String hash);
+    Optional<TokenSenha> findByHashAndFinalidade(String hash, FinalidadeToken finalidade);
 
-    /** Pedido novo: os links abertos de antes deixam de valer. */
+    /** Pedido novo: os links abertos de antes, para a mesma coisa, deixam de valer. */
     @Modifying
-    @Query("UPDATE TokenSenha t SET t.usadoEm = :agora WHERE t.usuarioId = :usuarioId AND t.usadoEm IS NULL")
-    int invalidarAbertos(UUID usuarioId, Instant agora);
+    @Query("""
+            UPDATE TokenSenha t SET t.usadoEm = :agora
+            WHERE t.usuarioId = :usuarioId AND t.finalidade = :finalidade AND t.usadoEm IS NULL""")
+    int invalidarAbertos(UUID usuarioId, FinalidadeToken finalidade, Instant agora);
 
     /** Link vencido não troca a senha de ninguém, usado ou não: já pode sair do banco. */
     @Modifying

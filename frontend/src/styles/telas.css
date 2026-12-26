@@ -1178,6 +1178,11 @@ ol.legal__itens { list-style: decimal; }
   .comprovante__rodape, .comprovante__codigo { color: #000; }
 }
 
+/* ---------- confirme o e-mail (no alto das telas de quem ainda não abriu o link do cadastro) ---------- */
+.confirme-email { display: grid; gap: var(--esp-2); padding-bottom: var(--esp-4); margin-bottom: var(--esp-6); border-bottom: var(--borda) solid var(--cor-linha); }
+.confirme-email .aviso__texto { overflow-wrap: anywhere; }
+.confirme-email__estado:empty { display: none; }
+
 /* ---------- estadia (cronômetro da espera na coleta e na entrega) ---------- */
 .estadia-resumo { display: grid; gap: var(--esp-2); }
 .estadia-resumo__titulo { font-size: var(--tam-bloco); font-weight: var(--peso-forte); }

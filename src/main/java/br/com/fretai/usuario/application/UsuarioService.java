@@ -22,6 +22,7 @@ import br.com.fretai.usuario.application.dto.RegulatorioMotoristaRequest;
 import br.com.fretai.usuario.domain.ChavePixTrocada;
 import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.ClienteRepository;
+import br.com.fretai.usuario.domain.ContaCriada;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.usuario.domain.MotoristaCadastrado;
 import br.com.fretai.usuario.domain.MotoristaDesativado;
@@ -77,7 +78,9 @@ public class UsuarioService {
         if (google != null) {
             cliente.vincularGoogle(google.sub());
         }
-        return ClienteResponse.de(clienteRepository.save(cliente));
+        Cliente salvo = clienteRepository.save(cliente);
+        eventos.publishEvent(new ContaCriada(salvo.getId()));
+        return ClienteResponse.de(salvo);
     }
 
     @Transactional(readOnly = true)
@@ -110,6 +113,7 @@ public class UsuarioService {
             motorista.vincularGoogle(google.sub());
         }
         Motorista salvo = motoristaRepository.save(motorista);
+        eventos.publishEvent(new ContaCriada(salvo.getId()));
         eventos.publishEvent(new MotoristaCadastrado(salvo.getId(), salvo.getTipoVeiculo(), salvo.getPlaca()));
         return MotoristaResponse.de(salvo);
     }

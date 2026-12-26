@@ -28,6 +28,7 @@ import { useSessao } from './sessao'
 
 const Privacidade = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacidade })))
 const Termos = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Termos })))
+const ConfirmarEmail = lazy(() => import('./pages/ConfirmarEmail').then((m) => ({ default: m.ConfirmarEmail })))
 const Contestar = lazy(() => import('./pages/Contestar').then((m) => ({ default: m.Contestar })))
 const VerificarRenda = lazy(() => import('./pages/VerificarRenda').then((m) => ({ default: m.VerificarRenda })))
 
@@ -61,6 +62,7 @@ export function App() {
       <Route path="/entrar" element={<Entrar />} />
       <Route path="/cadastro" element={<Cadastro />} />
       <Route path="/nova-senha" element={<NovaSenha />} />
+      <Route path="/confirmar-email" element={<Suspense fallback={null}><ConfirmarEmail /></Suspense>} />
       <Route path="/privacidade" element={<Suspense fallback={null}><Privacidade /></Suspense>} />
       <Route path="/termos" element={<Suspense fallback={null}><Termos /></Suspense>} />
       <Route path="/contestar" element={<Suspense fallback={null}><Contestar /></Suspense>} />

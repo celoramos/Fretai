@@ -77,8 +77,10 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 | `FRETAI_ADMIN_EMAIL`, `_SENHA`, `_CPF` | primeiro administrador | nenhum administrador |
 | `FRETAI_PROXY` | de onde vem o IP de quem chama, usado nos limites de tentativas: `native` lê o `X-Forwarded-For` de um proxy em rede privada; `none` ignora o cabeçalho, para a API exposta sem proxy | `native` |
 | `FRETAI_SENHA_CONFERIR_VAZAMENTO` | recusa senha que já vazou, consultando o Have I Been Pwned (vão só os 5 primeiros caracteres do hash; fora do ar, a senha passa) | `true` |
-| `FRETAI_URL_FRONT` | endereço do app; o link de senha nova aponta para `{url}/nova-senha` | `http://localhost:5173` |
-| `FRETAI_EMAIL_HABILITADO`, `FRETAI_EMAIL_REMETENTE` | envio do link de senha nova por e-mail; o remetente tem de ser um que o SMTP aceita | o link sai só no log: em produção, ninguém recupera a senha |
+| `FRETAI_URL_FRONT` | endereço do app; os links do e-mail apontam para `{url}/nova-senha` e `{url}/confirmar-email` | `http://localhost:5173` |
+| `FRETAI_EMAIL_HABILITADO`, `FRETAI_EMAIL_REMETENTE` | envio dos links de senha nova e de confirmar o e-mail; o remetente tem de ser um que o SMTP aceita | os links saem só no log: em produção, ninguém recupera a senha nem confirma o cadastro |
+| `FRETAI_EXIGIR_EMAIL_CONFIRMADO` | pedir, publicar, propor e aceitar frete só com o e-mail do cadastro confirmado | `true`; com `false`, a conta nova negocia sem abrir o link |
+| `FRETAI_EXIGIR_APROVACAO_EMPRESA` | empresa nova só publica depois que um administrador confere o cadastro | `true`; com `false`, a empresa nasce aprovada |
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | servidor SMTP (STARTTLS na 587, timeout de 5 s) | — |
 | `FRETAI_ARQUIVOS_PROVEDOR` | `local` ou `s3` | `local` |
 | `FRETAI_ARQUIVOS_SEGREDO` | assinatura dos links de arquivo do provedor `local` | segredo aleatório a cada subida: os links caem ao reiniciar |
@@ -223,9 +225,11 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | POST | `/api/auth/google` | público; entra com o ID token do botão do Google (404 CADASTRO_NECESSARIO se não tem conta) |
 | POST | `/api/auth/refresh` | público; pelo cookie, devolve outro access token e troca o cookie |
 | POST | `/api/auth/logout` | público; encerra a sessão do cookie e o apaga |
-| GET | `/api/auth/eu` | quem está logado, com nome e e-mail |
+| GET | `/api/auth/eu` | quem está logado, com nome, e-mail, se o e-mail está confirmado e se a conta tem senha |
 | POST | `/api/auth/senha/link` | público; manda ao e-mail um link de senha nova (uso único, prazo curto) |
-| POST | `/api/auth/senha/nova` | público; troca a senha com o token do link |
+| POST | `/api/auth/senha/nova` | público; troca a senha com o token do link, que também confirma o e-mail |
+| POST | `/api/auth/email/link` | manda de novo o link que confirma o e-mail de quem está logado (vale 2 dias; 5 pedidos por conta na janela do limite) |
+| POST | `/api/auth/email/confirmacao` | público; confirma o e-mail com o token do link |
 | GET | `/api/enderecos/cep/{cep}` | bairro, cidade e UF do CEP, para o formulário mostrar antes de enviar |
 
 **Cadastros**
@@ -236,11 +240,16 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | GET / PUT | `/api/clientes/{id}` | cadastro do cliente: leitura e correção de nome e telefone (só o próprio) |
 | POST | `/api/empresas` | público; cadastra empresa (razão social lida da Receita) e o responsável |
 | GET | `/api/empresas` | administrador; lista empresas ativas, paginado |
-| GET / PUT / DELETE | `/api/empresas/{id}` | detalhe, edição e desativação (só a própria empresa) |
+| GET / PUT | `/api/empresas/{id}` | detalhe e edição (só a própria empresa) |
+| DELETE | `/api/empresas/{id}` | administrador; desativa a empresa |
+| GET | `/api/empresas/pendentes` | administrador; fila de cadastros a conferir |
+| POST | `/api/empresas/{id}/aprovacao`, `/recusa` | administrador; aprova ou recusa com motivo |
+| POST | `/api/empresas/{id}/analise` | a empresa recusada pede outra análise |
 | GET | `/api/empresas/{cnpj}` | público; dados de um CNPJ na Receita |
 | POST | `/api/motoristas` | público; cadastra motorista |
 | GET | `/api/motoristas` | lista motoristas (empresa e admin); telefone e e-mail só vão para o admin |
-| GET / PUT / DELETE | `/api/motoristas/{id}` | detalhe, edição e desativação (só o próprio) |
+| GET / PUT | `/api/motoristas/{id}` | detalhe e edição (só o próprio) |
+| DELETE | `/api/motoristas/{id}` | administrador; desativa o motorista |
 | PATCH | `/api/motoristas/{id}/preferencias` | aceita ou não frete em feriado |
 | PUT | `/api/motoristas/{id}/chave-pix` | chave Pix para receber |
 | PUT | `/api/motoristas/{id}/base` | base e raio para avisos de frete novo |

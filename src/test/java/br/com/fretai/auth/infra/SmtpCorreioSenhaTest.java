@@ -54,6 +54,19 @@ class SmtpCorreioSenhaTest {
     }
 
     @Test
+    @DisplayName("O link que confirma o e-mail do cadastro sai com o assunto e o texto dele")
+    void confirmacao() {
+        String link = "https://app.fretai.test/confirmar-email?token=abc123";
+        correio.enviarConfirmacao("ana@email.com", "Ana Pereira", link);
+
+        ArgumentCaptor<SimpleMailMessage> enviada = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(smtp).send(enviada.capture());
+        assertEquals("Fretaí: confirme o seu e-mail", enviada.getValue().getSubject());
+        assertTrue(enviada.getValue().getText().startsWith("Olá, Ana."), enviada.getValue().getText());
+        assertTrue(enviada.getValue().getText().contains(link), enviada.getValue().getText());
+    }
+
+    @Test
     @DisplayName("Servidor de e-mail fora do ar não vira erro: a resposta do pedido não pode mudar por isso")
     void falhaNoEnvioNaoSobe() {
         doThrow(new MailSendException("smtp fora do ar")).when(smtp).send(any(SimpleMailMessage.class));
