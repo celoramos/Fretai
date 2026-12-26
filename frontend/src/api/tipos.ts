@@ -106,6 +106,8 @@ export interface Frete {
   domingo: boolean
   distanciaKm: number | null
   distanciaEstimada: boolean | null
+  /** Quanto sai na partida para quem aceita o anúncio, em %. Quem negocia combina o seu na proposta. */
+  adiantamentoAnunciado: number
   valorAcordado: number | null
   adiantamentoPercentual: number | null
   prazoEntrega: string | null
@@ -138,6 +140,8 @@ export interface Estadia {
   valorToneladaHora: number | null
   franquiaHoras: number | null
   total: number | null
+  /** O que quem contratou deve, fechado na entrega ou quando ele cancela com o motorista já parado. Nulo antes disso. */
+  aPagar: number | null
 }
 
 /** O Pix da estadia, separado do Pix do frete. RETIDO: pago, a caminho do motorista. LIBERADO: já com ele. */
@@ -259,6 +263,10 @@ export interface Eu {
   empresaId: string | null
   nome: string
   email: string
+  /** Falso na conta que só entra pelo Google: ela confirma com ele o que a outra confirma com a senha. */
+  temSenha: boolean
+  /** Falso até a pessoa abrir o link do cadastro. */
+  emailConfirmado: boolean
 }
 
 /** GET /api/fretes/{id}/contato: o outro lado do frete, para o WhatsApp. Só depois do aceite. */
@@ -371,6 +379,7 @@ export interface PublicarFrete {
   /** null quando valorACombinar: um dos dois, nunca ambos. */
   valor: number | null
   valorACombinar: boolean
+  adiantamentoPercentual: number
   dataColeta: string
   veiculosAceitos: string[]
   carroceriasAceitas: string[]
@@ -448,6 +457,9 @@ export interface Motorista {
   /** Categoria no RNTRC e jeito de receber: nulos até o motorista declarar (habilitação ANTT). */
   categoriaAntt: CategoriaAntt | null
   enquadramentoFiscal: EnquadramentoFiscal | null
+  /** Onde costuma pegar carga e até que distância: a busca abre aqui. Nulos até ele escolher no Perfil. */
+  baseCep: string | null
+  raioInteresseKm: number | null
 }
 
 export type CategoriaAntt = 'TAC' | 'ETC' | 'CTC'
@@ -603,6 +615,21 @@ export interface Empresa {
   telefone: string
   ativa: boolean
   criadoEm: string
+  /** Só a aprovada publica; motivoRecusa vem com RECUSADA. */
+  situacao: 'EM_ANALISE' | 'APROVADA' | 'RECUSADA'
+  motivoRecusa: string | null
+}
+
+/** GET /api/empresas/pendentes: empresa nova na fila do admin, com quem fez o cadastro. */
+export interface EmpresaPendente {
+  id: string
+  cnpj: string
+  razaoSocial: string
+  nomeFantasia: string | null
+  tipo: TipoEmpresa
+  telefone: string
+  responsavel: { nome: string; cpfMascarado: string; email: string; telefone: string }
+  naFilaDesde: string
 }
 
 /** GET /api/piso-antt e PUT /api/piso-antt/{tipoCarga}/{eixos}. Piso = distância × ccd + cc. */

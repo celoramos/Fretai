@@ -1,6 +1,6 @@
 /** Rotas que respondem sem login: entrar, cadastrar, contestar entrega, senha e calendário. */
 import { lerConta } from '../../cliente'
-import { CREDENCIAL_GOOGLE_DEMO, GOOGLE_DEMO, contas, emailDoLink, guardarConta, tokensDe } from '../contas'
+import { CREDENCIAL_GOOGLE_DEMO, GOOGLE_DEMO, contaLogada, contas, emailDoLink, gravarLogado, guardarConta, tokensDe } from '../contas'
 import { canhotos, codigos, contestar } from '../entrega'
 import { verificarData } from '../calendario'
 import { invalido, json, problema } from '../resposta'
@@ -16,6 +16,7 @@ export const rotasPublicas: Rota[] = [
       if (!conta || conta.senha === null || b.senha !== conta.senha) {
         return problema(401, 'Login inválido', 'E-mail ou senha incorretos.')
       }
+      gravarLogado(email)
       return json(tokensDe(conta.papel))
     },
   },
@@ -29,6 +30,7 @@ export const rotasPublicas: Rota[] = [
         return json({ title: 'Conta não encontrada', detail: 'Ainda não existe conta com esse Google. Complete o cadastro para continuar.',
           status: 404, codigo: 'CADASTRO_NECESSARIO', email: GOOGLE_DEMO.email, nome: GOOGLE_DEMO.nome }, 404)
       }
+      gravarLogado(GOOGLE_DEMO.email)
       return json(tokensDe(conta.papel))
     },
   },
@@ -40,7 +42,7 @@ export const rotasPublicas: Rota[] = [
       const google = pessoa.credencialGoogle === CREDENCIAL_GOOGLE_DEMO
       const email = google ? GOOGLE_DEMO.email : String(pessoa.email ?? '').toLowerCase()
       if (contas[email]) return problema(409, 'Conflito', 'Já existe uma conta com esse e-mail.')
-      guardarConta(email, { senha: google ? null : String(pessoa.senha ?? ''), papel })
+      guardarConta(email, { senha: google ? null : String(pessoa.senha ?? ''), papel, faltaConfirmar: !google })
       return json({ id: { MOTORISTA: M1, CLIENTE: U_CLIENTE, EMPRESA: E1 }[papel], email }, 201)
     },
   },
@@ -72,9 +74,18 @@ export const rotasPublicas: Rota[] = [
     responder: ({ b }) => {
       const senha = String(b.senha ?? '')
       if (senha.length < 8 || senha.length > 72) return invalido({ senha: 'A senha deve ter entre 8 e 72 caracteres.' })
-      if (b.token !== 'demo') return problema(422, 'Regra de negócio', 'Este link não vale mais. Peça outro na tela de entrar.')
+      if (b.token !== 'demo') return problema(422, 'Não deu para continuar', 'Este link não vale mais. Peça outro na tela de entrar.')
       const doLink = emailDoLink.ler()
-      if (doLink && contas[doLink]) guardarConta(doLink, { ...contas[doLink], senha })
+      if (doLink && contas[doLink]) guardarConta(doLink, { ...contas[doLink], senha, faltaConfirmar: false })
+      return new Response(null, { status: 204 })
+    },
+  },
+  {
+    metodo: 'POST', caminho: '/api/auth/email/confirmacao',
+    responder: ({ b }) => {
+      const logada = b.token === 'demo' ? contaLogada() : null
+      if (!logada) return problema(422, 'Não deu para continuar', 'Este link não vale mais. Entre na conta e peça outro.')
+      guardarConta(logada.email, { ...logada.conta, faltaConfirmar: false })
       return new Response(null, { status: 204 })
     },
   },

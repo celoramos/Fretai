@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -58,6 +59,13 @@ public interface FreteRepository extends JpaRepository<Frete, UUID> {
             WHERE f.motorista.id = :motoristaId AND f.status IN :status
               AND (c.id = :usuarioId OR e.id = :empresaId)""")
     boolean contratanteFechouCom(UUID motoristaId, UUID usuarioId, UUID empresaId, Collection<StatusFrete> status);
+
+    /** Os fretes em que esta pessoa está, de um lado ou do outro, menos os que estão nestes status; o mais antigo antes. */
+    @Query("""
+            SELECT f FROM Frete f LEFT JOIN f.cliente c LEFT JOIN f.empresa e LEFT JOIN f.motorista m
+            WHERE (c.id = :usuarioId OR m.id = :usuarioId OR e.id = :empresaId) AND f.status NOT IN :fora
+            ORDER BY f.criadoEm""")
+    List<Frete> deQuemForaDe(UUID usuarioId, UUID empresaId, Collection<StatusFrete> fora, Limit limite);
 
     /** Em trânsito, com a entrega prevista entre as datas, e o motorista ainda não avisado de frete de volta. */
     @Query("""

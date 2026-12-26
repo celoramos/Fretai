@@ -20,6 +20,10 @@ public final class EventosFrete {
     public record PropostaRecebida(UUID propostaId) {
     }
 
+    /** Quem contratou não quis a proposta do motorista. */
+    public record PropostaRecusada(UUID propostaId) {
+    }
+
     /** @param quemAceitou MOTORISTA quando ele topou o valor anunciado ou a proposta do contratante */
     public record FreteAceito(UUID freteId, Papel quemAceitou) {
     }

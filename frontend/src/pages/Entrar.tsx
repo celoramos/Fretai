@@ -39,9 +39,10 @@ function errosDoLogin(problema: Problema | null) {
 export function Entrar() {
   const computador = useComputador()
   useTitulo('Entrar')
-  const { conta, entrar, entrarComGoogle } = useSessao()
+  const { conta, entrar, entrarComGoogle, avisoDaSaida } = useSessao()
   const navegar = useNavigate()
   const { state } = useLocation() as { state: { aviso?: string } | null }
+  const aviso = state?.aviso ?? avisoDaSaida
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -75,7 +76,7 @@ export function Entrar() {
     setProblema(null)
     const digitado = email.trim()
     if (!EMAIL.test(digitado)) {
-      setProblema({ title: 'Dados inválidos', detail: '', status: 400, erros: { email: 'Digite o e-mail da sua conta para receber o link.' } })
+      setProblema({ title: 'Confira os campos', detail: '', status: 400, erros: { email: 'Digite o e-mail da sua conta para receber o link.' } })
       campoEmail.current?.focus()
       return
     }
@@ -115,13 +116,13 @@ export function Entrar() {
     <main className="entrar">
       <section className="entrar__form-area">
         <div className="entrar__coluna">
-          <Link to="/" className="entrar__marca" aria-label="Fretaí, página inicial"><Marca /></Link>
+          <div className="entrar__marca"><Marca /></div>
           <form className="formulario" onSubmit={enviar} noValidate aria-describedby={geral ? 'erro-login' : undefined}>
             <div className="entrar__cabeca">
               <h1 className="entrar__h1">Entrar</h1>
               <p className="entrar__sub">Peça um frete ou pegue o próximo, com o pagamento garantido.</p>
             </div>
-            {state?.aviso && <Aviso tom="garantido" titulo={state.aviso} />}
+            {aviso && <Aviso tom="garantido" titulo={aviso} />}
 
             <CampoEmail refCampo={campoEmail} email={email} erro={erroEmail} mudar={(v) => { setEmail(v); setLink('parado') }} />
 

@@ -28,7 +28,7 @@ function Pagina({ titulo, atualizadaEm, children }: { titulo: string; atualizada
   return (
     <div className="legal">
       <header className="legal__topo">
-        <Link to="/" className="legal__marca" aria-label="Fretaí, página inicial"><Marca /></Link>
+        <Link to="/" className="legal__marca" aria-label="Fretaí, entrar no app"><Marca /></Link>
       </header>
       <main className="legal__texto" id="conteudo">
         <h1>{titulo}</h1>
@@ -41,7 +41,7 @@ function Pagina({ titulo, atualizadaEm, children }: { titulo: string; atualizada
       <footer className="legal__rodape">
         <Link to="/privacidade">Privacidade</Link>
         <Link to="/termos">Termos de uso</Link>
-        <Link to="/">Início</Link>
+        <Link to="/">Abrir o app</Link>
       </footer>
     </div>
   )
@@ -84,8 +84,8 @@ export function Privacidade() {
             <dd>Até cinco fotos do que vai no veículo. Os motoristas que veem o pedido veem as fotos antes de aceitar, para decidir se o veículo leva. Base: execução do contrato.</dd>
           </div>
           <div>
-            <dt>Seu e-mail, quando você pede uma senha nova</dt>
-            <dd>Mandamos para ele um link que vale por pouco tempo e serve uma vez só. Base: execução do contrato e segurança.</dd>
+            <dt>Seu e-mail, quando você cria a conta ou pede uma senha nova</dt>
+            <dd>Mandamos para ele um link: o do cadastro confirma que o e-mail é seu e vale 2 dias; o da senha vale por pouco tempo e serve uma vez só. Base: execução do contrato e segurança.</dd>
           </div>
           <div>
             <dt>Seu telefone para o outro lado do frete</dt>
@@ -109,7 +109,7 @@ export function Privacidade() {
           </div>
           <div>
             <dt>Motorista: o CEP e a distância que você escolhe para os avisos</dt>
-            <dd>Para avisar quando sai um frete perto de você.</dd>
+            <dd>Para avisar quando sai um frete perto de você e abrir a busca a partir dali.</dd>
           </div>
           <div>
             <dt>No canhoto: foto, assinatura, nome de quem recebeu e o GPS</dt>
@@ -125,7 +125,7 @@ export function Privacidade() {
               Para as empresas saberem que quem dirige é o dono da conta: no cadastro e, nos fretes que pedirem, na saída da carga.
               No cadastro, um administrador do Fretaí vê a CNH e a selfie para conferir se as duas são suas, e a selfie é
               apagada assim que ele decide. Ficam o resultado, a nota da comparação, a data e um desenho do seu rosto,
-              cifrado, usado só para conferir de novo na saída. A selfie da saída não fica guardada. Quando você desativa a conta, o desenho do rosto e a selfie são apagados. A comparação
+              cifrado, usado só para conferir de novo na saída. A selfie da saída não fica guardada. Quando você fecha a conta, o desenho do rosto e a selfie são apagados. A comparação
               roda no próprio Fretaí: a foto não vai para outra empresa. Base: prevenção à fraude na identificação
               (LGPD, art. 11, II, "g").
             </dd>
@@ -204,7 +204,7 @@ function QuemMaisRecebe() {
         <li><strong>OpenStreetMap</strong>: a rua, o número e a cidade da coleta e da entrega, para achar os pontos no mapa. Sem nome nem telefone.</li>
         <li><strong>GraphHopper</strong>: os pontos da coleta e da entrega, para calcular a distância de estrada, quando essa consulta estiver ligada.</li>
         <li><strong>Have I Been Pwned</strong>: um pedaço de 5 letras do código embaralhado da sua senha nova, para saber se ela já vazou. A senha não sai daqui.</li>
-        <li><strong>Serviço de e-mail</strong>: seu e-mail, para mandar o link de senha nova, quando o envio estiver ligado.</li>
+        <li><strong>Serviço de e-mail</strong>: seu e-mail, para mandar o link que confirma o cadastro e o de senha nova, quando o envio estiver ligado.</li>
       </ul>
       <Lacuna>onde o sistema fica hospedado, qual empresa guarda os arquivos e qual manda os e-mails.</Lacuna>
       <p>A gente não vende seus dados e não usa seus dados para treinar inteligência artificial.</p>
@@ -235,7 +235,7 @@ export function Termos() {
           <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
           <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino. Se o mapa não tem o número do endereço, a margem é maior.</li>
           <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li>
-          <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista.</li>
+          <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista. Se quem contratou cancela com o motorista já parado na coleta, a espera até ali também é paga. Quem deve estadia não publica outro frete até pagar.</li>
         </ol>
         <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
         <Lacuna>se o Fretaí cobra alguma taxa, de quem e quanto.</Lacuna>
@@ -249,12 +249,15 @@ export function Termos() {
           <li>Empresa: descrever a carga como ela é e pagar no aceite.</li>
           <li>Os dois: avaliar com honestidade. A reputação é o que dá confiança para o outro lado.</li>
         </ul>
+        <p>Antes do primeiro frete, a gente confere duas coisas: o e-mail, pelo link que mandamos no cadastro, e, na conta de empresa, se o CNPJ é mesmo dela. Até lá, a conta entra e olha, mas não pede, não publica e não fecha frete.</p>
         <p>Conta com dados falsos, golpe ou calote pode ser suspensa.</p>
       </section>
 
       <section>
         <h2>Fechar a conta</h2>
-        <Lacuna>como pedir o fechamento da conta e o que acontece com fretes e pagamentos em andamento.</Lacuna>
+        <p>Você fecha a sua conta no app, na tela com os seus dados, confirmando com a senha ou com a conta Google.</p>
+        <p>Com frete em aberto, estadia por pagar ou Pix a caminho, a conta ainda não fecha: o app diz o que falta. Terminou, pode fechar.</p>
+        <p>Conta fechada sai de todos os aparelhos e não reabre pelo app. O histórico de fretes e pagamentos fica guardado, porque o outro lado também precisa dele. O cadastro do rosto do motorista é apagado.</p>
       </section>
 
       <section>

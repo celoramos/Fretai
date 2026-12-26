@@ -58,6 +58,44 @@ class PropostaTest {
     }
 
     @Test
+    @DisplayName("Quem aceita direto leva o adiantamento que a empresa anunciou")
+    void aceiteDiretoComAdiantamento() {
+        Frete anunciado = Fixtures.fretePublicado(Fixtures.embarcador());
+        anunciado.definirAdiantamento(new BigDecimal("40"));
+
+        anunciado.aceitarPeloValorAnunciado(motorista, Fixtures.carretaSider(motorista), autor);
+
+        assertEquals(new BigDecimal("40"), anunciado.getAdiantamentoPercentual());
+    }
+
+    @Test
+    @DisplayName("O adiantamento anunciado vai de 0 a 100% e não muda depois da primeira proposta")
+    void adiantamentoAnunciado() {
+        Frete anunciado = Fixtures.fretePublicado(Fixtures.embarcador());
+        assertEquals(BigDecimal.ZERO, anunciado.getAdiantamentoAnunciado());
+        assertThrows(RegraNegocioException.class, () -> anunciado.definirAdiantamento(new BigDecimal("101")));
+        assertThrows(RegraNegocioException.class, () -> anunciado.definirAdiantamento(new BigDecimal("-1")));
+        anunciado.definirAdiantamento(new BigDecimal("30"));
+
+        anunciado.receberProposta(autor);
+
+        assertThrows(IllegalStateException.class, () -> anunciado.definirAdiantamento(new BigDecimal("50")));
+        assertDoesNotThrow(() -> anunciado.definirAdiantamento(new BigDecimal("30.00")));
+        assertEquals(new BigDecimal("30"), anunciado.getAdiantamentoAnunciado());
+    }
+
+    @Test
+    @DisplayName("Em frete de pessoa física nada sai antes da entrega: proposta com adiantamento é recusada")
+    void clienteNaoAdianta() {
+        Frete deCliente = Fixtures.fretePendente();
+        Veiculo veiculo = Fixtures.carretaSider(motorista);
+
+        assertThrows(RegraNegocioException.class, () -> new Proposta(deCliente, motorista, veiculo, autor,
+                new BigDecimal("200"), new BigDecimal("40"), null, null));
+        assertThrows(RegraNegocioException.class, () -> deCliente.definirAdiantamento(new BigDecimal("40")));
+    }
+
+    @Test
     @DisplayName("Frete a combinar não aceita 'pelo valor anunciado'")
     void aCombinar() {
         assertThrows(RegraNegocioException.class,

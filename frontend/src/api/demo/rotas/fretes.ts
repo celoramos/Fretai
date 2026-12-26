@@ -15,7 +15,7 @@ function situacaoDaSaida(f: Frete, saida: Saida) {
 }
 
 function selfieDaSaida(f: Frete, saida: Saida, { token }: Autenticado) {
-  if (token !== 'demo-motorista' || f.motorista?.id !== M1) return problema(403, 'Acesso negado', 'Só o motorista do frete tira a selfie da saída.')
+  if (token !== 'demo-motorista' || f.motorista?.id !== M1) return problema(403, 'Você não tem acesso a isso', 'Só o motorista do frete tira a selfie da saída.')
   if (!f.exigirRostoNaSaida) return problema(422, 'Sem conferência', 'Este frete não pede a conferência do rosto na saída.')
   if (!rostoConferido(M1)) return rostoNecessario()
   if (saida.tentativas >= TENTATIVAS_SAIDA) {
@@ -30,9 +30,9 @@ function selfieDaSaida(f: Frete, saida: Saida, { token }: Autenticado) {
 }
 
 function liberarSaida(f: Frete, saida: Saida, { token }: Autenticado) {
-  if (token === 'demo-motorista' || token === 'demo-admin') return problema(403, 'Acesso negado', 'Só quem contratou o frete libera a saída.')
+  if (token === 'demo-motorista' || token === 'demo-admin') return problema(403, 'Você não tem acesso a isso', 'Só quem contratou o frete libera a saída.')
   if (!f.exigirRostoNaSaida) return problema(422, 'Sem conferência', 'Este frete não pede a conferência do rosto na saída.')
-  if (f.status !== 'ACEITO') return problema(409, 'Operação não permitida no status atual', 'Para iniciar o transporte, o frete deve estar aceito por um motorista.')
+  if (f.status !== 'ACEITO') return problema(409, 'Não dá para fazer isso agora', 'Para iniciar o transporte, o frete deve estar aceito por um motorista.')
   if (!saida.falhou) return problema(422, 'Nada a liberar', 'Só dá para liberar a saída depois de uma conferência do rosto que falhou.')
   ;(eventos[f.id] ??= []).push({ ...ev(f.status, 'EM_TRANSITO', token === 'demo-cliente' ? 'CLIENTE' : 'EMPRESA', 0), observacao: 'Saída liberada pelo contratante, sem conferência facial.' })
   f.status = 'EM_TRANSITO'
@@ -58,7 +58,8 @@ export const rotasDeFretes: Rota<Autenticado>[] = [
     metodo: 'POST', caminho: /^\/api\/fretes\/empresa\/([^/]+)$/,
     responder: ({ b }) => {
       const erros = errosDaPublicacao(b)
-      if (Object.keys(erros).length) return json({ title: 'Dados inválidos', detail: 'Confira os campos marcados.', status: 400, erros }, 400)
+      if (Object.keys(erros).length) return json({ title: 'Confira os campos', detail: 'Confira os campos marcados.', status: 400, erros }, 400)
+      // A API também recusa quem deve estadia. Aqui não: f8 já nasce devendo, e a publicação não teria como ser vista.
       return json(publicar(b), 201)
     },
   },
@@ -72,14 +73,14 @@ export const rotasDeFretes: Rota<Autenticado>[] = [
   {
     metodo: 'GET', caminho: /^\/api\/fretes\/cliente\/([^/]+)$/,
     responder: ({ token }, m) => {
-      if (token !== 'demo-admin' && !(token === 'demo-cliente' && m[1] === U_CLIENTE)) return problema(403, 'Acesso negado', 'Você não tem permissão para esta ação.')
+      if (token !== 'demo-admin' && !(token === 'demo-cliente' && m[1] === U_CLIENTE)) return problema(403, 'Você não tem acesso a isso', 'Você não tem permissão para esta ação.')
       return json(pagina(fretes.filter((f) => f.cliente?.id === m[1]).sort((a, z) => z.criadoEm.localeCompare(a.criadoEm))))
     },
   },
   {
     metodo: 'POST', caminho: '/api/fretes',
     responder: ({ b, token }) => {
-      if (token !== 'demo-cliente' || b.clienteId !== U_CLIENTE) return problema(403, 'Acesso negado', 'Você não tem permissão para esta ação.')
+      if (token !== 'demo-cliente' || b.clienteId !== U_CLIENTE) return problema(403, 'Você não tem acesso a isso', 'Você não tem permissão para esta ação.')
       const erros = errosDoPedido(b)
       if (Object.keys(erros).length) return invalido(erros)
       return json(pedir(b), 201)

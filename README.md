@@ -77,8 +77,10 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 | `FRETAI_ADMIN_EMAIL`, `_SENHA`, `_CPF` | primeiro administrador | nenhum administrador |
 | `FRETAI_PROXY` | de onde vem o IP de quem chama, usado nos limites de tentativas: `native` lê o `X-Forwarded-For` de um proxy em rede privada; `none` ignora o cabeçalho, para a API exposta sem proxy | `native` |
 | `FRETAI_SENHA_CONFERIR_VAZAMENTO` | recusa senha que já vazou, consultando o Have I Been Pwned (vão só os 5 primeiros caracteres do hash; fora do ar, a senha passa) | `true` |
-| `FRETAI_URL_FRONT` | endereço do app; o link de senha nova aponta para `{url}/nova-senha` | `http://localhost:5173` |
-| `FRETAI_EMAIL_HABILITADO`, `FRETAI_EMAIL_REMETENTE` | envio do link de senha nova por e-mail; o remetente tem de ser um que o SMTP aceita | o link sai só no log: em produção, ninguém recupera a senha |
+| `FRETAI_URL_FRONT` | endereço do app; os links do e-mail apontam para `{url}/nova-senha` e `{url}/confirmar-email` | `http://localhost:5173` |
+| `FRETAI_EMAIL_HABILITADO`, `FRETAI_EMAIL_REMETENTE` | envio dos links de senha nova e de confirmar o e-mail; o remetente tem de ser um que o SMTP aceita | os links saem só no log: em produção, ninguém recupera a senha nem confirma o cadastro |
+| `FRETAI_EXIGIR_EMAIL_CONFIRMADO` | pedir, publicar, propor e aceitar frete só com o e-mail do cadastro confirmado | `true`; com `false`, a conta nova negocia sem abrir o link |
+| `FRETAI_EXIGIR_APROVACAO_EMPRESA` | empresa nova só publica depois que um administrador confere o cadastro | `true`; com `false`, a empresa nasce aprovada |
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | servidor SMTP (STARTTLS na 587, timeout de 5 s) | — |
 | `FRETAI_ARQUIVOS_PROVEDOR` | `local` ou `s3` | `local` |
 | `FRETAI_ARQUIVOS_SEGREDO` | assinatura dos links de arquivo do provedor `local` | segredo aleatório a cada subida: os links caem ao reiniciar |
@@ -209,7 +211,7 @@ Depois que a carga sai não há cancelamento: problema na entrega é contestaç�
 
 O pagamento tem o seu próprio ciclo: `PENDENTE → RETIDO → ADIANTAMENTO_LIBERADO → LIBERADO`, ou `ESTORNADO` se o frete for cancelado antes da saída.
 
-A estadia (tempo parado além de 5 h na coleta ou na entrega, Lei 11.442/2007) só tem valor fechado depois da entrega, quando o Pix do frete já foi pago. Por isso é outra cobrança do mesmo frete, com `finalidade = ESTADIA`: quem contratou gera e paga (`PENDENTE → RETIDO`), e o valor inteiro vai na hora para o motorista (`LIBERADO`). Ela não segura o saldo do frete, e a contestação da entrega não segura a estadia.
+A estadia (tempo parado além de 5 h na coleta ou na entrega, Lei 11.442/2007) só tem valor fechado depois da entrega, quando o Pix do frete já foi pago, ou quando quem contratou cancela com o motorista já parado na coleta. O valor fica gravado em `frete.estadia_a_pagar`. Por isso é outra cobrança do mesmo frete, com `finalidade = ESTADIA`: quem contratou gera e paga (`PENDENTE → RETIDO`), e o valor inteiro vai na hora para o motorista (`LIBERADO`). Ela não segura o saldo do frete, e a contestação da entrega não segura a estadia. Quem deve estadia não publica outro frete (422 "Estadia em aberto") até o Pix cair. Se é o motorista que desiste, ou um administrador que cancela, ninguém deve nada.
 
 ## Endpoints
 
@@ -223,9 +225,12 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | POST | `/api/auth/google` | público; entra com o ID token do botão do Google (404 CADASTRO_NECESSARIO se não tem conta) |
 | POST | `/api/auth/refresh` | público; pelo cookie, devolve outro access token e troca o cookie |
 | POST | `/api/auth/logout` | público; encerra a sessão do cookie e o apaga |
-| GET | `/api/auth/eu` | quem está logado, com nome e e-mail |
+| GET | `/api/auth/eu` | quem está logado, com nome, e-mail, se o e-mail está confirmado e se a conta tem senha |
 | POST | `/api/auth/senha/link` | público; manda ao e-mail um link de senha nova (uso único, prazo curto) |
-| POST | `/api/auth/senha/nova` | público; troca a senha com o token do link |
+| POST | `/api/auth/senha/nova` | público; troca a senha com o token do link, que também confirma o e-mail |
+| POST | `/api/auth/email/link` | manda de novo o link que confirma o e-mail de quem está logado (vale 2 dias; 5 pedidos por conta na janela do limite) |
+| POST | `/api/auth/email/confirmacao` | público; confirma o e-mail com o token do link |
+| POST | `/api/conta/encerramento` | fecha a própria conta, com a senha ou o Google; 422 com o motivo se há frete, estadia ou Pix em aberto |
 | GET | `/api/enderecos/cep/{cep}` | bairro, cidade e UF do CEP, para o formulário mostrar antes de enviar |
 
 **Cadastros**
@@ -236,11 +241,16 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | GET / PUT | `/api/clientes/{id}` | cadastro do cliente: leitura e correção de nome e telefone (só o próprio) |
 | POST | `/api/empresas` | público; cadastra empresa (razão social lida da Receita) e o responsável |
 | GET | `/api/empresas` | administrador; lista empresas ativas, paginado |
-| GET / PUT / DELETE | `/api/empresas/{id}` | detalhe, edição e desativação (só a própria empresa) |
+| GET / PUT | `/api/empresas/{id}` | detalhe e edição (só a própria empresa) |
+| DELETE | `/api/empresas/{id}` | administrador; desativa a empresa |
+| GET | `/api/empresas/pendentes` | administrador; fila de cadastros a conferir |
+| POST | `/api/empresas/{id}/aprovacao`, `/recusa` | administrador; aprova ou recusa com motivo |
+| POST | `/api/empresas/{id}/analise` | a empresa recusada pede outra análise |
 | GET | `/api/empresas/{cnpj}` | público; dados de um CNPJ na Receita |
 | POST | `/api/motoristas` | público; cadastra motorista |
 | GET | `/api/motoristas` | lista motoristas (empresa e admin); telefone e e-mail só vão para o admin |
-| GET / PUT / DELETE | `/api/motoristas/{id}` | detalhe, edição e desativação (só o próprio) |
+| GET / PUT | `/api/motoristas/{id}` | detalhe e edição (só o próprio) |
+| DELETE | `/api/motoristas/{id}` | administrador; desativa o motorista |
 | PATCH | `/api/motoristas/{id}/preferencias` | aceita ou não frete em feriado |
 | PUT | `/api/motoristas/{id}/chave-pix` | chave Pix para receber |
 | PUT | `/api/motoristas/{id}/base` | base e raio para avisos de frete novo |
@@ -253,7 +263,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 |---|---|---|
 | POST | `/api/fretes` | cliente pessoa física solicita frete |
 | GET | `/api/fretes/cliente/{clienteId}` | fretes do cliente pessoa física, paginado (só ele e admin) |
-| POST / GET | `/api/fretes/empresa/{empresaId}` | empresa publica frete / lista os seus |
+| POST / GET | `/api/fretes/empresa/{empresaId}` | empresa publica frete (422 se deve estadia) / lista os seus |
 | GET | `/api/fretes?status=PUBLICADO` | lista por status, paginado |
 | GET | `/api/fretes/busca` | busca por raio: origem (lat/lng ou CEP), raio, destino, veículo, carroceria, filtros SIM/NAO/AMBOS |
 | GET / PUT | `/api/fretes/{id}` | detalhe (com piso ANTT e alertas) / edição pela empresa antes de propostas |
@@ -280,7 +290,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | Método | Caminho | O que faz |
 |---|---|---|
 | POST / GET | `/api/fretes/{id}/pagamento` | gera a cobrança Pix / consulta o pagamento |
-| POST / GET | `/api/fretes/{id}/estadia/pagamento` | depois da entrega, gera o Pix do tempo parado (quem contratou) / consulta (também o motorista) |
+| POST / GET | `/api/fretes/{id}/estadia/pagamento` | depois da entrega ou do cancelamento, gera o Pix do tempo parado (quem contratou) / consulta (também o motorista) |
 | POST | `/api/webhooks/pagamentos` | público; webhook do PSP (token no cabeçalho) |
 | GET | `/api/admin/repasses/parados` | fila do admin: Pix que falharam três vezes, do mais antigo |
 | POST | `/api/admin/repasses/{id}/reenvio` | admin manda sair de novo, para a chave Pix atual do motorista |
@@ -395,7 +405,7 @@ A saída mostra a resposta do Asaas onde a documentação não é clara. Os webh
 - Entidades não são devolvidas pela API: a resposta sempre passa por um DTO, e nenhum DTO de resposta tem senha, CPF ou chave Pix.
 - Telefone e e-mail de uma pessoa só saem para ela mesma e para o administrador. O outro lado do frete recebe o telefone por `/api/fretes/{id}/contato`, depois do aceite.
 - CPF, CNPJ, telefone e placa são guardados sem máscara.
-- Excluir pela API desativa; o histórico continua.
+- Excluir pela API desativa; o histórico continua. Fechar a própria conta também: ela não entra mais, e só o cadastro do rosto é apagado.
 
 ## Pendente
 

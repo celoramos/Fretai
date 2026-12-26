@@ -57,8 +57,7 @@ export function PagamentosEmpresa() {
       Promise.all(fechados.map((f) => ouNulo(api<Pagamento>('GET', `/api/fretes/${f.id}/pagamento`)))),
       Promise.all(fechados.map(buscarEstadia)),
     ])
-    // Cancelado antes de gerar o Pix não tem dinheiro nenhum para mostrar.
-    return fechados.map((frete, i) => ({ frete, pagamento: pagamentos[i], estadia: estadias[i] })).filter((l) => l.pagamento != null || l.frete.status === 'ACEITO')
+    return fechados.map((frete, i) => ({ frete, pagamento: pagamentos[i], estadia: estadias[i] })).filter((l) => temFrete(l) || estadiaDevida(l.frete) > 0)
   }, [empresaId])
 
   return (
@@ -76,10 +75,15 @@ export function PagamentosEmpresa() {
   )
 }
 
+/** Cancelado antes de gerar o Pix não tem dinheiro do frete para mostrar; só a estadia, se o motorista já esperava. */
+const temFrete = ({ frete, pagamento }: Linha) => pagamento != null || frete.status === 'ACEITO'
+
 function somarEstadia({ frete, estadia }: Linha) {
   if (!estadia || estadia.status === 'PENDENTE') return { pago: 0, garantia: 0, aPagar: estadiaDevida(frete) }
   return { pago: estadia.valor, garantia: estadia.status === 'RETIDO' ? estadia.valor : 0, aPagar: 0 }
 }
+
+const valorDoFrete = ({ frete, pagamento }: Linha) => pagamento?.valorTotal ?? frete.valorAcordado ?? frete.valorTotal
 
 /** Os totais do resumo: o que já foi pago, o que está em garantia, o que falta pagar e o que voltou. */
 function somar(linhas: Linha[]) {
@@ -88,12 +92,13 @@ function somar(linhas: Linha[]) {
   let aPagar = 0
   let devolvido = 0
   for (const linha of linhas) {
-    const { frete, pagamento: p } = linha
+    const { pagamento: p } = linha
     const estadia = somarEstadia(linha)
     pago += estadia.pago
     garantia += estadia.garantia
     aPagar += estadia.aPagar
-    if (!p || p.status === 'PENDENTE') aPagar += p?.valorTotal ?? frete.valorAcordado ?? frete.valorTotal ?? 0
+    if (!temFrete(linha)) continue
+    if (!p || p.status === 'PENDENTE') aPagar += valorDoFrete(linha) ?? 0
     else if (p.status === 'ESTORNADO') devolvido += p.valorTotal
     else {
       // O que uma contestação mandou devolver fica em garantia até voltar de fato.
@@ -152,7 +157,7 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
           <tbody>
             {linhas.map((l) => (
               <Fragment key={l.frete.id}>
-                <LinhaDoPagamento linha={l} />
+                {temFrete(l) && <LinhaDoPagamento linha={l} />}
                 {estadiaDevida(l.frete) > 0 && <LinhaDaEstadia linha={l} />}
               </Fragment>
             ))}
@@ -164,11 +169,12 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
 }
 
 /** A situação, o valor e se ainda falta o Pix, de uma linha da tabela. */
-function resumoDaLinha({ frete: f, pagamento: p }: Linha) {
+function resumoDaLinha(linha: Linha) {
+  const p = linha.pagamento
   return {
     // Contestação que devolveu tudo, num frete sem adiantamento: nada foi para o motorista.
     situacao: SITUACAO[p && p.valorDevolucao === p.valorTotal ? 'ESTORNADO' : p?.status ?? 'SEM_PIX'],
-    valor: p?.valorTotal ?? f.valorAcordado ?? f.valorTotal,
+    valor: valorDoFrete(linha),
     aPagar: !p || p.status === 'PENDENTE',
   }
 }

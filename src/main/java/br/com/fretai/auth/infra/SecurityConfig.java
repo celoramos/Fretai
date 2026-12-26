@@ -49,7 +49,8 @@ class SecurityConfig {
                 .authorizeHttpRequests(rotas -> rotas
                         // Renovar e sair se autenticam pelo cookie da sessão.
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/google", "/api/auth/refresh",
-                                "/api/auth/logout", "/api/auth/senha/link", "/api/auth/senha/nova").permitAll()
+                                "/api/auth/logout", "/api/auth/senha/link", "/api/auth/senha/nova",
+                                "/api/auth/email/confirmacao").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/clientes", "/api/motoristas", "/api/empresas").permitAll()
                         // Consulta de CNPJ (formulário de cadastro), feriados e calendário: dados públicos.
                         .requestMatchers(HttpMethod.GET, "/api/empresas/{cnpj:[0-9A-Za-z.\\-]{14,18}}").permitAll()

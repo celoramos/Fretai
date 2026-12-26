@@ -48,7 +48,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     ProblemDetail naoEncontrado(RecursoNaoEncontradoException e) {
-        return problema(HttpStatus.NOT_FOUND, "Recurso não encontrado", e.getMessage());
+        return problema(HttpStatus.NOT_FOUND, "Não encontramos isso", e.getMessage());
     }
 
     @ExceptionHandler(CadastroNecessarioException.class)
@@ -70,7 +70,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(CredenciaisInvalidasException.class)
     ResponseEntity<ProblemDetail> credenciaisInvalidas(CredenciaisInvalidasException e) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
-                .body(problema(HttpStatus.UNAUTHORIZED, "Não autenticado", e.getMessage()));
+                .body(problema(HttpStatus.UNAUTHORIZED, "Não deu para entrar", e.getMessage()));
     }
 
     /** Recurso de outra pessoa: checagem de dono no service ou @PreAuthorize no controller. */
@@ -78,7 +78,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail acessoNegado(RuntimeException e) {
         String detalhe = e instanceof AcessoNegadoException ? e.getMessage()
                 : "Seu usuário não tem permissão para este recurso.";
-        return problema(HttpStatus.FORBIDDEN, "Acesso negado", detalhe);
+        return problema(HttpStatus.FORBIDDEN, "Você não tem acesso a isso", detalhe);
     }
 
     @ExceptionHandler(MuitasTentativasException.class)
@@ -91,18 +91,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ConflitoException.class)
     ProblemDetail conflito(ConflitoException e) {
-        return problema(HttpStatus.CONFLICT, "Dado já cadastrado", e.getMessage());
+        return problema(HttpStatus.CONFLICT, "Já está registrado", e.getMessage());
     }
 
     /** Transição de status inválida (ex.: concluir um frete que ainda está pendente). */
     @ExceptionHandler(IllegalStateException.class)
     ProblemDetail transicaoInvalida(IllegalStateException e) {
-        return problema(HttpStatus.CONFLICT, "Operação não permitida no status atual", e.getMessage());
+        return problema(HttpStatus.CONFLICT, "Não dá para fazer isso agora", e.getMessage());
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     ProblemDetail edicaoConcorrente(ObjectOptimisticLockingFailureException e) {
-        return problema(HttpStatus.CONFLICT, "Alteração concorrente",
+        return problema(HttpStatus.CONFLICT, "Alguém mudou isso antes de você",
                 "Este frete acabou de ser alterado por outra pessoa. Atualize e tente novamente.");
     }
 
@@ -114,7 +114,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail violacaoIntegridade(DataIntegrityViolationException e) {
         log.warn("Violação de integridade: {}",
                 e.getCause() instanceof ConstraintViolationException c ? c.getConstraintName() : "sem constraint");
-        return problema(HttpStatus.CONFLICT, "Dado já cadastrado", "Já existe um registro com esses dados.");
+        return problema(HttpStatus.CONFLICT, "Já está registrado", "Já existe um registro com esses dados.");
     }
 
     /** Inclui CEP inexistente: cada subclasse traz o próprio título. */
@@ -132,7 +132,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail argumentoInvalido(IllegalArgumentException e) {
-        return problema(HttpStatus.BAD_REQUEST, "Requisição inválida", e.getMessage());
+        return problema(HttpStatus.BAD_REQUEST, "Não entendemos o pedido", e.getMessage());
     }
 
     /** ?sort=campoQueNaoExiste: erro de quem chamou, não do servidor. */
@@ -157,7 +157,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         for (FieldError erro : ex.getBindingResult().getFieldErrors()) {
             erros.putIfAbsent(erro.getField(), erro.getDefaultMessage());
         }
-        ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Dados inválidos",
+        ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Confira os campos",
                 "Um ou mais campos estão inválidos.");
         problema.setProperty("erros", erros);
         return ResponseEntity.badRequest().body(problema);
@@ -168,7 +168,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
                                                                   HttpHeaders headers, HttpStatusCode status,
                                                                   WebRequest request) {
-        return ResponseEntity.badRequest().body(problema(HttpStatus.BAD_REQUEST, "Requisição inválida",
+        return ResponseEntity.badRequest().body(problema(HttpStatus.BAD_REQUEST, "Não entendemos o pedido",
                 "Não foi possível ler os dados enviados. Confira o formato."));
     }
 
@@ -180,7 +180,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 : ex.getPropertyName();
         String detalhe = nome == null ? "Um dos valores informados está em formato inválido."
                 : "O valor informado em \"" + nome + "\" está em formato inválido.";
-        return ResponseEntity.badRequest().body(problema(HttpStatus.BAD_REQUEST, "Requisição inválida", detalhe));
+        return ResponseEntity.badRequest().body(problema(HttpStatus.BAD_REQUEST, "Não entendemos o pedido", detalhe));
     }
 
     @Override
@@ -197,8 +197,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ProblemDetail> naoAutenticado(AuthenticationException e) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
-                .body(problema(HttpStatus.UNAUTHORIZED, "Não autenticado",
-                        "Envie um access token válido no cabeçalho Authorization: Bearer <token>."));
+                .body(problema(HttpStatus.UNAUTHORIZED, "Entre na sua conta",
+                        "Sua sessão terminou. Entre de novo para continuar."));
     }
 
     /**
@@ -208,7 +208,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     ProblemDetail erroInesperado(Exception e) {
         log.error("Erro inesperado", e);
-        ProblemDetail problema = problema(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno",
+        ProblemDetail problema = problema(HttpStatus.INTERNAL_SERVER_ERROR, "Erro do nosso lado",
                 "Algo deu errado do nosso lado. Tente de novo em instantes.");
         // O código da requisição liga o que o usuário viu à linha do log.
         problema.setProperty("requestId", MDC.get(IdDaRequisicaoFilter.CHAVE_MDC));

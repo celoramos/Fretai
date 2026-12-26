@@ -46,6 +46,9 @@ public abstract class Usuario {
     @Column(unique = true)
     private String googleSub;
 
+    /** Quando a pessoa provou que o e-mail é dela: pelo link do cadastro, pelo da senha nova ou pelo Google. */
+    private Instant emailConfirmadoEm;
+
     @Column(nullable = false, length = 20)
     private String telefone;
 
@@ -113,7 +116,6 @@ public abstract class Usuario {
         return senhaHash != null;
     }
 
-    /** Liga a conta Google. Uma conta Fretaí aceita uma conta Google só, e não troca por outra. */
     /** Senha nova, pelo link de esqueci a senha. Recebe o hash: a senha em si nunca entra aqui. */
     public void definirSenha(String senhaHash) {
         if (senhaHash == null || senhaHash.isBlank()) {
@@ -125,7 +127,7 @@ public abstract class Usuario {
 
     /**
      * A conta passa a entrar só pelo Google. Usado quando o dono do e-mail entra com o Google numa conta que
-     * alguém criou com senha: sem o e-mail confirmado no cadastro, essa senha pode ser de outra pessoa.
+     * alguém criou com senha: essa senha pode ser de outra pessoa.
      */
     public void removerSenha() {
         this.senhaHash = null;
@@ -137,11 +139,26 @@ public abstract class Usuario {
         return googleSub != null && googleSub.equals(sub);
     }
 
+    /**
+     * Liga a conta Google. Uma conta Fretaí aceita uma conta Google só, e não troca por outra. O e-mail é o que o
+     * Google já verificou.
+     */
     public void vincularGoogle(String sub) {
         if (googleSub != null && !googleSub.equals(sub)) {
             throw new IllegalStateException("Esta conta já está ligada a outra conta Google.");
         }
         this.googleSub = sub;
+        confirmarEmail();
+    }
+
+    public boolean emailConfirmado() {
+        return emailConfirmadoEm != null;
+    }
+
+    public void confirmarEmail() {
+        if (emailConfirmadoEm == null) {
+            this.emailConfirmadoEm = Instant.now();
+        }
     }
 
     public abstract Papel getPapel();

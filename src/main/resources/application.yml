@@ -87,13 +87,15 @@ fretai:
     # Client ID OAuth (tipo "Aplicativo da Web") do Google Cloud. Sem ele, entrar com Google responde 422.
     client-id: ${FRETAI_GOOGLE_CLIENT_ID:}
   front:
-    # Onde o app abre: o link de senha nova aponta para {url}/nova-senha.
+    # Onde o app abre: os links que saem por e-mail apontam para {url}/nova-senha e {url}/confirmar-email.
     url: ${FRETAI_URL_FRONT:http://localhost:5173}
-  # Link de senha nova por e-mail. Desligado = o link sai no log (LogCorreioSenha), só para desenvolvimento.
+  # Links de senha nova e de confirmar o e-mail. Desligado = os links saem no log (LogCorreioSenha), só para desenvolvimento.
   email:
     habilitado: ${FRETAI_EMAIL_HABILITADO:false}
     # Endereço que aparece como remetente; tem de ser um que o servidor SMTP aceita enviar.
     remetente: ${FRETAI_EMAIL_REMETENTE:}
+    # Sem abrir o link do cadastro, a pessoa entra e olha, mas não pede, publica nem fecha frete.
+    exigir-confirmacao: ${FRETAI_EXIGIR_EMAIL_CONFIRMADO:true}
   login:
     # Depois de 5 senhas erradas para o mesmo e-mail e IP, espera até 15 minutos.
     maximo-falhas: 5
@@ -179,6 +181,10 @@ fretai:
     # Frete de empresa só fecha com motorista habilitado: RNTRC, seguros RCTR-C/RC-DC/RC-V, CNH e CRLV em dia,
     # categoria, enquadramento fiscal, chave Pix e rosto. Desligar deixa o checklist só como informação.
     exigir-em-frete-de-empresa: ${FRETAI_EXIGIR_HABILITACAO_ANTT:true}
+  empresa:
+    # Empresa nova só publica depois que um administrador confere o cadastro: a Receita diz que o CNPJ está ativo,
+    # não que quem cadastrou é da empresa. Desligar aprova sozinho.
+    exigir-aprovacao: ${FRETAI_EXIGIR_APROVACAO_EMPRESA:true}
   suporte:
     # WhatsApp do plantão: recebe cada ocorrência na estrada assim que é aberta. Vazio = só a fila do painel.
     telefone: ${FRETAI_SUPORTE_TELEFONE:}

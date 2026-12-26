@@ -56,10 +56,10 @@ function emitir({ b }: Autenticado) {
   const de = String(b.de ?? '')
   const ate = String(b.ate ?? '')
   if (!/^\d{4}-\d{2}$/.test(de) || !/^\d{4}-\d{2}$/.test(ate)) return invalido({ de: 'Informe o mês de início (AAAA-MM).' })
-  if (de > ate) return problema(400, 'Requisição inválida', 'O mês de início vem antes do mês final.')
-  if (ate > mesDe(new Date().toISOString())) return problema(400, 'Requisição inválida', 'O comprovante vai até o mês atual: renda futura não se comprova.')
+  if (de > ate) return problema(400, 'Não entendemos o pedido', 'O mês de início vem antes do mês final.')
+  if (ate > mesDe(new Date().toISOString())) return problema(400, 'Não entendemos o pedido', 'O comprovante vai até o mês atual: renda futura não se comprova.')
   const meses = mesesEntre(de, ate)
-  if (meses.length > 12) return problema(400, 'Requisição inválida', 'O comprovante cobre até 12 meses.')
+  if (meses.length > 12) return problema(400, 'Não entendemos o pedido', 'O comprovante cobre até 12 meses.')
   const l = linhas(meses)
   const total = soma(l)
   const fim = new Date(Number(ate.slice(0, 4)), Number(ate.slice(5)), 0).getDate()
@@ -82,7 +82,7 @@ function emitir({ b }: Autenticado) {
 export const rotasDeRenda: Rota<Autenticado>[] = [
   {
     metodo: 'POST', caminho: /^\/api\/motoristas\/([^/]+)\/comprovantes-renda$/,
-    responder: (c, m) => (c.token === 'demo-motorista' && m[1] === M1 ? emitir(c) : problema(403, 'Acesso negado', 'Só o próprio motorista emite o comprovante de renda.')),
+    responder: (c, m) => (c.token === 'demo-motorista' && m[1] === M1 ? emitir(c) : problema(403, 'Você não tem acesso a isso', 'Só o próprio motorista emite o comprovante de renda.')),
   },
 ]
 

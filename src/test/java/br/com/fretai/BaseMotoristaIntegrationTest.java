@@ -21,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -58,6 +59,25 @@ class BaseMotoristaIntegrationTest {
         assertEquals(-12.9935, ((Number) base.get("base_latitude")).doubleValue(), 1e-6);
         assertEquals(-38.4562, ((Number) base.get("base_longitude")).doubleValue(), 1e-6);
         assertEquals(25, ((Number) base.get("raio_interesse_km")).intValue());
+    }
+
+    @Test
+    @DisplayName("O perfil devolve o CEP e o raio da base; trocada pelo GPS, o CEP antigo sai")
+    void perfilDevolveABase() throws Exception {
+        when(enderecoGateway.buscarPorCep(anyString()))
+                .thenReturn(new Endereco("41810-000", "Av. Paulo VI", "Pituba", "Salvador", "BA"));
+        when(geocodificacaoGateway.localizar(any(), any())).thenReturn(Optional.of(new Coordenadas(-12.9935, -38.4562)));
+        String id = cadastrarMotorista("27182845954", "base.perfil@email.com", "BAS4D44");
+
+        definirBase(id, "base.perfil@email.com", "{\"cep\": \"41810000\", \"raioKm\": 50}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.baseCep").value("41810-000"))
+                .andExpect(jsonPath("$.raioInteresseKm").value(50));
+
+        definirBase(id, "base.perfil@email.com", "{\"latitude\": -12.9, \"longitude\": -38.4, \"raioKm\": 10}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.baseCep").value(nullValue()))
+                .andExpect(jsonPath("$.raioInteresseKm").value(10));
     }
 
     @Test

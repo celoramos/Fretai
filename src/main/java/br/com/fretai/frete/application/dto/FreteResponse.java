@@ -62,6 +62,7 @@ public record FreteResponse(
         boolean domingo,
         BigDecimal distanciaKm,
         Boolean distanciaEstimada,
+        BigDecimal adiantamentoAnunciado,
         BigDecimal valorAcordado,
         BigDecimal adiantamentoPercentual,
         LocalDate prazoEntrega,
@@ -99,10 +100,11 @@ public record FreteResponse(
      *
      * @param capacidadeKg nula quando não há capacidade nem peso: aí só o tempo aparece
      * @param total        nulo sem capacidade
+     * @param aPagar       o que quem contratou deve, com a conta fechada na entrega ou no cancelamento; nulo antes
      */
     public record EstadiaResponse(ParadaResponse coleta, ParadaResponse entrega, BigDecimal capacidadeKg,
                                   Estadia.BaseCapacidade baseCapacidade, BigDecimal valorToneladaHora,
-                                  Integer franquiaHoras, BigDecimal total) {
+                                  Integer franquiaHoras, BigDecimal total, BigDecimal aPagar) {
 
         static EstadiaResponse de(Frete frete, Instant agora) {
             Estadia e = frete.getEstadia();
@@ -112,7 +114,7 @@ public record FreteResponse(
                 return null;
             }
             return new EstadiaResponse(coleta, entrega, e.getCapacidadeKg(), e.getBase(), e.getValorToneladaHora(),
-                    e.getFranquiaHoras(), e.total(frete.getConcluidoEm(), agora));
+                    e.getFranquiaHoras(), e.total(frete.getConcluidoEm(), agora), e.getAPagar());
         }
     }
 
@@ -222,6 +224,7 @@ public record FreteResponse(
                 frete.isDomingo(),
                 frete.getDistanciaKm(),
                 frete.getDistanciaEstimada(),
+                frete.getAdiantamentoAnunciado(),
                 completo ? frete.getValorAcordado() : null,
                 completo ? frete.getAdiantamentoPercentual() : null,
                 completo ? frete.getPrazoEntrega() : null,

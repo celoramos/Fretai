@@ -1,10 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, comoProblema } from '../api/cliente'
 import type { Frete, Problema } from '../api/tipos'
+import { estadiaSeCancelar } from '../cobrancaDaEstadia'
 import { Aviso } from './ui'
 
 /** A API só cancela antes da viagem começar (MaquinaEstadosFrete). */
 const CANCELAVEL = ['PUBLICADO', 'PROPOSTA_ENVIADA', 'ACEITO']
+
+/** O motorista já está parado na coleta: cancelar não apaga o que essa espera custa. */
+function AvisoDaEspera({ frete }: { frete: Frete }) {
+  const [texto] = useState(() => estadiaSeCancelar(frete, Date.now()))
+  return texto && <Aviso tom="alerta" titulo="A estadia continua devida.">{texto}</Aviso>
+}
 
 /**
  * Cancelar não tem volta: o botão abre uma confirmação com o motivo, que fica no histórico do frete.
@@ -57,6 +64,7 @@ export function CancelarFrete({ frete, pago, aoCancelar }: { frete: Frete; pago:
       <p className="detalhe">
         Não dá para desfazer. O motivo fica no histórico{pago ? ' e o Pix já pago volta para quem pagou' : ''}.
       </p>
+      <AvisoDaEspera frete={frete} />
       <div className="campo">
         <label htmlFor={`${id}-motivo`} className="campo__rotulo">Motivo</label>
         <textarea ref={campo} id={`${id}-motivo`} className="campo__entrada campo__entrada--texto" rows={3} maxLength={500}

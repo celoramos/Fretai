@@ -7,7 +7,7 @@ const CHEGADA = '2026-12-14T10:00:00Z'
 const H = 3_600_000
 
 function estadia(capacidadeKg: number | null): Estadia {
-  return { coleta: null, entrega: null, capacidadeKg, baseCapacidade: capacidadeKg == null ? null : 'VEICULO', valorToneladaHora: 2.5, franquiaHoras: 5, total: null }
+  return { coleta: null, entrega: null, capacidadeKg, baseCapacidade: capacidadeKg == null ? null : 'VEICULO', valorToneladaHora: 2.5, franquiaHoras: 5, total: null, aPagar: null }
 }
 const parado: ParadaEstadia = { chegada: CHEGADA, saida: null, minutos: 0, horasCobradas: 0, valor: null }
 

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, comoProblema } from '../../api/cliente'
 import type { Frete, Problema, PublicarFrete as Pedido, VerificacaoData } from '../../api/tipos'
 import { useRecurso } from '../../api/useRecurso'
+import { CadastroEmAnalise } from '../../components/CadastroEmAnalise'
 import { SairSemSalvar } from '../../components/SairSemSalvar'
 import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
 import { CaixaRostoNaSaida } from '../../components/RostoNaSaida'
@@ -12,6 +13,7 @@ import { FimDoFormulario, GrupoCaminhao, GrupoCarga, GrupoPontas, GrupoQuando, G
 import { assinatura, CAMPOS_DESENHADOS, pedidoDe, RASCUNHO_VAZIO, rascunhoDe, type Rascunho } from './publicar/rascunho'
 import { Resumo } from './publicar/Resumo'
 import { usePrevia } from './publicar/usePrevia'
+import { useCadastroPendente } from './useCadastro'
 
 /*
  * Publicar frete: o formulário segue a ordem em que a empresa pensa o frete (de onde para onde, quando,
@@ -22,6 +24,16 @@ export function PublicarFrete() {
   useTitulo('Publicar frete')
   const { conta } = useSessao()
   const navegar = useNavigate()
+  const [pendente, mudarCadastro] = useCadastroPendente(conta?.empresaId)
+  if (pendente) {
+    return (
+      <div className="publicar">
+        <Link to="/empresa" className="voltar">Todos os fretes</Link>
+        <h1 className="titulo-pagina">Publicar frete</h1>
+        <CadastroEmAnalise empresa={pendente} aoMudar={mudarCadastro} />
+      </div>
+    )
+  }
   return (
     <div className="publicar">
       <Link to="/empresa" className="voltar">Todos os fretes</Link>

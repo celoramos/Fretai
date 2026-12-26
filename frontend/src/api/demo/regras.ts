@@ -1,7 +1,7 @@
 /** As contas e validações que a API faz: calculadora, piso ANTT, publicar e pedir frete. */
 import type { Coeficiente, Endereco, Frete } from '../tipos'
 import { precoNoDia, verificarData } from './calendario.ts'
-import { data, distanciaReta, ev, eventos, frete, freteCliente, fretes, iso } from './semente.ts'
+import { data, distanciaReta, E1, ev, eventos, frete, freteCliente, fretes, iso, M1, U_CLIENTE } from './semente.ts'
 
 /** A mesma conta da API (precificacao): diesel pelo consumo, mais pedágio e outros; piso com o coeficiente de exemplo. */
 function errosDaConta(km: number, consumo: number, diesel: number) {
@@ -120,6 +120,8 @@ export function previaDoFrete(q: URLSearchParams) {
   }
 }
 
+const ouZero = (v: unknown) => Number(v ?? 0)
+
 export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
   const coleta = ponta(b.coleta as Record<string, unknown>, anterior?.coleta)
   const entrega = ponta(b.entrega as Record<string, unknown>, anterior?.entrega)
@@ -134,7 +136,7 @@ export function montarFrete(b: Record<string, unknown>, anterior?: Frete) {
   return {
     coleta, entrega, dataColeta: String(b.dataColeta),
     descricaoCarga: String(b.descricaoCarga), especieCarga: String(b.especieCarga), tipoCargaAntt: String(b.tipoCargaAntt), pesoKg: Number(b.pesoKg),
-    valor, ...noDia, valorACombinar: Boolean(b.valorACombinar), veiculosAceitos: tipos,
+    valor, ...noDia, valorACombinar: Boolean(b.valorACombinar), adiantamentoAnunciado: ouZero(b.adiantamentoPercentual), veiculosAceitos: tipos,
     carroceriasAceitas: (b.carroceriasAceitas as string[] | undefined) ?? [], exigeRastreador: Boolean(b.exigeRastreador), complemento: Boolean(b.complemento),
     exigirRostoNaSaida: Boolean(b.exigirRostoNaSaida),
     feriado: dia.feriado, nomeFeriado: dia.nomeFeriado, domingo: dia.domingo, distanciaKm, distanciaEstimada: mesmaRota ? anterior.distanciaEstimada : true,
@@ -202,3 +204,10 @@ export const coeficientes: Coeficiente[] = ['CARGA_GERAL', 'GRANEL_SOLIDO', 'GRA
   'PERIGOSA_CONTEINERIZADA'].flatMap((tipoCarga) => eixosComPiso(tipoCarga).map((numeroEixos) => ({
   tipoCarga, numeroEixos, ccd: 1 + numeroEixos * 0.5, cc: 100 + numeroEixos * 50, fonte: 'EXEMPLO', exemplo: true, atualizadoEm: iso(-30),
 })))
+
+/** O que ainda prende a conta, com o texto da API. Aqui só os fretes: a API também espera o dinheiro que está a caminho. */
+export function pendenciaDaConta(papel: string) {
+  const meu = (f: Frete) => (papel === 'MOTORISTA' ? f.motorista?.id === M1 : papel === 'EMPRESA' ? f.empresa?.id === E1 : f.cliente?.id === U_CLIENTE)
+  const aberto = fretes.find((f) => meu(f) && f.status !== 'PAGO' && f.status !== 'CANCELADO')
+  return aberto ? `Você tem um frete em aberto, ${aberto.coleta.cidade} → ${aberto.entrega.cidade}. Espere terminar ou cancele, e aí feche a conta.` : null
+}

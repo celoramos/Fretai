@@ -30,9 +30,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -126,7 +126,8 @@ class PropostaIntegrationTest {
         String carreta = cadastrarVeiculo(m, motorista, "SAI2B22", "CARRETA", "SIDER");
         String p = proporComoMotorista(publicarACombinar(empresaId, empresa), motorista, carreta, "5000.00", "20");
 
-        mvc.perform(delete("/api/motoristas/{id}", m).with(motorista)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/conta/encerramento").with(motorista).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senhaAtual\": \"" + Login.SENHA + "\"}")).andExpect(status().isNoContent());
 
         mvc.perform(post("/api/propostas/{id}/aceite", p).with(empresa))
                 .andExpect(status().isUnprocessableContent())
@@ -213,6 +214,35 @@ class PropostaIntegrationTest {
     }
 
     @Test
+    @DisplayName("O adiantamento anunciado aparece para qualquer motorista e vale no aceite direto")
+    void adiantamentoAnunciado() throws Exception {
+        String empresaId = cadastrarEmpresa("41526374000122", "35241706097", "adianta@empresa.com");
+        RequestPostProcessor empresa = Login.como(mvc, "adianta@empresa.com");
+        String m = cadastrarMotorista("35241706178", "adianta@email.com", "ADI1A11");
+        RequestPostProcessor motorista = Login.como(mvc, "adianta@email.com");
+        String carreta = cadastrarVeiculo(m, motorista, "ADI2B22", "CARRETA", "SIDER");
+        String freteId = publicar(empresaId, empresa, "\"valor\": 9000.00, \"adiantamentoPercentual\": 30");
+        String semDizer = publicar(empresaId, empresa, "\"valor\": 9000.00");
+
+        // Quem edita sem mudar o resto troca só o adiantamento.
+        mvc.perform(put("/api/fretes/{id}", freteId).with(empresa).contentType(MediaType.APPLICATION_JSON)
+                        .content(anuncio("\"valor\": 9000.00, \"adiantamentoPercentual\": 40")))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/fretes/{id}", freteId).with(empresa).contentType(MediaType.APPLICATION_JSON)
+                        .content(anuncio("\"valor\": 9000.00, \"adiantamentoPercentual\": 101")))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/fretes/{id}", freteId).with(motorista))
+                .andExpect(jsonPath("$.adiantamentoAnunciado").value(40.00));
+        mvc.perform(get("/api/fretes/{id}", semDizer).with(motorista))
+                .andExpect(jsonPath("$.adiantamentoAnunciado").value(0));
+        mvc.perform(post("/api/fretes/{id}/aceite", freteId).with(motorista).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motoristaId\": \"%s\", \"veiculoId\": \"%s\"}".formatted(m, carreta)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.adiantamentoPercentual").value(40.00));
+    }
+
+    @Test
     @DisplayName("Frete cancelado encerra as propostas que estavam em aberto")
     void cancelamentoEncerraAsPropostas() throws Exception {
         String empresaId = cadastrarEmpresa("08812356000131", "91234502232", "desiste@empresa.com");
@@ -239,14 +269,18 @@ class PropostaIntegrationTest {
 
     private String publicar(String empresaId, RequestPostProcessor empresa, String valor) throws Exception {
         return JsonPath.read(mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
-                        .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"coleta":  {"cep": "01001-000", "latitude": -23.55, "longitude": -46.63},
-                                 "entrega": {"cep": "20040-002", "latitude": -22.90, "longitude": -43.17},
-                                 "descricaoCarga": "Paletes", "especieCarga": "Cerâmica",
-                                 "tipoCargaAntt": "CARGA_GERAL", "pesoKg": 20000, %s,
-                                 "dataColeta": "2099-03-10", "veiculosAceitos": ["CARRETA"]}""".formatted(valor)))
+                        .contentType(MediaType.APPLICATION_JSON).content(anuncio(valor)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private static String anuncio(String valor) {
+        return """
+                {"coleta":  {"cep": "01001-000", "latitude": -23.55, "longitude": -46.63},
+                 "entrega": {"cep": "20040-002", "latitude": -22.90, "longitude": -43.17},
+                 "descricaoCarga": "Paletes", "especieCarga": "Cerâmica",
+                 "tipoCargaAntt": "CARGA_GERAL", "pesoKg": 20000, %s,
+                 "dataColeta": "2099-03-10", "veiculosAceitos": ["CARRETA"]}""".formatted(valor);
     }
 
     private static String propostaJson(String veiculoId, String valor, String adiantamento) {

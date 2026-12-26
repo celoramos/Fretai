@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,13 +37,14 @@ class EmpresaServiceTest {
     @Mock private EmpresaGateway empresaGateway;
     @Mock private UsuarioService usuarioService;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private ApplicationEventPublisher eventos;
 
     private EmpresaService service;
 
     @BeforeEach
     void setUp() {
         service = new EmpresaService(empresaRepository, usuarioEmpresaRepository, empresaGateway, usuarioService,
-                passwordEncoder);
+                passwordEncoder, eventos, true);
     }
 
     private static CadastroEmpresaRequest pedido() {

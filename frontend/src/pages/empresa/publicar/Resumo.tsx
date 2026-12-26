@@ -2,6 +2,7 @@ import { Valor } from '../../../components/Dinheiro'
 import { EstradaDoResumo } from '../../../components/Estrada'
 import { lerReais, reais } from '../../../formato'
 import { veiculoDoFrete } from '../../../frota/veiculos'
+import { partesDoValor } from '../../../negociacao'
 import { comAdicional, diferencaDoPiso, eixosDoPiso, menorCaminhao, type Previa } from '../../../previa'
 import type { Rascunho } from './rascunho'
 import type { EstadoDaPrevia } from './usePrevia'
@@ -60,12 +61,14 @@ function SeuValor({ r, previa, adicionalPercentual }: { r: Rascunho; previa: Pre
   if (!(valor > 0)) return null
   const soma = comAdicional(valor, adicionalPercentual)
   const total = soma?.total ?? valor
+  const { naSaida, naEntrega } = partesDoValor(total, r.adiantamento)
   const diferenca = previa?.pisoMinimo == null ? null : diferencaDoPiso({ valor: total, piso: previa.pisoMinimo, exemplo: previa.coeficientesDeExemplo === true })
   return (
     <div className="resumo__parte">
       <p className="resumo__nome">{soma ? 'Total com feriado' : 'Seu valor'}</p>
       <Valor valor={total} />
       {soma && <p className="resumo__nota">R$&nbsp;{reais(valor)} mais R$&nbsp;{reais(soma.adicional)} de feriado</p>}
+      {r.adiantamento > 0 && <p className="resumo__nota">R$&nbsp;{reais(naSaida)} na saída e R$&nbsp;{reais(naEntrega)} na entrega</p>}
       {diferenca && <p className={diferenca.abaixo ? 'resumo__nota resumo__nota--abaixo' : 'resumo__nota'}>{diferenca.texto}</p>}
     </div>
   )

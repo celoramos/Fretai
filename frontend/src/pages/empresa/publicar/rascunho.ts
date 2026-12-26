@@ -18,11 +18,13 @@ export interface Rascunho {
   rosto: boolean
   aCombinar: boolean
   valor: string
+  /** Quanto sai na partida para quem aceita direto, em %. */
+  adiantamento: number
 }
 
 export const RASCUNHO_VAZIO: Rascunho = {
   coleta: PONTA_VAZIA, entrega: PONTA_VAZIA, dataColeta: '', descricao: '', especie: '', tipoCarga: 'CARGA_GERAL', peso: '',
-  veiculos: [], carrocerias: [], rastreador: false, complemento: false, rosto: false, aCombinar: false, valor: '',
+  veiculos: [], carrocerias: [], rastreador: false, complemento: false, rosto: false, aCombinar: false, valor: '', adiantamento: 0,
 }
 
 /** O frete publicado de volta no formulário, no formato em que a empresa digitaria. */
@@ -32,7 +34,7 @@ export function rascunhoDe(f: Frete): Rascunho {
     especie: f.especieCarga ?? '', tipoCarga: f.tipoCargaAntt ?? 'CARGA_GERAL', peso: f.pesoKg != null ? paraDigitar(f.pesoKg) : '',
     veiculos: f.veiculosAceitos, carrocerias: f.carroceriasAceitas, rastreador: f.exigeRastreador, complemento: f.complemento,
     rosto: f.exigirRostoNaSaida,
-    aCombinar: f.valorACombinar, valor: f.valor != null ? paraDigitar(f.valor) : '',
+    aCombinar: f.valorACombinar, valor: f.valor != null ? paraDigitar(f.valor) : '', adiantamento: f.adiantamentoAnunciado,
   }
 }
 
@@ -55,6 +57,7 @@ export function pedidoDe(r: Rascunho): Pedido {
     pesoKg: Number.isFinite(peso) ? peso : 0,
     valor: valor != null && Number.isFinite(valor) ? valor : null,
     valorACombinar: r.aCombinar,
+    adiantamentoPercentual: r.aCombinar ? 0 : r.adiantamento,
     dataColeta: r.dataColeta,
     veiculosAceitos: r.veiculos,
     carroceriasAceitas: r.carrocerias,

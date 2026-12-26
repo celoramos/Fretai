@@ -29,6 +29,7 @@ import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.seguranca.Papel;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
 import br.com.fretai.support.Fixtures;
+import br.com.fretai.usuario.application.EmailConfirmado;
 import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.ClienteRepository;
 import br.com.fretai.usuario.domain.Motorista;
@@ -80,7 +81,8 @@ class FreteServiceTest {
         freteService = new FreteService(freteRepository, clienteRepository, motoristaRepository,
                 veiculoRepository, propostaRepository,
                 new PreparacaoFrete(enderecoGateway, geocodificacaoGateway, rotaGateway, calendarioService,
-                        avaliacaoPreco), garantia, identidade,
+                        avaliacaoPreco), garantia, new EmailConfirmado(null, false),
+                contratante -> Optional.empty(), identidade,
                 new DocumentosEmDia(semDocumentos), new HabilitacaoAntt(motoristaRepository, semDocumentos, identidade, false),
                 eventos);
         cliente = new Cliente("52998224725", "Carlos Silva", "carlos@email.com", "hash", "11999998888");

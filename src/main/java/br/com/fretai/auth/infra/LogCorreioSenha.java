@@ -23,4 +23,9 @@ class LogCorreioSenha implements CorreioSenha {
     public void enviarLink(String email, String nome, String link) {
         log.warn("Sem servidor de e-mail: link de senha nova de {} ({}): {}", nome, email, link);
     }
+
+    @Override
+    public void enviarConfirmacao(String email, String nome, String link) {
+        log.warn("Sem servidor de e-mail: link para confirmar o e-mail de {} ({}): {}", nome, email, link);
+    }
 }

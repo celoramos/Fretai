@@ -7,6 +7,7 @@ import br.com.fretai.frete.application.dto.FreteResponse;
 import br.com.fretai.frete.application.dto.SolicitarFreteRequest;
 import br.com.fretai.frete.domain.Autor;
 import br.com.fretai.frete.domain.EnderecoFrete;
+import br.com.fretai.frete.domain.EstadiasEmAberto;
 import br.com.fretai.frete.domain.EventosFrete;
 import br.com.fretai.frete.domain.FiltroBusca;
 import br.com.fretai.frete.domain.Frete;
@@ -22,6 +23,7 @@ import br.com.fretai.shared.exception.IdentidadeNecessariaException;
 import br.com.fretai.shared.exception.RecursoNaoEncontradoException;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
+import br.com.fretai.usuario.application.EmailConfirmado;
 import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.ClienteRepository;
 import br.com.fretai.usuario.domain.Motorista;
@@ -52,6 +54,8 @@ public class FreteService {
     private final PropostaRepository propostaRepository;
     private final PreparacaoFrete preparacao;
     private final GarantiaDoFrete garantia;
+    private final EmailConfirmado email;
+    private final EstadiasEmAberto estadias;
     private final IdentidadeDoMotorista identidade;
     private final DocumentosEmDia documentos;
     private final HabilitacaoAntt habilitacao;
@@ -60,8 +64,9 @@ public class FreteService {
     public FreteService(FreteRepository freteRepository, ClienteRepository clienteRepository,
                         MotoristaRepository motoristaRepository, VeiculoRepository veiculoRepository,
                         PropostaRepository propostaRepository, PreparacaoFrete preparacao,
-                        GarantiaDoFrete garantia, IdentidadeDoMotorista identidade,
-                        DocumentosEmDia documentos, HabilitacaoAntt habilitacao, ApplicationEventPublisher eventos) {
+                        GarantiaDoFrete garantia, EmailConfirmado email, EstadiasEmAberto estadias,
+                        IdentidadeDoMotorista identidade, DocumentosEmDia documentos, HabilitacaoAntt habilitacao,
+                        ApplicationEventPublisher eventos) {
         this.freteRepository = freteRepository;
         this.clienteRepository = clienteRepository;
         this.motoristaRepository = motoristaRepository;
@@ -69,6 +74,8 @@ public class FreteService {
         this.propostaRepository = propostaRepository;
         this.preparacao = preparacao;
         this.garantia = garantia;
+        this.email = email;
+        this.estadias = estadias;
         this.identidade = identidade;
         this.documentos = documentos;
         this.habilitacao = habilitacao;
@@ -79,6 +86,8 @@ public class FreteService {
     public FreteResponse solicitar(SolicitarFreteRequest request) {
         Cliente cliente = clienteRepository.findById(request.clienteId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente não encontrado."));
+        email.exigir(cliente.getId());
+        exigirSemDivida(estadias, cliente.getId());
 
         EnderecoFrete coleta = preparacao.montarEndereco(request.coleta());
         EnderecoFrete entrega = preparacao.montarEndereco(request.entrega());
@@ -172,6 +181,7 @@ public class FreteService {
         Motorista motorista = motoristaRepository.findById(motoristaId)
                 .filter(Motorista::isAtivo)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Motorista não encontrado."));
+        email.exigir(motoristaId);
         if (!identidade.podeNegociar(motoristaId)) {
             throw new IdentidadeNecessariaException(IdentidadeNecessariaException.PARA_O_MOTORISTA);
         }
@@ -280,6 +290,13 @@ public class FreteService {
         // saveAndFlush força o UPDATE agora: se outro request alterou o frete
         // no meio do caminho, o @Version estoura aqui e vira 409.
         return FreteResponse.de(freteRepository.saveAndFlush(frete));
+    }
+
+    /** Quem deixou um motorista esperando paga a estadia antes de chamar outro. */
+    static void exigirSemDivida(EstadiasEmAberto estadias, UUID contratanteId) {
+        estadias.primeira(contratanteId).ifPresent(devido -> {
+            throw new EstadiaEmAbertoException(devido);
+        });
     }
 
     static void exigir(boolean permitido, String mensagem) {

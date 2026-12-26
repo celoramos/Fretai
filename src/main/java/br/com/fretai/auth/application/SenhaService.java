@@ -1,16 +1,15 @@
 package br.com.fretai.auth.application;
 
 import br.com.fretai.auth.domain.CorreioSenha;
+import br.com.fretai.auth.domain.FinalidadeToken;
 import br.com.fretai.auth.domain.RefreshTokenRepository;
 import br.com.fretai.auth.domain.TokenSenha;
 import br.com.fretai.auth.domain.TokenSenhaRepository;
 import br.com.fretai.shared.exception.RegraNegocioException;
 import br.com.fretai.usuario.domain.Usuario;
 import br.com.fretai.usuario.domain.UsuarioRepository;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -29,7 +28,6 @@ public class SenhaService {
     /** Links por caixa de e-mail na janela, venham de onde vierem. */
     private static final int MAXIMO_POR_CAIXA = 15;
     private static final String LINK_INVALIDO = "Este link não vale mais. Peça outro na tela de entrar.";
-    private static final SecureRandom ALEATORIO = new SecureRandom();
 
     private final UsuarioRepository usuarioRepository;
     private final TokenSenhaRepository tokenSenhaRepository;
@@ -68,11 +66,10 @@ public class SenhaService {
         limitador.reservar("senha|" + normalizado, MAXIMO_POR_CAIXA);
         usuarioRepository.findByEmailIgnoreCase(normalizado).filter(Usuario::isAtivo).ifPresent(usuario -> {
             Instant agora = Instant.now();
-            tokenSenhaRepository.invalidarAbertos(usuario.getId(), agora);
-            byte[] bytes = new byte[32];
-            ALEATORIO.nextBytes(bytes);
-            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-            tokenSenhaRepository.save(new TokenSenha(usuario.getId(), AuthService.hash(token), agora.plus(VALIDADE)));
+            tokenSenhaRepository.invalidarAbertos(usuario.getId(), FinalidadeToken.SENHA, agora);
+            String token = AuthService.tokenNovo();
+            tokenSenhaRepository.save(new TokenSenha(FinalidadeToken.SENHA, usuario.getId(), AuthService.hash(token),
+                    agora.plus(VALIDADE)));
             correio.enviarLink(usuario.getEmail(), usuario.getNome(), urlFront + "/nova-senha?token=" + token);
         });
     }
@@ -80,13 +77,16 @@ public class SenhaService {
     @Transactional
     public void definirSenha(String token, String senha) {
         Instant agora = Instant.now();
-        TokenSenha registro = tokenSenhaRepository.findByHash(AuthService.hash(token))
+        TokenSenha registro = tokenSenhaRepository
+                .findByHashAndFinalidade(AuthService.hash(token), FinalidadeToken.SENHA)
                 .filter(t -> t.valido(agora))
                 .orElseThrow(() -> new RegraNegocioException(LINK_INVALIDO));
         Usuario usuario = usuarioRepository.findById(registro.getUsuarioId())
                 .filter(Usuario::isAtivo)
                 .orElseThrow(() -> new RegraNegocioException(LINK_INVALIDO));
         usuario.definirSenha(passwordEncoder.encode(senha));
+        // O link chegou na caixa dela: o e-mail também está provado.
+        usuario.confirmarEmail();
         registro.usar(agora);
         refreshTokenRepository.revogarTodos(usuario.getId());
     }

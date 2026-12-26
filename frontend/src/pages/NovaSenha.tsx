@@ -27,7 +27,7 @@ export function NovaSenha() {
     if (!token) return
     setProblema(null)
     if (senha.length < 8 || senha.length > 72) {
-      setProblema({ title: 'Dados inválidos', detail: '', status: 400, erros: { senha: 'A senha deve ter entre 8 e 72 caracteres.' } })
+      setProblema({ title: 'Confira os campos', detail: '', status: 400, erros: { senha: 'A senha deve ter entre 8 e 72 caracteres.' } })
       campo.current?.focus()
       return
     }
@@ -50,7 +50,7 @@ export function NovaSenha() {
   return (
     <main className="entrar entrar--so-form">
       <div className="entrar__coluna">
-        <Link to="/" className="entrar__marca" aria-label="Fretaí, página inicial"><Marca /></Link>
+        <Link to="/" className="entrar__marca" aria-label="Fretaí, entrar no app"><Marca /></Link>
         <form className="formulario" onSubmit={salvar} noValidate>
           <div className="entrar__cabeca">
             <h1 className="entrar__h1">Senha nova</h1>

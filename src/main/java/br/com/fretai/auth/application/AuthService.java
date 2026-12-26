@@ -109,9 +109,9 @@ public class AuthService {
             throw new CredenciaisInvalidasException("Esta conta está desativada.");
         }
         // Ligando agora, pelo e-mail: o Google prova que esta pessoa é dona do e-mail, mas a senha da conta
-        // foi escolhida no cadastro, que não confirma o e-mail. Se foi outra pessoa que criou a conta, ela
-        // continuaria entrando pela senha. A senha some e as sessões abertas caem; quem a criou de verdade
-        // pede uma nova pelo link.
+        // foi escolhida por quem preencheu o cadastro. O e-mail confirmado não basta: o dono pode ter aberto o link
+        // sem reparar que a conta não era dele. Se foi outra pessoa que criou a conta, ela continuaria entrando pela
+        // senha. A senha some e as sessões abertas caem; quem a criou de verdade pede uma nova pelo link.
         if (jaLigada.isEmpty() && usuario.temSenha()) {
             usuario.removerSenha();
             refreshTokenRepository.revogarTodos(usuario.getId());
@@ -155,7 +155,8 @@ public class AuthService {
     public EuResponse eu(UsuarioLogado quem) {
         Usuario usuario = usuarioRepository.findById(quem.id())
                 .orElseThrow(() -> new CredenciaisInvalidasException("Sessão inválida. Faça login de novo."));
-        return new EuResponse(quem.id(), quem.papel(), quem.empresaId(), usuario.getNome(), usuario.getEmail());
+        return new EuResponse(quem.id(), quem.papel(), quem.empresaId(), usuario.getNome(), usuario.getEmail(),
+                usuario.temSenha(), usuario.emailConfirmado());
     }
 
     /** @param refreshToken nulo quando o navegador não mandou o cookie: não há sessão a encerrar */
@@ -168,13 +169,18 @@ public class AuthService {
 
     private SessaoAberta emitir(Usuario dono) {
         UsuarioLogado usuario = dono.comoUsuarioLogado();
-        byte[] bytes = new byte[32];
-        ALEATORIO.nextBytes(bytes);
-        String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String refresh = tokenNovo();
         refreshTokenRepository.save(new RefreshToken(usuario.id(), hash(refresh), Instant.now().plus(validadeRefresh)));
 
         return new SessaoAberta(new TokensResponse(emissorToken.emitir(usuario, dono.getVersaoSessao()), "Bearer",
                 emissorToken.validade().toSeconds(), usuario.id(), usuario.papel(), usuario.empresaId()), refresh);
+    }
+
+    /** Um segredo que ninguém adivinha, para o cookie da sessão e para os links que saem por e-mail. */
+    static String tokenNovo() {
+        byte[] bytes = new byte[32];
+        ALEATORIO.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     static String hash(String token) {

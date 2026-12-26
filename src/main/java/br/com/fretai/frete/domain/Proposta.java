@@ -27,8 +27,6 @@ import java.util.UUID;
 @Entity
 public class Proposta {
 
-    private static final BigDecimal CEM = BigDecimal.valueOf(100);
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -87,10 +85,7 @@ public class Proposta {
         if (valor == null || valor.signum() <= 0) {
             throw new RegraNegocioException("O valor da proposta deve ser maior que zero.");
         }
-        if (adiantamentoPercentual == null || adiantamentoPercentual.signum() < 0
-                || adiantamentoPercentual.compareTo(CEM) > 0) {
-            throw new RegraNegocioException("O adiantamento deve estar entre 0% e 100%.");
-        }
+        frete.exigirAdiantamentoValido(adiantamentoPercentual);
         if (prazoEntrega != null && prazoEntrega.isBefore(frete.getDataColeta())) {
             throw new RegraNegocioException("O prazo de entrega não pode ser antes da data de coleta.");
         }

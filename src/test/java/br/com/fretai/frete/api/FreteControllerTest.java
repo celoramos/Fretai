@@ -76,7 +76,7 @@ class FreteControllerTest {
                         {"coleta": {"cep": "123"}, "valor": -5}
                         """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Dados inválidos"))
+                .andExpect(jsonPath("$.title").value("Confira os campos"))
                 .andExpect(jsonPath("$.erros.clienteId").exists())
                 .andExpect(jsonPath("$['erros']['coleta.cep']").exists())
                 .andExpect(jsonPath("$.erros.valor").exists());
@@ -126,7 +126,7 @@ class FreteControllerTest {
         mvc.perform(post("/api/fretes/{id}/aceite", id).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"motoristaId\": \"%s\"}".formatted(UUID.randomUUID())))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.title").value("Alteração concorrente"));
+                .andExpect(jsonPath("$.title").value("Alguém mudou isso antes de você"));
     }
 
     @Test
@@ -146,7 +146,7 @@ class FreteControllerTest {
     void idMalformado() throws Exception {
         mvc.perform(get("/api/fretes/nao-e-uuid"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Requisição inválida"))
+                .andExpect(jsonPath("$.title").value("Não entendemos o pedido"))
                 .andExpect(jsonPath("$.detail").value("O valor informado em \"id\" está em formato inválido."));
     }
 
@@ -155,7 +155,7 @@ class FreteControllerTest {
     void jsonQuebrado() throws Exception {
         mvc.perform(post("/api/fretes").contentType(MediaType.APPLICATION_JSON).content("{\"coleta\": "))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Requisição inválida"))
+                .andExpect(jsonPath("$.title").value("Não entendemos o pedido"))
                 .andExpect(jsonPath("$.detail").value("Não foi possível ler os dados enviados. Confira o formato."));
         verifyNoInteractions(freteService);
     }
@@ -182,7 +182,7 @@ class FreteControllerTest {
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.requestId").value("balanceador-1234"))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.title").value("Erro interno"))
+                .andExpect(jsonPath("$.title").value("Erro do nosso lado"))
                 .andExpect(jsonPath("$.detail").value("Algo deu errado do nosso lado. Tente de novo em instantes."));
         } finally {
             org.slf4j.MDC.remove("requestId");

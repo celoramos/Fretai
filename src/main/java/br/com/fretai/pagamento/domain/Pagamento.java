@@ -212,7 +212,7 @@ public class Pagamento {
     /** O Pix da estadia saiu para o motorista. */
     public void registrarEstadia(String transferenciaId) {
         if (!aguarda(Parcela.ESTADIA)) {
-            throw new IllegalStateException("Não há estadia a repassar. (status atual: " + status + ")");
+            throw new IllegalStateException("Não há estadia a repassar.");
         }
         this.status = StatusPagamento.LIBERADO;
         this.saldoTransferencia = transferenciaId;
@@ -225,7 +225,7 @@ public class Pagamento {
      */
     public void agendarLiberacaoSaldo(Instant aPartirDe) {
         if (status == StatusPagamento.LIBERADO || status == StatusPagamento.ESTORNADO) {
-            throw new IllegalStateException("Não há saldo a agendar. (status atual: " + status + ")");
+            throw new IllegalStateException("Não há saldo a agendar.");
         }
         this.saldoLiberavelApos = aPartirDe;
     }
@@ -269,7 +269,7 @@ public class Pagamento {
 
     public void registrarDevolucao() {
         if (!aguarda(Parcela.DEVOLUCAO)) {
-            throw new IllegalStateException("Não há o que devolver. (status atual: " + status + ")");
+            throw new IllegalStateException("Não há o que devolver.");
         }
         this.devolvidoEm = Instant.now();
     }
@@ -370,7 +370,7 @@ public class Pagamento {
 
     private void exigir(StatusPagamento esperado, String mensagem) {
         if (status != esperado) {
-            throw new IllegalStateException(mensagem + " (status atual: " + status + ")");
+            throw new IllegalStateException(mensagem + "");
         }
     }
 

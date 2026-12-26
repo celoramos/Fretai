@@ -38,6 +38,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -160,7 +161,42 @@ class AvisosDoFreteIntegrationTest {
         assertThat(avisos(TipoNotificacao.MOTORISTA_ACEITOU)).isEmpty();
     }
 
+    @Test
+    @DisplayName("A empresa recusa: só quem mandou aquela proposta é avisado, com a rota e o valor")
+    void recusaAvisaOMotorista() throws Exception {
+        String freteId = publicar();
+        String recusada = propor(freteId, m1);
+        propor(freteId, m2);
+
+        mvc.perform(post("/api/propostas/{id}/recusa", recusada).with(empresa)).andExpect(status().isOk());
+
+        assertThat(avisos(TipoNotificacao.PROPOSTA_RECUSADA)).singleElement().satisfies(a -> {
+            assertThat(a.telefone()).isEqualTo(TEL_1);
+            assertThat(a.parametros()).startsWith(ROTA).hasSize(2);
+            assertThat(a.parametros().get(1)).contains("9.500,00");
+        });
+    }
+
+    @Test
+    @DisplayName("Chave Pix nova: o motorista é avisado, sem a chave na mensagem; repetir a mesma não avisa")
+    void trocaDaChavePixAvisaOMotorista() throws Exception {
+        trocarChave("beto@pix.com");
+        assertThat(avisos(TipoNotificacao.CHAVE_PIX_TROCADA))
+                .containsExactly(new Aviso(TEL_2, TipoNotificacao.CHAVE_PIX_TROCADA, List.of()));
+
+        clearInvocations(notificador);
+        trocarChave("beto@pix.com");
+        assertThat(avisos(TipoNotificacao.CHAVE_PIX_TROCADA)).isEmpty();
+    }
+
     // ---------- auxiliares ----------
+
+    private void trocarChave(String chave) throws Exception {
+        mvc.perform(put("/api/motoristas/{id}/chave-pix", m2.id()).with(m2.login())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chavePix\": \"%s\", \"senhaAtual\": \"senhaForte1\"}".formatted(chave)))
+                .andExpect(status().isOk());
+    }
 
     private List<Aviso> avisos(TipoNotificacao tipo) {
         ArgumentCaptor<Notificador.Mensagem> mensagens = ArgumentCaptor.forClass(Notificador.Mensagem.class);

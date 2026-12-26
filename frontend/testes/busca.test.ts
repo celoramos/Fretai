@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Frete, FreteEncontrado } from '../src/api/tipos'
-import { faltaParaOPiso, fatiaDaEstrada, ordenar, reaisPorKm, rotaCurta } from '../src/busca.ts'
+import { faltaParaOPiso, fatiaDaEstrada, lerBusca, ordenar, reaisPorKm, rotaCurta } from '../src/busca.ts'
 
 const ponta = (cidade: string, bairro: string | null = null) => ({ cidade, bairro, uf: 'SP' }) as Frete['coleta']
 const frete = (f: Partial<Frete>): Frete => ({
@@ -75,4 +75,28 @@ describe('a rota em uma linha', () => {
   it('entre cidades, as cidades', () => assert.equal(rotaCurta(frete({ coleta: ponta('Campinas', 'Cambuí'), entrega: ponta('Sorocaba', 'Centro') })), 'Campinas para Sorocaba'))
   it('dentro da mesma cidade, os bairros', () => assert.equal(rotaCurta(frete({ coleta: ponta('Campinas', 'Cambuí'), entrega: ponta('Campinas', 'Taquaral') })), 'Cambuí para Taquaral'))
   it('mesma cidade e um bairro faltando: a cidade, sem repetir', () => assert.equal(rotaCurta(frete({ coleta: ponta('Campinas'), entrega: ponta('Campinas', 'Taquaral') })), 'Campinas para Taquaral'))
+})
+
+describe('de onde a busca sai', () => {
+  const ler = (url: string, base: { cep: string | null; raioKm: number | null } | null = null) => lerBusca(new URLSearchParams(url), base)
+
+  it('sem nada escolhido, usa o CEP e o raio do perfil', () => {
+    const b = ler('', { cep: '41810-000', raioKm: 50 })
+    assert.deepEqual([b.origem.cep, b.raio, b.gps], ['41810-000', 50, false])
+  })
+
+  it('o que a pessoa escolheu na tela vale mais que o perfil', () => {
+    const b = ler('cep=13069-380&raio=10', { cep: '41810-000', raioKm: 50 })
+    assert.deepEqual([b.origem.cep, b.raio], ['13069-380', 10])
+  })
+
+  it('com o GPS ligado, o CEP do perfil não entra', () => {
+    const b = ler('lat=-12.9&lng=-38.4', { cep: '41810-000', raioKm: 50 })
+    assert.deepEqual([b.origem.cep, b.gps], ['', true])
+  })
+
+  it('perfil sem base, ou com raio que a tela não tem: 25 km e a pergunta de onde sai', () => {
+    assert.deepEqual([ler('').origem.cep, ler('').raio], ['', 25])
+    assert.equal(ler('', { cep: null, raioKm: 300 }).raio, 25)
+  })
 })

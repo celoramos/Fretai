@@ -639,8 +639,8 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <dt>Fotos da carga, se você mandar no pedido</dt>
     <dd>Até cinco fotos do que vai no veículo. Os motoristas que veem o pedido veem as fotos antes de aceitar, para decidir se o veículo leva. Base: execução do contrato.</dd></div>
     <div>
-    <dt>Seu e-mail, quando você pede uma senha nova</dt>
-    <dd>Mandamos para ele um link que vale por pouco tempo e serve uma vez só. Base: execução do contrato e segurança.</dd></div>
+    <dt>Seu e-mail, quando você cria a conta ou pede uma senha nova</dt>
+    <dd>Mandamos para ele um link: o do cadastro confirma que o e-mail é seu e vale 2 dias; o da senha vale por pouco tempo e serve uma vez só. Base: execução do contrato e segurança.</dd></div>
     <div>
     <dt>Seu telefone para o outro lado do frete</dt>
     <dd>O motorista e quem contratou só recebem o telefone um do outro depois que o frete fecha, para combinar a coleta e a entrega pelo WhatsApp. Antes disso, ninguém vê. Endereço completo e quem recebe também só aparecem depois de fechar.</dd></div>
@@ -658,7 +658,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <dd>Para o suporte saber o que aconteceu e onde. Ficam guardados com o frete, e o outro lado também vê. Base: execução do contrato e exercício de direitos.</dd></div>
     <div>
     <dt>Motorista: o CEP e a distância que você escolhe para os avisos</dt>
-    <dd>Para avisar quando sai um frete perto de você.</dd></div>
+    <dd>Para avisar quando sai um frete perto de você e abrir a busca a partir dali.</dd></div>
     <div>
     <dt>No canhoto: foto, assinatura, nome de quem recebeu e o GPS</dt>
     <dd>Para provar que a carga chegou ao destino (a até 500 m do endereço; se o mapa não tem o número dele, a margem é maior) e liberar o saldo do motorista. Base: execução do contrato e exercício de direitos.</dd></div>
@@ -667,7 +667,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <dd>Para saber quem viu CNH, CRLV, comprovantes e as fotos do cadastro facial, e investigar acesso indevido. Base: legítimo interesse e segurança.</dd></div>
     <div>
     <dt>Motorista: biometria do rosto (a selfie comparada com a foto da CNH)</dt>
-    <dd>Para as empresas saberem que quem dirige é o dono da conta: no cadastro e, nos fretes que pedirem, na saída da carga. No cadastro, um administrador do Fretaí vê a CNH e a selfie para conferir se as duas são suas, e a selfie é apagada assim que ele decide. Ficam o resultado, a nota da comparação, a data e um desenho do seu rosto, cifrado, usado só para conferir de novo na saída. A selfie da saída não fica guardada. Quando você desativa a conta, o desenho do rosto e a selfie são apagados. A comparação roda no próprio Fretaí: a foto não vai para outra empresa. Base: prevenção à fraude na identificação (LGPD, art. 11, II, "g").</dd></div>
+    <dd>Para as empresas saberem que quem dirige é o dono da conta: no cadastro e, nos fretes que pedirem, na saída da carga. No cadastro, um administrador do Fretaí vê a CNH e a selfie para conferir se as duas são suas, e a selfie é apagada assim que ele decide. Ficam o resultado, a nota da comparação, a data e um desenho do seu rosto, cifrado, usado só para conferir de novo na saída. A selfie da saída não fica guardada. Quando você fecha a conta, o desenho do rosto e a selfie são apagados. A comparação roda no próprio Fretaí: a foto não vai para outra empresa. Base: prevenção à fraude na identificação (LGPD, art. 11, II, "g").</dd></div>
     <div>
     <dt>Fretes, propostas, pagamentos e avaliações</dt>
     <dd>É o próprio serviço: o histórico de cada frete e a reputação dos dois lados.</dd></div>
@@ -687,7 +687,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <li><strong>OpenStreetMap</strong>: a rua, o número e a cidade da coleta e da entrega, para achar os pontos no mapa. Sem nome nem telefone.</li>
     <li><strong>GraphHopper</strong>: os pontos da coleta e da entrega, para calcular a distância de estrada, quando essa consulta estiver ligada.</li>
     <li><strong>Have I Been Pwned</strong>: um pedaço de 5 letras do código embaralhado da sua senha nova, para saber se ela já vazou. A senha não sai daqui.</li>
-    <li><strong>Serviço de e-mail</strong>: seu e-mail, para mandar o link de senha nova, quando o envio estiver ligado.</li></ul>
+    <li><strong>Serviço de e-mail</strong>: seu e-mail, para mandar o link que confirma o cadastro e o de senha nova, quando o envio estiver ligado.</li></ul>
     <p class="falta-dado"><strong>Falta preencher:</strong> onde o sistema fica hospedado, qual empresa guarda os arquivos e qual manda os e-mails. Esta página não está completa sem isso.</p>
     <p>A gente não vende seus dados e não usa seus dados para treinar inteligência artificial.</p></section>
     <section>
@@ -730,7 +730,7 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
     <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino. Se o mapa não tem o número do endereço, a margem é maior.</li>
     <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li>
-    <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista.</li></ol>
+    <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista. Se quem contratou cancela com o motorista já parado na coleta, a espera até ali também é paga. Quem deve estadia não publica outro frete até pagar.</li></ol>
     <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
     <p class="falta-dado"><strong>Falta preencher:</strong> se o Fretaí cobra alguma taxa, de quem e quanto. Esta página não está completa sem isso.</p></section>
     <section>
@@ -740,10 +740,13 @@ input[type="range"] { accent-color: var(--cor-texto); }
     <li>Motorista: ter CNH e documento do veículo válidos e levar a carga como combinado.</li>
     <li>Empresa: descrever a carga como ela é e pagar no aceite.</li>
     <li>Os dois: avaliar com honestidade. A reputação é o que dá confiança para o outro lado.</li></ul>
+    <p>Antes do primeiro frete, a gente confere duas coisas: o e-mail, pelo link que mandamos no cadastro, e, na conta de empresa, se o CNPJ é mesmo dela. Até lá, a conta entra e olha, mas não pede, não publica e não fecha frete.</p>
     <p>Conta com dados falsos, golpe ou calote pode ser suspensa.</p></section>
     <section>
     <h2>Fechar a conta</h2>
-    <p class="falta-dado"><strong>Falta preencher:</strong> como pedir o fechamento da conta e o que acontece com fretes e pagamentos em andamento. Esta página não está completa sem isso.</p></section>
+    <p>Você fecha a sua conta no app, na tela com os seus dados, confirmando com a senha ou com a conta Google.</p>
+    <p>Com frete em aberto, estadia por pagar ou Pix a caminho, a conta ainda não fecha: o app diz o que falta. Terminou, pode fechar.</p>
+    <p>Conta fechada sai de todos os aparelhos e não reabre pelo app. O histórico de fretes e pagamentos fica guardado, porque o outro lado também precisa dele. O cadastro do rosto do motorista é apagado.</p></section>
     <section>
     <h2>Limites</h2>
     <p class="falta-dado"><strong>Falta preencher:</strong> até onde vai a responsabilidade do Fretaí por carga, atraso e dano. Esta parte precisa ser escrita por um advogado. Esta página não está completa sem isso.</p></section>
@@ -1143,8 +1146,8 @@ else if (JSON.stringify(lerCampos()) !== JSON.stringify(EXEMPLO)) $('#calc-orige
 const DUVIDAS = [
   ['Pagamento', 'E se a empresa não pagar o saldo?', 'O frete inteiro já foi pago por Pix no aceite e fica guardado. O saldo sai desse dinheiro, não do bolso da empresa no fim da viagem.'],
   ['Pagamento', 'Quando o motorista recebe?', 'O adiantamento cai quando ele sai com a carga. O saldo cai depois do canhoto, passado o prazo de contestação. Contestação ou ocorrência aberta segura o saldo até a análise.'],
-  ['Pagamento', 'Quanto é o adiantamento?', 'É combinado na proposta, em porcentagem do valor. Pode ser zero e pode ser o frete inteiro.'],
-  ['Pagamento', 'O que acontece se o frete for cancelado?', 'Dá para cancelar até a saída. Se o Pix já tiver sido pago, ele volta inteiro para quem pagou.'],
+  ['Pagamento', 'Quanto é o adiantamento?', 'Quem publica diz a porcentagem no anúncio, e ela vale para quem aceita direto. Na proposta, o motorista pode pedir outra. Em frete de pessoa física, nada sai antes da entrega.'],
+  ['Pagamento', 'O que acontece se o frete for cancelado?', 'Dá para cancelar até a saída. Se o Pix já tiver sido pago, ele volta inteiro para quem pagou. Se quem contratou cancela com o motorista há mais de 5 h parado na coleta, a estadia dessa espera continua devida.'],
   ['Preço', 'O que é o piso da ANTT?', 'É o valor mínimo de frete definido pela Lei 13.703/2018. Ele muda com a distância, o tipo de carga e o número de eixos. O Fretaí calcula o piso dos fretes de empresa e não deixa publicar nem fechar por menos. Em frete pedido por pessoa física, o piso não aparece.'],
   ['Preço', 'Dá para negociar o valor?', 'Dá, dos dois lados. O motorista aceita o valor publicado ou manda a proposta dele, e a empresa escolhe.'],
   ['Preço', 'Por que um frete vem marcado como alto demais?', 'Oferta muito acima da média de rotas parecidas é um golpe comum, usado para atrair o motorista. O aviso pede para conferir a empresa antes.'],

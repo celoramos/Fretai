@@ -73,6 +73,10 @@ public class Estadia {
     @Column(name = "estadia_franquia_horas")
     private Integer franquiaHoras;
 
+    /** O que quem contratou deve. Nulo com a conta ainda aberta, ou sem nada a cobrar. */
+    @Column(name = "estadia_a_pagar")
+    private BigDecimal aPagar;
+
     protected Estadia() {
     }
 
@@ -95,11 +99,16 @@ public class Estadia {
         this.chegadaEntregaEm = quando;
     }
 
-    /** A viagem começou: se o motorista tinha marcado a chegada, a espera na coleta termina aqui. */
+    /** A viagem começou, ou o frete foi cancelado: se o motorista tinha marcado a chegada, a espera na coleta termina aqui. */
     void saiuDaColeta(Instant quando) {
         if (chegadaColetaEm != null && saidaColetaEm == null) {
             this.saidaColetaEm = quando;
         }
+    }
+
+    /** O frete terminou, e quem contratou paga o tempo parado: daqui em diante o valor não muda. */
+    void fecharConta(Instant quando) {
+        this.aPagar = total(quando, quando);
     }
 
     boolean temCondicoes() {
@@ -156,6 +165,7 @@ public class Estadia {
     public BaseCapacidade getBase() {return base;}
     public BigDecimal getValorToneladaHora() {return valorToneladaHora;}
     public Integer getFranquiaHoras() {return franquiaHoras;}
+    public BigDecimal getAPagar() {return aPagar;}
     public Instant getChegadaColetaEm() {return chegadaColetaEm;}
     public Instant getChegadaEntregaEm() {return chegadaEntregaEm;}
 }

@@ -26,14 +26,15 @@ type Movimento = {
   semPix?: boolean
 }
 
-type Item = { frete: Frete | null; pagamento: Pagamento; estadia: CobrancaEstadia | null }
+/** pagamento: null no frete cancelado antes do Pix, que só entra aqui se deixou estadia. */
+type Item = { freteId: string; frete: Frete | null; pagamento: Pagamento | null; estadia: CobrancaEstadia | null }
 
-const baseDo = ({ frete, pagamento: p }: Item) => ({ freteId: p.freteId, rota: frete ? `${frete.coleta.cidade} → ${frete.entrega.cidade}` : 'Frete' })
+const baseDo = ({ freteId, frete }: Item) => ({ freteId, rota: frete ? `${frete.coleta.cidade} → ${frete.entrega.cidade}` : 'Frete' })
 
 /** A receber (com a condição) ou já recebida (com a data). Null: não houve estadia neste frete. */
 function linhaDaEstadia(item: Item): Movimento | null {
-  const { frete, pagamento, estadia } = item
-  const base = { ...baseDo(item), chave: `${pagamento.id}-e`, parcela: 'Estadia' as const }
+  const { frete, estadia } = item
+  const base = { ...baseDo(item), chave: `${item.freteId}-e`, parcela: 'Estadia' as const }
   if (estadia?.status === 'LIBERADO') return { ...base, valor: estadia.valor, quando: estadia.repassadoEm }
   const falta = frete && estadiaAReceber(estadiaDevida(frete), estadia)
   return falta && { ...base, valor: falta.valor, quando: null, condicao: falta.condicao, semPix: !falta.garantido }
@@ -42,13 +43,16 @@ function linhaDaEstadia(item: Item): Movimento | null {
 /*
  * Cada pagamento vira até duas linhas, adiantamento e saldo, e cada linha está recebida ou a receber. A estadia,
  * quando existe, é mais uma: outro Pix, com a data dele.
- * Frete cancelado não entra: o Pix voltou para a empresa e nada era do motorista.
+ * Do frete cancelado só entra a estadia: o Pix voltou para quem pagou.
  */
 function separar(itens: Item[]) {
   const recebidos: Movimento[] = []
   const aReceber: Movimento[] = []
   for (const item of itens) {
+    const estadia = linhaDaEstadia(item)
+    if (estadia) (estadia.condicao ? aReceber : recebidos).push(estadia)
     const { pagamento: p } = item
+    if (!p) continue
     const base = baseDo(item)
     if (p.status === 'PENDENTE') {
       aReceber.push({ ...base, chave: `${p.id}-t`, parcela: 'Frete', valor: p.valorAdiantamento + p.valorSaldo, quando: null, condicao: 'quando o Pix for pago', semPix: true })
@@ -68,8 +72,6 @@ function separar(itens: Item[]) {
     for (const r of recebimentos(p)) {
       recebidos.push({ ...base, chave: `${p.id}-${r.parcela === 'Adiantamento' ? 'a' : 's'}`, parcela: r.parcela, valor: r.valor, quando: r.quando })
     }
-    const estadia = linhaDaEstadia(item)
-    if (estadia) (estadia.condicao ? aReceber : recebidos).push(estadia)
   }
   recebidos.sort((a, z) => (z.quando ?? '').localeCompare(a.quando ?? ''))
   // Frete sem adiantamento, ou saldo que uma contestação devolveu inteiro: parcela de zero não vira linha.
@@ -97,15 +99,15 @@ export function Extrato() {
   const [estado, recarregar] = useRecurso(async () => {
     const pagina = await api<Pagina<Proposta>>('GET', '/api/propostas/minhas?size=100')
     const fechados = [...new Set(pagina.content.filter((p) => p.status === 'ACEITA').map((p) => p.freteId))]
-    // Sem cobrança ainda (404) o frete fica de fora; qualquer outra falha aparece com "Tentar de novo".
+    // Sem cobrança ainda (404) e sem estadia, o frete não vira linha; qualquer outra falha aparece com "Tentar de novo".
     const itens = await Promise.all(fechados.map(async (id) => {
       const [frete, pagamento] = await Promise.all([
         ouNulo(api<Frete>('GET', `/api/fretes/${id}`)),
         ouNulo(api<Pagamento>('GET', `/api/fretes/${id}/pagamento`)),
       ])
-      return { frete, pagamento, estadia: frete && await buscarEstadia(frete) }
+      return { freteId: id, frete, pagamento, estadia: frete && await buscarEstadia(frete) }
     }))
-    return separar(itens.filter((i): i is Item => i.pagamento != null))
+    return separar(itens)
   }, [])
 
   return (

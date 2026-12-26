@@ -49,7 +49,7 @@ public final class MaquinaEstadosFrete {
     /** @throws IllegalStateException (vira 409) se a transição não existe */
     static void exigir(StatusFrete de, StatusFrete para, String mensagem) {
         if (!permite(de, para)) {
-            throw new IllegalStateException(mensagem + " (status atual: " + de + ")");
+            throw new IllegalStateException(mensagem);
         }
     }
 }

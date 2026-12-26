@@ -57,6 +57,8 @@ import java.util.UUID;
 @Entity
 public class Frete {
 
+    private static final BigDecimal CEM = BigDecimal.valueOf(100);
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -192,6 +194,10 @@ public class Frete {
     @Column(length = 500)
     private String motivoCancelamento;
 
+    /** O adiantamento de quem aceita o valor do anúncio. Quem negocia combina o seu na proposta. */
+    @Column(nullable = false, precision = 5, scale = 2)
+    private BigDecimal adiantamentoAnunciado = BigDecimal.ZERO;
+
     /** Condições da proposta aceita: é sobre isto que o pagamento é calculado. */
     @Column(precision = 12, scale = 2)
     private BigDecimal valorAcordado;
@@ -241,9 +247,7 @@ public class Frete {
         Objects.requireNonNull(empresa, "Empresa é obrigatória.");
         Objects.requireNonNull(carga, "Dados da carga são obrigatórios.");
         Objects.requireNonNull(requisitos, "Requisitos do frete são obrigatórios.");
-        if (!empresa.isAtiva()) {
-            throw new RegraNegocioException("Empresa desativada não pode publicar fretes.");
-        }
+        empresa.exigirQuePublique();
         Frete frete = new Frete(pontoColeta, pontoEntrega, carga.descricao(), carga.pesoKg(), valor, dataColeta,
                 autor);
         frete.empresa = empresa;
@@ -447,6 +451,26 @@ public class Frete {
         this.exigirRostoNaSaida = exigir;
     }
 
+    /** Quanto do valor sai na partida para quem aceita direto. Repetir o valor atual nunca é mudança. */
+    public void definirAdiantamento(BigDecimal percentual) {
+        if (percentual.compareTo(adiantamentoAnunciado) == 0) {
+            return;
+        }
+        exigirAdiantamentoValido(percentual);
+        exigirStatus(StatusFrete.PUBLICADO, "O adiantamento do anúncio não muda depois da primeira proposta.");
+        this.adiantamentoAnunciado = percentual;
+    }
+
+    /** Pessoa física paga sabendo que o valor fica guardado até a entrega: nada sai antes. */
+    void exigirAdiantamentoValido(BigDecimal percentual) {
+        if (percentual == null || percentual.signum() < 0 || percentual.compareTo(CEM) > 0) {
+            throw new RegraNegocioException("O adiantamento deve estar entre 0% e 100%.");
+        }
+        if (cliente != null && percentual.signum() > 0) {
+            throw new RegraNegocioException("Em frete de pessoa física o valor inteiro sai depois da entrega.");
+        }
+    }
+
     // ---------- Transições de estado ----------
 
     /** Primeira proposta tira o frete de PUBLICADO; as seguintes não mudam o status. */
@@ -505,12 +529,12 @@ public class Frete {
             throw new RegraNegocioException("Este frete está com valor a combinar: envie uma proposta.");
         }
         if (status != StatusFrete.PUBLICADO && status != StatusFrete.PROPOSTA_ENVIADA) {
-            throw new IllegalStateException("Este frete não está mais disponível (status atual: " + status + ").");
+            throw new IllegalStateException("Este frete não está mais disponível.");
         }
         // Antes de mexer no status: se o motorista não serve, o frete fica como estava.
         exigirMotoristaApto(motorista, veiculo);
         receberProposta(autor);
-        Proposta proposta = new Proposta(this, motorista, veiculo, autor, valorTotal, BigDecimal.ZERO, null,
+        Proposta proposta = new Proposta(this, motorista, veiculo, autor, valorTotal, adiantamentoAnunciado, null,
                 "Aceite pelo valor anunciado.");
         aceitarProposta(proposta, null, autor);
         return proposta;
@@ -593,16 +617,17 @@ public class Frete {
     }
 
     /**
-     * Quanto quem contratou deve pelo tempo parado, com a entrega já feita e a conta fechada.
+     * Quanto quem contratou deve pelo tempo parado, com a conta fechada na entrega ou no cancelamento.
      *
-     * @return zero sem chegada marcada, dentro das horas livres ou sem capacidade para a conta
+     * @return zero sem chegada marcada, dentro das horas livres, sem capacidade para a conta ou se não foi quem
+     *         contratou que cancelou
      */
     public BigDecimal estadiaAPagar() {
-        if (status != StatusFrete.ENTREGUE && status != StatusFrete.PAGO) {
+        if (status != StatusFrete.ENTREGUE && status != StatusFrete.PAGO && status != StatusFrete.CANCELADO) {
             throw new IllegalStateException("A estadia é cobrada depois da entrega, com o tempo parado já fechado.");
         }
-        BigDecimal total = getEstadia().total(concluidoEm, concluidoEm);
-        return total == null ? BigDecimal.ZERO : total;
+        BigDecimal aPagar = getEstadia().getAPagar();
+        return aPagar == null ? BigDecimal.ZERO : aPagar;
     }
 
     public void concluir(Autor autor) {
@@ -613,8 +638,11 @@ public class Frete {
     public void concluir(Autor autor, String observacao) {
         // Não basta perguntar à máquina: PAGO também volta para ENTREGUE, mas por outro caminho.
         exigirStatus(StatusFrete.EM_TRANSITO,
-                "Para concluir a entrega, a carga deve estar em trânsito. (status atual: " + status + ")");
+                "Para concluir a entrega, a carga deve estar em trânsito.");
         this.concluidoEm = Instant.now();
+        if (estadia != null) {
+            estadia.fecharConta(concluidoEm);
+        }
         transicionar(StatusFrete.ENTREGUE, autor, observacao);
     }
 
@@ -627,17 +655,26 @@ public class Frete {
 
     /** O PSP aceitou o Pix do saldo, e ele não chegou ao motorista: o frete volta a esperar o pagamento. */
     public void desfazerPagamento(Autor autor) {
-        exigirStatus(StatusFrete.PAGO, "Só frete pago pode ter o pagamento desfeito. (status atual: " + status + ")");
+        exigirStatus(StatusFrete.PAGO, "Só frete pago pode ter o pagamento desfeito.");
         this.pagoEm = null;
         transicionar(StatusFrete.ENTREGUE, autor, "O Pix do saldo não foi concluído; será enviado de novo.");
     }
 
-    /** Só antes de a carga sair. Depois disso, problema é contestação. */
+    /**
+     * Só antes de a carga sair. Depois disso, problema é contestação. Se quem cancela é quem contratou, e o motorista
+     * já estava parado na coleta, a espera até aqui é devida.
+     */
     public void cancelar(String motivo, Autor autor) {
         MaquinaEstadosFrete.exigir(status, StatusFrete.CANCELADO,
                 "Não é possível cancelar: o frete já saiu para entrega, foi concluído ou já está cancelado.");
         this.motivoCancelamento = motivo;
         this.concluidoEm = Instant.now();
+        if (estadia != null) {
+            estadia.saiuDaColeta(concluidoEm);
+            if (autor.contratou()) {
+                estadia.fecharConta(concluidoEm);
+            }
+        }
         transicionar(StatusFrete.CANCELADO, autor, motivo);
     }
 
@@ -722,6 +759,7 @@ public class Frete {
     }
     public Instant getPagoEm() {return pagoEm;}
     public BigDecimal getValorAcordado() {return valorAcordado;}
+    public BigDecimal getAdiantamentoAnunciado() {return adiantamentoAnunciado;}
     public BigDecimal getAdiantamentoPercentual() {return adiantamentoPercentual;}
     public LocalDate getPrazoEntrega() {return prazoEntrega;}
     public BigDecimal getPisoMinimo() {return pisoMinimo;}

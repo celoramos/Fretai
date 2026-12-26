@@ -56,3 +56,23 @@ export function respostaDaProposta(minhas: Proposta[] | undefined, freteId: stri
   const ultima = (minhas ?? []).filter((p) => p.freteId === freteId).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm))[0]
   return { minha: ultima?.status === 'ENVIADA' ? ultima : null, recusada: ultima?.status === 'RECUSADA' ? ultima : null }
 }
+
+/** O valor em duas partes, no centavo: a saída arredonda e a entrega fica com o resto, como na API. */
+export function partesDoValor(valor: number, percentual: number) {
+  const naSaida = Math.round(valor * percentual) / 100
+  return { naSaida, naEntrega: Math.round((valor - naSaida) * 100) / 100 }
+}
+
+/** O adiantamento com que a proposta abre: o do anúncio. A combinar, o anúncio não diz; de pessoa física, não existe. */
+export function adiantamentoInicial(frete: Pick<Frete, 'cliente' | 'valorACombinar' | 'adiantamentoAnunciado'>) {
+  if (frete.cliente) return 0
+  return frete.valorACombinar ? 40 : frete.adiantamentoAnunciado
+}
+
+/** O que o motorista recebe em cada ponta se aceitar o anúncio como está. */
+export function aoAceitar(valor: number, percentual: number) {
+  if (percentual <= 0) return 'O valor inteiro vai para você depois da entrega confirmada.'
+  if (percentual >= 100) return 'O valor inteiro vai para você na saída.'
+  const { naSaida, naEntrega } = partesDoValor(valor, percentual)
+  return `R$\u00a0${reais(naSaida)} vão para você na saída e R$\u00a0${reais(naEntrega)} depois da entrega confirmada.`
+}

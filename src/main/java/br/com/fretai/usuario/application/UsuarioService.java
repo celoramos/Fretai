@@ -19,8 +19,10 @@ import br.com.fretai.usuario.application.dto.ClienteResponse;
 import br.com.fretai.usuario.application.dto.MotoristaResponse;
 import br.com.fretai.usuario.application.dto.PreferenciasMotoristaRequest;
 import br.com.fretai.usuario.application.dto.RegulatorioMotoristaRequest;
+import br.com.fretai.usuario.domain.ChavePixTrocada;
 import br.com.fretai.usuario.domain.Cliente;
 import br.com.fretai.usuario.domain.ClienteRepository;
+import br.com.fretai.usuario.domain.ContaCriada;
 import br.com.fretai.usuario.domain.Motorista;
 import br.com.fretai.usuario.domain.MotoristaCadastrado;
 import br.com.fretai.usuario.domain.MotoristaDesativado;
@@ -76,7 +78,9 @@ public class UsuarioService {
         if (google != null) {
             cliente.vincularGoogle(google.sub());
         }
-        return ClienteResponse.de(clienteRepository.save(cliente));
+        Cliente salvo = clienteRepository.save(cliente);
+        eventos.publishEvent(new ContaCriada(salvo.getId()));
+        return ClienteResponse.de(salvo);
     }
 
     @Transactional(readOnly = true)
@@ -109,6 +113,7 @@ public class UsuarioService {
             motorista.vincularGoogle(google.sub());
         }
         Motorista salvo = motoristaRepository.save(motorista);
+        eventos.publishEvent(new ContaCriada(salvo.getId()));
         eventos.publishEvent(new MotoristaCadastrado(salvo.getId(), salvo.getTipoVeiculo(), salvo.getPlaca()));
         return MotoristaResponse.de(salvo);
     }
@@ -171,17 +176,22 @@ public class UsuarioService {
         Motorista motorista = carregarMotorista(motoristaId);
         // A prova é do dono da conta: nem uma sessão roubada nem um administrador mudam para onde vai o Pix.
         confirmador.confirmar(motoristaId, request.senhaAtual(), request.credencialGoogle());
+        String anterior = motorista.getChavePix();
         motorista.definirChavePix(request.chavePix());
+        if (!motorista.getChavePix().equals(anterior)) {
+            eventos.publishEvent(new ChavePixTrocada(motoristaId));
+        }
         return MotoristaResponse.de(motorista);
     }
 
     @Transactional
     public MotoristaResponse definirBase(UUID motoristaId, BaseMotoristaRequest request) {
         Motorista motorista = carregarMotorista(motoristaId);
-        Coordenadas base = request.latitude() != null && request.longitude() != null
-                ? new Coordenadas(request.latitude(), request.longitude())
+        boolean peloGps = request.latitude() != null && request.longitude() != null;
+        Coordenadas base = peloGps ? new Coordenadas(request.latitude(), request.longitude())
                 : localizarCep(request.cep());
-        motorista.definirBase(base.latitude(), base.longitude(), request.raioKm());
+        motorista.definirBase(base.latitude(), base.longitude(), request.raioKm(),
+                peloGps ? null : request.cep().replaceFirst("^(\\d{5})-?(\\d{3})$", "$1-$2"));
         return MotoristaResponse.de(motorista);
     }
 

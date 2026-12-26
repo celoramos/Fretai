@@ -142,6 +142,12 @@ class EstadiaPagamentoIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    /** Quem deve estadia não publica: a dívida de um teste não pode travar o frete do próximo. */
+    @AfterEach
+    void semDividas() {
+        jdbc.update("UPDATE frete SET estadia_a_pagar = NULL WHERE estadia_a_pagar IS NOT NULL");
+    }
+
     @AfterEach
     void pspDeVolta() {
         psp.recusarNaHora(null);
@@ -420,7 +426,165 @@ class EstadiaPagamentoIntegrationTest {
         assertThat(pontualidade.daEmpresa(UUID.fromString(empresaId))).isEqualTo(antes);
     }
 
+    @Test
+    @DisplayName("Quem contratou cancela com o caminhão parado na coleta: o Pix do frete volta, e a estadia é cobrada à parte")
+    void canceladoDepoisDaEspera() throws Exception {
+        String freteId = freteNaColeta(SETE_E_MEIA);
+        cancelar(freteId, empresa);
+
+        verify(notificador).enviar(argThat(m -> m.tipo() == TipoNotificacao.ESTADIA_A_PAGAR
+                && m.telefone().equals(TEL_EMPRESA) && m.texto().contains("75,00")));
+        mvc.perform(get("/api/fretes/{id}", freteId).with(empresa)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELADO"))
+                .andExpect(jsonPath("$.estadia.aPagar").value(75.00));
+        mvc.perform(get("/api/fretes/{id}/pagamento", freteId).with(empresa)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ESTORNADO"));
+
+        gerar(freteId, empresa).andExpect(status().isCreated()).andExpect(jsonPath("$.valor").value(75.00));
+        confirmarPix(freteId, null);
+
+        assertThat(pixDaEstadia(freteId)).singleElement()
+                .satisfies(pix -> assertThat(pix.valor()).isEqualByComparingTo(TRES_HORAS));
+    }
+
+    @Test
+    @DisplayName("O job que devolve o Pix de frete cancelado não devolve a estadia, nem antes nem depois de paga")
+    void estornoNaoLevaAEstadia() throws Exception {
+        String freteId = freteNaColeta(SETE_E_MEIA);
+        cancelar(freteId, empresa);
+        gerar(freteId, empresa).andExpect(status().isCreated());
+        UUID estadia = UUID.fromString(JsonPath.read(buscar(freteId, empresa).andReturn().getResponse()
+                .getContentAsString(), "$.id"));
+
+        assertThat(pagamentoService.estornosPendentes()).doesNotContain(estadia);
+        psp.foraDoAr(true);
+        confirmarPix(freteId, null);
+        assertThat(pagamentoService.estornosPendentes()).doesNotContain(estadia);
+        psp.foraDoAr(false);
+        jdbc.update("UPDATE repasse SET tentado_em = ? WHERE pagamento_id = ?",
+                Timestamp.from(Instant.now().minus(Duration.ofMinutes(5))), estadia);
+        cobrancaDaEstadia.repassar(estadia);
+        buscar(freteId, empresa).andExpect(jsonPath("$.status").value("LIBERADO"));
+    }
+
+    @Test
+    @DisplayName("O motorista desiste depois de esperar: não há estadia a cobrar")
+    void motoristaDesiste() throws Exception {
+        String freteId = freteNaColeta(SETE_E_MEIA);
+        cancelar(freteId, motorista);
+
+        gerar(freteId, empresa).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Este frete não tem estadia a pagar."));
+        verify(notificador, never()).enviar(argThat(m -> m.tipo() == TipoNotificacao.ESTADIA_A_PAGAR));
+    }
+
+    @Test
+    @DisplayName("Quem deve estadia não publica outro frete até pagar; gerar o Pix não basta")
+    void devedorNaoPublica() throws Exception {
+        String freteId = freteACaminho(SETE_E_MEIA);
+        publicar().andExpect(status().isCreated());
+        entregar(freteId);
+
+        publicar().andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.title").value("Estadia em aberto"))
+                .andExpect(jsonPath("$.detail").value("Falta pagar R$\u00a075,00 de estadia do frete São Paulo → São Paulo. "
+                        + "Pague o Pix dela para publicar outro frete."));
+        gerar(freteId, empresa).andExpect(status().isCreated());
+        publicar().andExpect(status().isUnprocessableContent());
+
+        confirmarPix(freteId, null);
+        publicar().andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("Vale também para a pessoa física, e a dívida de um não trava o outro")
+    void devedorPessoaFisica() throws Exception {
+        String clienteId = id(post("/api/clientes").contentType(MediaType.APPLICATION_JSON).content("""
+                {"cpf": "35241706259", "nome": "Bia Mudança", "email": "bia.estadia@email.com",
+                 "senha": "senhaForte1", "telefone": "71988887766"}"""));
+        RequestPostProcessor cliente = Login.como(mvc, "bia.estadia@email.com");
+        String freteId = freteACaminho(SETE_E_MEIA);
+        entregar(freteId);
+        pedir(clienteId, cliente).andExpect(status().isCreated());
+
+        jdbc.update("UPDATE frete SET empresa_id = NULL, cliente_id = ? WHERE id = ?",
+                UUID.fromString(clienteId), UUID.fromString(freteId));
+
+        pedir(clienteId, cliente).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.title").value("Estadia em aberto"));
+        publicar().andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("Fechar a conta espera o dinheiro: a estadia por pagar segura quem contratou; o Pix a caminho, o motorista")
+    void contaComDinheiroEmAberto() throws Exception {
+        encerrarOsOutrosFretes();
+        String freteId = freteACaminho(SETE_E_MEIA);
+        entregar(freteId);
+        // O frete terminou e o saldo já caiu: do lado do motorista, só a estadia ainda pode segurar.
+        jdbc.update("UPDATE frete SET status = 'PAGO' WHERE id = ?", UUID.fromString(freteId));
+        jdbc.update("UPDATE pagamento SET status = 'LIBERADO' WHERE frete_id = ?", UUID.fromString(freteId));
+
+        encerrarConta(empresa).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.title").value("Conta com pendência"))
+                .andExpect(jsonPath("$.detail").value("Falta pagar R$\u00a075,00 de estadia do frete "
+                        + "São Paulo → São Paulo. Pague o Pix dela, e aí feche a conta."));
+
+        gerar(freteId, empresa).andExpect(status().isCreated());
+        psp.foraDoAr(true);
+        confirmarPix(freteId, null);
+        encerrarConta(motorista).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Tem dinheiro de frete a caminho da sua conta. "
+                        + "Espere o Pix cair, e aí feche a conta."));
+    }
+
+    @Test
+    @DisplayName("Frete cancelado com o Pix ainda por devolver: quem pagou não fecha a conta")
+    void contaComDevolucaoPendente() throws Exception {
+        encerrarOsOutrosFretes();
+        String freteId = freteNaColeta(Duration.ofMinutes(10));
+        psp.foraDoAr(true);
+        cancelar(freteId, empresa);
+
+        encerrarConta(empresa).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").value("Tem dinheiro voltando para você. "
+                        + "Espere o Pix cair, e aí feche a conta."));
+    }
+
     // ---------- auxiliares ----------
+
+    /** As contas são as mesmas na classe toda: o frete que outro teste deixou aberto também seguraria a conta. */
+    private void encerrarOsOutrosFretes() {
+        jdbc.update("UPDATE pagamento SET status = 'ESTORNADO' WHERE motorista_id = ?", UUID.fromString(motoristaId));
+        jdbc.update("UPDATE frete SET status = 'PAGO' WHERE empresa_id = ? AND status <> 'CANCELADO'",
+                UUID.fromString(empresaId));
+    }
+
+    private ResultActions encerrarConta(RequestPostProcessor quem) throws Exception {
+        return mvc.perform(post("/api/conta/encerramento").with(quem).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senhaAtual\": \"senhaForte1\"}"));
+    }
+
+    private ResultActions publicar() throws Exception {
+        return mvc.perform(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"coleta": {"cep": "01001-000"}, "entrega": {"cep": "01310-100"},
+                         "descricaoCarga": "Caixas", "especieCarga": "Diversos", "tipoCargaAntt": "CARGA_GERAL",
+                         "pesoKg": 5000, "valorACombinar": true, "dataColeta": "2099-03-10"}"""));
+    }
+
+    private ResultActions pedir(String clienteId, RequestPostProcessor cliente) throws Exception {
+        return mvc.perform(post("/api/fretes").with(cliente).contentType(MediaType.APPLICATION_JSON).content("""
+                {"clienteId": "%s", "coleta": {"cep": "01001-000", "numero": "100"},
+                 "entrega": {"cep": "01310-100", "numero": "1000"}, "nomeDestinatario": "Ana Pereira",
+                 "telefoneDestinatario": "21977776666", "descricaoCarga": "Caixas", "pesoKg": 300, "valor": 250.00,
+                 "categoriaVeiculo": "UTILITARIO", "tipoCarga": "CAIXAS", "dataColeta": "2099-03-10"}""".formatted(clienteId)));
+    }
+
+    private void cancelar(String freteId, RequestPostProcessor quem) throws Exception {
+        mvc.perform(post("/api/fretes/{id}/cancelamento", freteId).with(quem).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"motivo\": \"A carga não ficou pronta\"}")).andExpect(status().isOk());
+    }
 
     private ResultActions gerar(String freteId, RequestPostProcessor quem) throws Exception {
         return mvc.perform(post("/api/fretes/{id}/estadia/pagamento", freteId).with(quem));
@@ -455,13 +619,17 @@ class EstadiaPagamentoIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(corpo)).andExpect(status().isOk());
     }
 
-    /** Fechado por R$ 10.000,00 com 40% de adiantamento, pago, e na estrada depois de {@code parado} na coleta. */
+    /** Na estrada depois de {@code parado} na coleta. */
     private String freteACaminho(Duration parado) throws Exception {
-        String freteId = id(post("/api/fretes/empresa/{id}", empresaId).with(empresa)
-                .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"coleta": {"cep": "01001-000"}, "entrega": {"cep": "01310-100"},
-                         "descricaoCarga": "Caixas", "especieCarga": "Diversos", "tipoCargaAntt": "CARGA_GERAL",
-                         "pesoKg": 5000, "valorACombinar": true, "dataColeta": "2099-03-10"}"""));
+        String freteId = freteNaColeta(parado);
+        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
+        return freteId;
+    }
+
+    /** Fechado por R$ 10.000,00 com 40% de adiantamento, pago, e com o caminhão há {@code parado} na coleta. */
+    private String freteNaColeta(Duration parado) throws Exception {
+        String freteId = JsonPath.read(publicar().andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
         String propostaId = id(post("/api/fretes/{id}/propostas", freteId).with(motorista)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"veiculoId": "%s", "valor": 10000.00, "adiantamentoPercentual": 40}""".formatted(veiculoId)));
@@ -474,7 +642,6 @@ class EstadiaPagamentoIntegrationTest {
                 .content("{\"latitude\": -23.5505, \"longitude\": -46.6333}")).andExpect(status().isOk());
         jdbc.update("UPDATE frete SET chegada_coleta_em = ? WHERE id = ?",
                 Timestamp.from(Instant.now().minus(parado)), UUID.fromString(freteId));
-        mvc.perform(post("/api/fretes/{id}/inicio", freteId).with(motorista)).andExpect(status().isOk());
         return freteId;
     }
 

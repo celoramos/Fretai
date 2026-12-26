@@ -2,6 +2,7 @@ package br.com.fretai.usuario.api;
 
 import br.com.fretai.shared.api.Ordenacao;
 import br.com.fretai.shared.seguranca.UsuarioLogado;
+import br.com.fretai.usuario.application.EncerramentoConta;
 import br.com.fretai.usuario.application.UsuarioService;
 import br.com.fretai.usuario.application.dto.AtualizarContatoRequest;
 import br.com.fretai.usuario.application.dto.BaseMotoristaRequest;
@@ -9,6 +10,7 @@ import br.com.fretai.usuario.application.dto.CadastroClienteRequest;
 import br.com.fretai.usuario.application.dto.CadastroMotoristaRequest;
 import br.com.fretai.usuario.application.dto.ChavePixRequest;
 import br.com.fretai.usuario.application.dto.ClienteResponse;
+import br.com.fretai.usuario.application.dto.EncerrarContaRequest;
 import br.com.fretai.usuario.application.dto.MotoristaResponse;
 import br.com.fretai.usuario.application.dto.PreferenciasMotoristaRequest;
 import br.com.fretai.usuario.application.dto.RegulatorioMotoristaRequest;
@@ -35,9 +37,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
+    private final EncerramentoConta encerramento;
 
-    public UsuarioController(UsuarioService usuarioService) {
+    public UsuarioController(UsuarioService usuarioService, EncerramentoConta encerramento) {
         this.usuarioService = usuarioService;
+        this.encerramento = encerramento;
+    }
+
+    /** Fecha a conta de quem está logado. 422 com o que falta quando há frete ou dinheiro em aberto. */
+    @PostMapping("/api/conta/encerramento")
+    @PreAuthorize("!hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void encerrarConta(@AuthenticationPrincipal UsuarioLogado quem,
+                              @Valid @RequestBody EncerrarContaRequest request) {
+        encerramento.encerrar(quem, request);
     }
 
     @PostMapping("/api/clientes")
@@ -89,8 +102,9 @@ public class UsuarioController {
         return usuarioService.atualizarMotorista(id, request);
     }
 
+    /** O administrador tira do ar a conta de alguém. A própria se fecha com {@link #encerrarConta}. */
     @DeleteMapping("/api/motoristas/{id}")
-    @PreAuthorize("principal.ehOuAdmin(#id)")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void desativarMotorista(@PathVariable UUID id) {
         usuarioService.desativarMotorista(id);

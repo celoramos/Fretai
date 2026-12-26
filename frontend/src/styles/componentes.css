@@ -260,29 +260,7 @@
 @keyframes pulso { to { opacity: var(--opac-pulso); } }
 
 /* ---------- seletores ---------- */
-.segmentado {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  border: var(--borda) solid var(--cor-borda-campo);
-  border-radius: var(--raio-pilula);
-  overflow: hidden;
-}
-.segmentado__opcao {
-  position: relative;
-  isolation: isolate;
-  min-height: var(--alvo);
-  border: 0;
-  background: transparent;
-  font-weight: var(--peso-medio);
-  font-size: var(--tam-corpo);
-  cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) { .segmentado__opcao:hover { background: var(--cor-linha); } }
-.segmentado__opcao:active { background: var(--cor-borda-campo); }
-.segmentado__opcao[aria-pressed="true"] { color: var(--cor-fundo); }
-.segmentado__opcao, .filtro, .abas__aba { transition: color var(--dur-media) var(--curva); }
-.segmentado__opcao:focus-visible { outline-offset: calc(var(--foco-largura) * -1); }
+.filtro, .abas__aba { transition: color var(--dur-media) var(--curva); }
 
 .filtros { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
 .filtro {

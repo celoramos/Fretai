@@ -48,7 +48,7 @@ export function VerificarRenda() {
   return (
     <div className="legal">
       <header className="legal__topo">
-        <Link to="/" className="legal__marca" aria-label="Fretaí, página inicial"><Marca /></Link>
+        <Link to="/" className="legal__marca" aria-label="Fretaí, entrar no app"><Marca /></Link>
       </header>
       <main className="legal__texto contestar" id="conteudo">
         <h1>Conferir comprovante de renda</h1>
@@ -76,7 +76,7 @@ export function VerificarRenda() {
       <footer className="legal__rodape">
         <Link to="/privacidade">Privacidade</Link>
         <Link to="/termos">Termos de uso</Link>
-        <Link to="/">Início</Link>
+        <Link to="/">Abrir o app</Link>
       </footer>
     </div>
   )

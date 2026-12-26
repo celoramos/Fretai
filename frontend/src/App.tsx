@@ -24,11 +24,11 @@ import { NaoEncontrada } from './pages/NaoEncontrada'
 import { NovaSenha } from './pages/NovaSenha'
 import { useSessao } from './sessao'
 
-/* A página pública carrega à parte: o GSAP e o CSS dela não entram no app logado. */
-const Inicio = lazy(() => import('./pages/Inicio').then((m) => ({ default: m.Inicio })))
+/* A página inicial pública é a do site (site/index.html). O app abre no login. */
 
 const Privacidade = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacidade })))
 const Termos = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Termos })))
+const ConfirmarEmail = lazy(() => import('./pages/ConfirmarEmail').then((m) => ({ default: m.ConfirmarEmail })))
 const Contestar = lazy(() => import('./pages/Contestar').then((m) => ({ default: m.Contestar })))
 const VerificarRenda = lazy(() => import('./pages/VerificarRenda').then((m) => ({ default: m.VerificarRenda })))
 
@@ -40,6 +40,7 @@ const DadosCliente = lazy(() => import('./pages/cliente/DadosCliente').then((m) 
 /* As filas do administrador também: só quem é admin baixa esse código. */
 const DocumentosAdmin = lazy(() => import('./pages/admin/DocumentosAdmin').then((m) => ({ default: m.DocumentosAdmin })))
 const IdentidadesAdmin = lazy(() => import('./pages/admin/IdentidadesAdmin').then((m) => ({ default: m.IdentidadesAdmin })))
+const EmpresasAdmin = lazy(() => import('./pages/admin/EmpresasAdmin').then((m) => ({ default: m.EmpresasAdmin })))
 const ContestacoesAdmin = lazy(() => import('./pages/admin/ContestacoesAdmin').then((m) => ({ default: m.ContestacoesAdmin })))
 const PixParadosAdmin = lazy(() => import('./pages/admin/PixParadosAdmin').then((m) => ({ default: m.PixParadosAdmin })))
 const PisoAntt = lazy(() => import('./pages/admin/PisoAntt').then((m) => ({ default: m.PisoAntt })))
@@ -57,10 +58,11 @@ export function App() {
   const { conta } = useSessao()
   return (
     <Routes>
-      <Route path="/" element={conta ? <Navigate to={INICIO[conta.papel]} replace /> : <Suspense fallback={null}><Inicio /></Suspense>} />
+      <Route path="/" element={<Navigate to={conta ? INICIO[conta.papel] : '/entrar'} replace />} />
       <Route path="/entrar" element={<Entrar />} />
       <Route path="/cadastro" element={<Cadastro />} />
       <Route path="/nova-senha" element={<NovaSenha />} />
+      <Route path="/confirmar-email" element={<Suspense fallback={null}><ConfirmarEmail /></Suspense>} />
       <Route path="/privacidade" element={<Suspense fallback={null}><Privacidade /></Suspense>} />
       <Route path="/termos" element={<Suspense fallback={null}><Termos /></Suspense>} />
       <Route path="/contestar" element={<Suspense fallback={null}><Contestar /></Suspense>} />
@@ -94,6 +96,7 @@ export function App() {
       <Route path="/admin" element={<Protegida papel="ADMIN"><LayoutAdmin /></Protegida>}>
         <Route index element={<Suspense fallback={null}><DocumentosAdmin /></Suspense>} />
         <Route path="rostos" element={<Suspense fallback={null}><IdentidadesAdmin /></Suspense>} />
+        <Route path="empresas" element={<Suspense fallback={null}><EmpresasAdmin /></Suspense>} />
         <Route path="contestacoes" element={<Suspense fallback={null}><ContestacoesAdmin /></Suspense>} />
         <Route path="pix-parados" element={<Suspense fallback={null}><PixParadosAdmin /></Suspense>} />
         <Route path="piso-antt" element={<Suspense fallback={null}><PisoAntt /></Suspense>} />

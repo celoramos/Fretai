@@ -107,6 +107,15 @@ class AvisosDoFrete {
         }));
     }
 
+    /** Sem o aviso, o motorista espera uma resposta que já veio, em vez de procurar outro frete. */
+    @TransactionalEventListener
+    public void propostaRecusada(EventosFrete.PropostaRecusada evento) {
+        semDerrubar("proposta recusada", () -> propostaRepository.findById(evento.propostaId()).ifPresent(p ->
+                enviar(p.getMotorista().getTelefone(), TipoNotificacao.PROPOSTA_RECUSADA, "Sua proposta de "
+                        + valor(p.getValor()) + " para " + rota(p.getFrete()) + " foi recusada. Se o frete ainda estiver "
+                        + "aberto, você pode mandar outra no app.", rota(p.getFrete()), valor(p.getValor()))));
+    }
+
     /** Aceite: avisa o motorista, já sugere frete de volta e, se foi ele quem fechou, avisa o contratante. */
     @TransactionalEventListener
     public void freteAceito(EventosFrete.FreteAceito evento) {
@@ -189,8 +198,18 @@ class AvisosDoFrete {
 
     /** Com a entrega feita, a conta do tempo parado fechou. */
     @TransactionalEventListener
-    public void estadiaAPagar(EventosEntrega.CanhotoRegistrado evento) {
-        semDerrubar("estadia a pagar", () -> frete(evento.freteId())
+    public void estadiaDaEntrega(EventosEntrega.CanhotoRegistrado evento) {
+        avisarEstadia(evento.freteId());
+    }
+
+    /** Quem contratou cancelou com o motorista já esperando na coleta. */
+    @TransactionalEventListener
+    public void estadiaDoCancelado(EventosFrete.FreteCancelado evento) {
+        avisarEstadia(evento.freteId());
+    }
+
+    private void avisarEstadia(UUID freteId) {
+        semDerrubar("estadia a pagar", () -> frete(freteId)
                 .filter(frete -> frete.estadiaAPagar().signum() > 0).ifPresent(frete -> {
                     String valor = valor(frete.estadiaAPagar());
                     enviar(telefoneDoContratante(frete), TipoNotificacao.ESTADIA_A_PAGAR, "O caminhão do frete "
