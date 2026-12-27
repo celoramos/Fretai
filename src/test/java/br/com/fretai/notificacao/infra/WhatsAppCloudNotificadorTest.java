@@ -58,6 +58,17 @@ class WhatsAppCloudNotificadorTest {
         assertEquals(List.of("São Paulo/SP → Rio de Janeiro/RJ", "10/11 às 14:00", "HK7M4PXR"), parametros);
     }
 
+    /** O motivo da recusa e a decisão da ocorrência são texto livre: a Meta recusa a mensagem com quebra de linha neles. */
+    @Test
+    @DisplayName("Quebra de linha e espaços repetidos viram um espaço só")
+    void parametroSemQuebraDeLinha() {
+        notificador().enviar(new Notificador.Mensagem("21977776666", TipoNotificacao.ENTREGA_REGISTRADA, "texto livre",
+                List.of("  Foto borrada.\r\n\r\nMande\toutra,     por favor. ")));
+
+        assertEquals("Foto borrada. Mande outra, por favor.",
+                JsonPath.read(servidor.ultimoCorpo(), "$.template.components[0].parameters[0].text"));
+    }
+
     @Test
     @DisplayName("Tipo sem template configurado não chama a Meta")
     void semTemplate() {

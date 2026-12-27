@@ -57,4 +57,4 @@ fretai:
     url: https://graph.facebook.com/v21.0
     token: ${WHATSAPP_TOKEN}
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID}
-    # Os nomes dos modelos de mensagem, com os parâmetros de cada um, estão em src/main/resources/application.yml.
+    # Os nomes dos modelos de mensagem estão em src/main/resources/application.yml, e os textos, em deploy/whatsapp.md.
