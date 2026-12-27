@@ -1,5 +1,6 @@
 import { Valor } from '../../../components/Dinheiro'
 import { EstradaDoResumo } from '../../../components/Estrada'
+import { LinhaDaTaxa } from '../../../components/LinhaDaTaxa'
 import { lerReais, reais } from '../../../formato'
 import { veiculoDoFrete } from '../../../frota/veiculos'
 import { partesDoValor } from '../../../negociacao'
@@ -11,7 +12,9 @@ import type { EstadoDaPrevia } from './usePrevia'
  * O frete que vai ser publicado, na mesma estrada em que ele aparece depois: cidades, distância, o caminhão marcado e,
  * no asfalto, o piso da ANTT ao lado do valor da empresa. Nada aqui impede de publicar: quem decide é a API.
  */
-export function Resumo({ r, estado, adicionalPercentual }: { r: Rascunho; estado: EstadoDaPrevia; adicionalPercentual: number | null | undefined }) {
+export function Resumo({ r, estado, adicionalPercentual, taxa }: {
+  r: Rascunho; estado: EstadoDaPrevia; adicionalPercentual: number | null | undefined; taxa: number | null
+}) {
   const previa = estado.fase === 'pronta' ? estado.previa : null
   const rota = estado.fase === 'calculando' ? estado.rota : previa
   const recado = recadoDe(estado)
@@ -22,7 +25,7 @@ export function Resumo({ r, estado, adicionalPercentual }: { r: Rascunho; estado
           {recado && <p className="resumo__recado">{recado}</p>}
           {previa && <Piso previa={previa} marcados={r.veiculos.length} />}
         </div>
-        <SeuValor r={r} previa={previa} adicionalPercentual={adicionalPercentual} />
+        <SeuValor r={r} previa={previa} adicionalPercentual={adicionalPercentual} taxa={taxa} />
       </div>
     </EstradaDoResumo>
   )
@@ -55,7 +58,9 @@ function Piso({ previa, marcados }: { previa: Previa; marcados: number }) {
   )
 }
 
-function SeuValor({ r, previa, adicionalPercentual }: { r: Rascunho; previa: Previa | null; adicionalPercentual: number | null | undefined }) {
+function SeuValor({ r, previa, adicionalPercentual, taxa }: {
+  r: Rascunho; previa: Previa | null; adicionalPercentual: number | null | undefined; taxa: number | null
+}) {
   const valor = lerReais(r.valor)
   if (r.aCombinar) return <div className="resumo__parte"><p className="resumo__nome">Seu valor</p><p className="resumo__combinar">A combinar</p></div>
   if (!(valor > 0)) return null
@@ -70,6 +75,7 @@ function SeuValor({ r, previa, adicionalPercentual }: { r: Rascunho; previa: Pre
       {soma && <p className="resumo__nota">R$&nbsp;{reais(valor)} mais R$&nbsp;{reais(soma.adicional)} de feriado</p>}
       {r.adiantamento > 0 && <p className="resumo__nota">R$&nbsp;{reais(naSaida)} na saída e R$&nbsp;{reais(naEntrega)} na entrega</p>}
       {diferenca && <p className={diferenca.abaixo ? 'resumo__nota resumo__nota--abaixo' : 'resumo__nota'}>{diferenca.texto}</p>}
+      <LinhaDaTaxa valor={total} percentual={taxa} className="resumo__nota" />
     </div>
   )
 }

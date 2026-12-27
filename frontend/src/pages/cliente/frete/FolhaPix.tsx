@@ -32,7 +32,8 @@ function PixPendente({ pagamento, quem, copiado, copiar, fechar }: { pagamento: 
         : <div className="pix-c__qr pix-c__qr--vazio" role="img" aria-label="QR Code do Pix indisponível">Use o código abaixo</div>}
       <div className="pix-c__valor">
         <span>Valor</span>
-        <strong>{brl(pagamento.valorTotal)}</strong>
+        <strong>{brl(pagamento.valorCobrado)}</strong>
+        {pagamento.taxa > 0 && <span className="frete-c__texto--menor">{brl(pagamento.valorTotal)} do frete e {brl(pagamento.taxa)} de taxa do Fretaí.</span>}
         <span className="frete-c__texto--menor">Fica guardado até a entrega. Se o frete for cancelado antes da saída, volta para você.</span>
       </div>
       {pagamento.pixCopiaECola && <code className="pix__codigo">{pagamento.pixCopiaECola}</code>}
@@ -46,7 +47,7 @@ function PixPago({ pagamento, frete, acompanhar }: { pagamento: Pagamento | null
   const quem = frete.motorista
   return (
     <div className="pix-c__pago" role="status">
-      <span className="frete-c__estado frete-c__estado--garantido">Pix confirmado: {brl(pagamento?.valorTotal ?? 0)} guardado</span>
+      <span className="frete-c__estado frete-c__estado--garantido">Pix confirmado: {brl(pagamento?.valorCobrado ?? 0)} guardado</span>
       <h2 className="folha__titulo">{quem ? `Fechado com ${primeiro(quem.nome)}` : 'Fechado'}</h2>
       <p className="folha__texto">{quem ? `${primeiro(quem.nome)} já vê o pagamento garantido. No dia ${diaDaSemana(frete.dataColeta)}, vai até a coleta.` : 'O motorista já vê o pagamento garantido.'}</p>
       <button type="button" className="botao botao--primario botao--largo" onClick={acompanhar}>Acompanhar frete</button>

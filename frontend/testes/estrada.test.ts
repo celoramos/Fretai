@@ -5,7 +5,7 @@ import { cenaDoFrete, dinheiroDaEstrada, etapaDe, marcosDaEstrada } from '../src
 
 const AGORA = new Date('2026-12-23T12:00:00-03:00').getTime()
 const pix = (p: Partial<Pagamento>) => ({
-  status: 'RETIDO', valorTotal: 5100, valorAdiantamento: 2040, valorSaldo: 3060, valorDevolucao: 0, saldoBloqueado: false,
+  status: 'RETIDO', valorTotal: 5100, taxa: 0, valorCobrado: 5100, valorAdiantamento: 2040, valorSaldo: 3060, valorDevolucao: 0, saldoBloqueado: false,
   adiantamentoLiberadoEm: null, saldoLiberavelApos: null, saldoLiberadoEm: null, devolvidoEm: null, estornadoEm: null, ...p,
 }) as Pagamento
 const frete = (f: Partial<Frete>) => ({ status: 'ACEITO', valorAcordado: 5100, dataColeta: '2026-12-22', prazoEntrega: null, ...f }) as Frete
@@ -86,6 +86,15 @@ describe('o dinheiro embaixo da estrada', () => {
     const partes = dinheiro({ status: 'CANCELADO' }, pix({ status: 'ESTORNADO', estornadoEm: '2026-12-22T10:05:00' }))
     assert.deepEqual(partes, [{ nome: 'Pix devolvido', valor: 5100, icone: 'certo', tom: 'neutro', texto: 'Voltou para quem pagou em 22/12, às 10h05' }])
     assert.match(dinheiro({ status: 'CANCELADO' }, pix({ status: 'ESTORNADO' }), 'contratante')[0].texto, /^Voltou para você/)
+  })
+
+  it('com a taxa do Fretaí, quem pagou vê voltar o Pix inteiro, e o motorista só o frete', () => {
+    const cancelado = pix({ status: 'ESTORNADO', taxa: 153, valorCobrado: 5253 })
+    assert.equal(dinheiro({ status: 'CANCELADO' }, cancelado, 'contratante')[0].valor, 5253)
+    assert.equal(dinheiro({ status: 'CANCELADO' }, cancelado)[0].valor, 5100)
+    const tudoDeVolta = pix({ status: 'LIBERADO', valorAdiantamento: 0, valorSaldo: 0, taxa: 153, valorCobrado: 5253, valorDevolucao: 5253 })
+    assert.equal(dinheiro({ status: 'PAGO' }, tudoDeVolta, 'contratante')[0].valor, 5253)
+    assert.equal(dinheiro({ status: 'PAGO' }, tudoDeVolta)[0].valor, 5100)
   })
 
   it('contestação decidida a favor de quem pagou: as partes continuam somando o total', () => {

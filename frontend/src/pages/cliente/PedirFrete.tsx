@@ -8,6 +8,8 @@ import { CATEGORIAS, diaDaSemana, lerReais, reais, TIPOS_CARGA } from '../../for
 import { useComputador } from '../../largura'
 import { comAdicional } from '../../previa'
 import { useSessao } from '../../sessao'
+import { comTaxa, fraseDaTaxa } from '../../taxa'
+import { useTaxa } from '../../useTaxa'
 import { useTitulo } from '../../useTitulo'
 import { useDiaDaColeta, useLugar } from './pedir/consultas'
 import { PassoDois } from './pedir/PassoDois'
@@ -27,8 +29,7 @@ export function PedirFrete() {
   const computador = useComputador()
   const { params, passo, irPara } = usePassoNaUrl(computador)
   const usuarioId = conta?.usuarioId ?? ''
-  const chaveRascunho = `${CHAVE_RASCUNHO}.${usuarioId}`
-  const [r, setR] = useRascunho(chaveRascunho, params)
+  const [r, setR] = useRascunho(`${CHAVE_RASCUNHO}.${usuarioId}`, params)
   const muda = <K extends keyof Rascunho>(campo: K) => (valor: Rascunho[K]) => setR((x) => ({ ...x, [campo]: valor }))
   const fotos = useFotosDoPedido()
   const envio = useEnvioDoPedido({ r, fotos: fotos.fotos, computador, passo, irPara, usuarioId })
@@ -36,6 +37,7 @@ export function PedirFrete() {
 
   // Feriado muda o preço (a API soma um adicional) e quem aceita: a pessoa fica sabendo enquanto escolhe a data.
   const diaAtual = useDiaDaColeta(r.dataColeta)
+  const taxa = useTaxa()
 
   const lugarColeta = useLugar(r.coleta.cep)
   const lugarEntrega = useLugar(r.entrega.cep)
@@ -48,7 +50,7 @@ export function PedirFrete() {
   const { soltos, ...erros } = errosDoFormulario(envio.tentou ? errosDoPasso1(r) : {}, envio.problema)
   const form: Formulario = { r, muda, ...erros }
   const { mostra1, mostra2 } = quaisPassos(computador, passo)
-  const rotuloPedir = rotuloDoPedido(envio.enviando, r.valor, diaAtual)
+  const rotuloPedir = rotuloDoPedido(envio.enviando, valorDoFrete(r.valor, diaAtual), taxa)
 
   return (
     <div className="pedido">
@@ -62,7 +64,7 @@ export function PedirFrete() {
             <PassoDois form={form}>
               {!computador && (
                 <>
-                  <Secao titulo="Quanto você oferece" id="t-valor"><CampoValor form={form} computador={computador} dia={diaAtual} /></Secao>
+                  <Secao titulo="Quanto você oferece" id="t-valor"><CampoValor form={form} computador={computador} dia={diaAtual} taxa={taxa} /></Secao>
                   <Secao titulo="Resumo" id="t-resumo"><Resumo r={r} lugarColeta={lugarColeta} lugarEntrega={lugarEntrega} /></Secao>
                   <AvisoGeral problema={envio.problema} soltos={soltos} />
                 </>
@@ -76,7 +78,7 @@ export function PedirFrete() {
           <aside className="pedido__lado" aria-labelledby="t-seu-pedido">
             <h2 id="t-seu-pedido">Seu pedido</h2>
             <Resumo r={r} lugarColeta={lugarColeta} lugarEntrega={lugarEntrega} />
-            <CampoValor form={form} computador={computador} dia={diaAtual} />
+            <CampoValor form={form} computador={computador} dia={diaAtual} taxa={taxa} />
             <AvisoGeral problema={envio.problema} soltos={soltos} />
             <button type="submit" className="botao botao--primario botao--largo" disabled={envio.enviando}>{rotuloPedir}</button>
           </aside>
@@ -93,10 +95,15 @@ export function PedirFrete() {
 const foiAlterado = (r: Rascunho, fotos: number) => JSON.stringify(r) !== JSON.stringify(VAZIO) || fotos > 0
 const quaisPassos = (computador: boolean, passo: 1 | 2) => ({ mostra1: computador || passo === 1, mostra2: computador || passo === 2 })
 
-/** O valor do botão é o que a pessoa vai pagar: em feriado, já com o adicional. */
-function rotuloDoPedido(enviando: boolean, digitado: string, dia: VerificacaoData | null) {
+/** O que o motorista recebe: o oferecido e, em feriado, o adicional. */
+function valorDoFrete(digitado: string, dia: VerificacaoData | null) {
   const oferta = lerReais(digitado)
-  const valor = comAdicional(oferta, dia?.adicionalPercentual)?.total ?? oferta
+  return comAdicional(oferta, dia?.adicionalPercentual)?.total ?? oferta
+}
+
+/** O valor do botão é o que a pessoa vai pagar: já com o adicional do feriado e a taxa. */
+function rotuloDoPedido(enviando: boolean, frete: number, taxa: number | null) {
+  const valor = comTaxa(frete, taxa)?.total ?? frete
   return enviando ? 'Pedindo…' : Number.isFinite(valor) && valor > 0 ? `Pedir frete por R$ ${reais(valor)}` : 'Pedir frete'
 }
 
@@ -131,7 +138,9 @@ function Resumo({ r, lugarColeta, lugarEntrega }: { r: Rascunho; lugarColeta: Re
   )
 }
 
-function CampoValor({ form: { r, muda, erro, invalido, descrito }, computador, dia }: { form: Formulario; computador: boolean; dia: VerificacaoData | null }) {
+function CampoValor({ form: { r, muda, erro, invalido, descrito }, computador, dia, taxa }: {
+  form: Formulario; computador: boolean; dia: VerificacaoData | null; taxa: number | null
+}) {
   const soma = comAdicional(lerReais(r.valor), dia?.adicionalPercentual)
   return (
     <div className="campo">
@@ -144,6 +153,7 @@ function CampoValor({ form: { r, muda, erro, invalido, descrito }, computador, d
       {erro('valor') ? <p id="valor-erro" className="campo__erro">{erro('valor')}</p>
         : <p id="valor-ajuda" className="campo__ajuda">O motorista pode aceitar esse valor ou mandar outro. Você só paga quando fechar com um deles, por Pix, e o dinheiro fica guardado até a entrega.</p>}
       <p className="campo__ajuda" aria-live="polite">{soma && `Feriado: mais R$ ${reais(soma.adicional)} de adicional. Total de R$ ${reais(soma.total)}.`}</p>
+      <p className="campo__ajuda" aria-live="polite">{fraseDaTaxa(valorDoFrete(r.valor, dia), taxa)}</p>
     </div>
   )
 }

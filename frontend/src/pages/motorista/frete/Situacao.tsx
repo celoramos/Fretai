@@ -11,6 +11,7 @@ import { Icone } from '../../../icones/Icone'
 import { linkMapa } from '../../../passo'
 import { recebimentos } from '../../../recebimentos'
 import { pixGarantido } from '../../../situacao'
+import { devolvidoDoFrete } from '../../../taxa'
 import { linkWhatsApp } from '../../../whatsapp'
 import { type Dados, nomeCurto } from './dados'
 import type { Viagem } from './viagem'
@@ -80,7 +81,7 @@ function EstadiaFechada({ frete }: { frete: Frete }) {
 /** O que caiu e quando, com centavos: o total da frase tem de bater com as parcelas. */
 function Parcelas({ pagamento }: { pagamento: Pagamento | null }) {
   const parcelas = pagamento ? recebimentos(pagamento) : []
-  const devolvido = pagamento?.valorDevolucao ?? 0
+  const devolvido = pagamento ? devolvidoDoFrete(pagamento) : 0
   return (
     <>
       {devolvido > 0 && <p>A contestação da entrega procedeu, e R$&nbsp;{reaisCentavos(devolvido)} do saldo {pagamento?.devolvidoEm ? 'voltaram' : 'estão voltando'} para quem contratou.</p>}

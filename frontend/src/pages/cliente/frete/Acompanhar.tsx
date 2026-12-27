@@ -24,8 +24,10 @@ const MOTIVOS = ['Não preciso mais do frete', 'Vou mudar a data', 'Achei outro 
 const primeiro = (nome: string) => nome.split(' ')[0]
 const brl = (v: number) => `R$ ${reais(v)}`
 
-/** O valor que o cliente pagou (ou vai pagar): o do Pix, senão o combinado, senão o oferecido. */
+/** O valor do frete, que é do motorista: o pago, senão o combinado, senão o oferecido. */
 const valorDoFrete = ({ frete: f, pagamento }: DadosFrete) => pagamento?.valorTotal ?? f.valorAcordado ?? f.valor
+/** O que volta se o frete for cancelado: o Pix inteiro, com a taxa do Fretaí. */
+const valorDoPix = (d: DadosFrete) => d.pagamento?.valorCobrado ?? valorDoFrete(d)
 
 /** Contestação que procede: quanto ficou com cada um, com centavos, porque as partes têm de somar o total. */
 function destinoDoSaldo(p: Pagamento, nome: string) {
@@ -50,8 +52,10 @@ function cabecalho(d: DadosFrete, nome: string) {
         return { rotulo: 'Contestação decidida', tom: 'info', titulo: 'Frete concluído', texto: destinoDoSaldo(d.pagamento, nome) }
       }
       return { rotulo: 'Pago ao motorista', tom: 'garantido', titulo: 'Frete concluído', texto: valor != null ? `Os ${brl(valor)} foram para ${nome} depois da entrega confirmada.` : `O pagamento foi para ${nome}.` }
-    default:
-      return { rotulo: 'Frete cancelado', tom: 'neutro', titulo: valor != null ? `O Pix de ${brl(valor)} volta para você` : 'O Pix volta para você', texto: f.motivoCancelamento ? `Motivo: ${f.motivoCancelamento}` : 'O motorista foi avisado.' }
+    default: {
+      const pix = valorDoPix(d)
+      return { rotulo: 'Frete cancelado', tom: 'neutro', titulo: pix != null ? `O Pix de ${brl(pix)} volta para você` : 'O Pix volta para você', texto: f.motivoCancelamento ? `Motivo: ${f.motivoCancelamento}` : 'O motorista foi avisado.' }
+    }
   }
 }
 
@@ -104,11 +108,11 @@ export function Acompanhar({ dados, recarregar }: { dados: DadosFrete; recarrega
         </div>
 
         {frete.status !== 'CANCELADO' && (
-          <ResumoDoFrete frete={frete} nome={nome} perfil={perfil} contato={contato} valor={valor} ativo={ativo} abrirCancelar={() => setCancelarDesde(Date.now())} />
+          <ResumoDoFrete frete={frete} pagamento={dados.pagamento} nome={nome} perfil={perfil} contato={contato} valor={valor} ativo={ativo} abrirCancelar={() => setCancelarDesde(Date.now())} />
         )}
       </div>
 
-      <Cancelar frete={frete} nome={nome} valor={valor} desde={cancelarDesde} aoFechar={() => setCancelarDesde(null)} aoCancelar={recarregar} />
+      <Cancelar frete={frete} nome={nome} valor={valorDoPix(dados)} desde={cancelarDesde} aoFechar={() => setCancelarDesde(null)} aoCancelar={recarregar} />
     </div>
   )
 }
@@ -192,14 +196,14 @@ function CodigoDeQuemRecebe({ nomeDestinatario, canhoto, agora }: { nomeDestinat
 }
 
 /** A coluna do lado: o motorista, o total, o WhatsApp e, antes da saída, cancelar. */
-function ResumoDoFrete({ frete, nome, perfil, contato, valor, ativo, abrirCancelar }: {
-  frete: Frete; nome: string; perfil: Recurso<PerfilMotorista | null>; contato: Recurso<Contato | null>; valor: number | null; ativo: boolean; abrirCancelar: () => void
+function ResumoDoFrete({ frete, pagamento, nome, perfil, contato, valor, ativo, abrirCancelar }: {
+  frete: Frete; pagamento: Pagamento | null; nome: string; perfil: Recurso<PerfilMotorista | null>; contato: Recurso<Contato | null>; valor: number | null; ativo: boolean; abrirCancelar: () => void
 }) {
   const quem = frete.motorista
   return (
     <aside className="frete-c__resumo" aria-label="Motorista e pagamento">
       {quem && <Motorista nome={quem.nome} perfil={perfil.fase === 'pronto' ? perfil.dados ?? undefined : undefined} veiculo={frete.veiculo} />}
-      {valor != null && <TotalDoFrete valor={valor} />}
+      {valor != null && <TotalDoFrete valor={valor} pagamento={pagamento} />}
       {ativo && <ZapDoMotorista contato={contato} nome={nome} />}
       {frete.status === 'ACEITO' && (
         <div className="frete-c__cancelar-bloco">
@@ -212,8 +216,15 @@ function ResumoDoFrete({ frete, nome, perfil, contato, valor, ativo, abrirCancel
 }
 
 /** O total. Quanto já saiu e quanto está guardado a estrada diz, parte por parte. */
-function TotalDoFrete({ valor }: { valor: number }) {
-  return <p className="frete-c__dinheiro"><span>Total do frete</span><strong>{brl(valor)}</strong></p>
+function TotalDoFrete({ valor, pagamento }: { valor: number; pagamento: Pagamento | null }) {
+  return (
+    <>
+      <p className="frete-c__dinheiro"><span>Total do frete</span><strong>{brl(valor)}</strong></p>
+      {pagamento != null && pagamento.taxa > 0 && (
+        <p className="frete-c__texto--menor">Com {brl(pagamento.taxa)} de taxa do Fretaí, o Pix foi de {brl(pagamento.valorCobrado)}.</p>
+      )}
+    </>
+  )
 }
 
 function ZapDoMotorista({ contato, nome }: { contato: Recurso<Contato | null>; nome: string }) {

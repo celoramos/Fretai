@@ -13,6 +13,7 @@ import { CancelarFrete } from '../../components/CancelarFrete'
 import { ChipPiso, SeloGarantido, Valor } from '../../components/Dinheiro'
 import { DocumentosParaContratante } from '../../components/Documentos'
 import { LiberarSaida } from '../../components/LiberarSaida'
+import { LinhaDaTaxa } from '../../components/LinhaDaTaxa'
 import { Estrada } from '../../components/Estrada'
 import { Aviso, ErroCarga, Esqueleto, Indicador, StatusFreteEtiqueta, Vazio } from '../../components/ui'
 import { dataHora, PAPEL, paraDigitar, reais, reaisCentavos, STATUS_FRETE, telefone } from '../../formato'
@@ -225,6 +226,7 @@ function PainelPagamento({ frete, pagamento, aoMudar }: { frete: Frete; pagament
         <Aviso tom="info" titulo="Gere o Pix para o motorista poder carregar.">
           O valor fica retido no provedor de pagamento. O adiantamento sai na saída e o saldo com o canhoto.
         </Aviso>
+        <LinhaDaTaxa valor={frete.valorAcordado} percentual={frete.taxaPercentual} className="detalhe" />
         {problema && <Aviso tom="perigo" titulo={problema.title}>{problema.detail}</Aviso>}
         <button type="button" className="botao botao--primario" onClick={gerar} disabled={enviando}>{enviando ? 'Gerando…' : 'Gerar cobrança Pix'}</button>
       </div>
@@ -257,7 +259,13 @@ function PagamentoDoCancelado({ frete, pagamento }: { frete: Frete; pagamento: P
 function DatasDoPagamento({ pagamento }: { pagamento: Pagamento }) {
   return (
     <dl className="ficha ficha--compacta">
-      <div><dt>Total</dt><dd>R$&nbsp;{reais(pagamento.valorTotal)}</dd></div>
+      {pagamento.taxa > 0 ? (
+        <>
+          <div><dt>Frete</dt><dd>R$&nbsp;{reaisCentavos(pagamento.valorTotal)}</dd></div>
+          <div><dt>Taxa do Fretaí</dt><dd>R$&nbsp;{reaisCentavos(pagamento.taxa)}</dd></div>
+          <div><dt>Total no Pix</dt><dd>R$&nbsp;{reaisCentavos(pagamento.valorCobrado)}</dd></div>
+        </>
+      ) : <div><dt>Total</dt><dd>R$&nbsp;{reais(pagamento.valorTotal)}</dd></div>}
       {pagamento.pagoEm && <div><dt>Pago em</dt><dd>{dataHora(pagamento.pagoEm)}</dd></div>}
       {pagamento.adiantamentoLiberadoEm && <div><dt>Adiantamento liberado</dt><dd>{dataHora(pagamento.adiantamentoLiberadoEm)}</dd></div>}
       {pagamento.saldoLiberadoEm && <div><dt>Saldo liberado</dt><dd>{dataHora(pagamento.saldoLiberadoEm)}</dd></div>}

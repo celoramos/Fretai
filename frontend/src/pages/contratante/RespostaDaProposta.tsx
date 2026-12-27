@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, comoProblema } from '../../api/cliente'
 import type { Problema } from '../../api/tipos'
+import { LinhaDaTaxa } from '../../components/LinhaDaTaxa'
 import { Aviso } from '../../components/ui'
 import { reais } from '../../formato'
 import type { PropostaComparada } from '../../propostas'
@@ -11,7 +12,9 @@ type Fase = 'parado' | 'confirmar-recusa' | 'enviando'
  * Aceitar ou recusar uma proposta. Quem ainda não pode fechar não tem o botão de aceitar: a API recusaria,
  * e a empresa ficaria com o erro na mão.
  */
-export function RespostaDaProposta({ comparada: { proposta: p, podeFechar }, aoMudar }: { comparada: PropostaComparada; aoMudar: () => void }) {
+export function RespostaDaProposta({ comparada: { proposta: p, podeFechar }, taxaPercentual, aoMudar }: {
+  comparada: PropostaComparada; taxaPercentual: number | null; aoMudar: () => void
+}) {
   const [fase, setFase] = useState<Fase>('parado')
   const [problema, setProblema] = useState<Problema | null>(null)
 
@@ -39,6 +42,7 @@ export function RespostaDaProposta({ comparada: { proposta: p, podeFechar }, aoM
         </>
       ) : (
         <>
+          {podeFechar && <LinhaDaTaxa valor={p.valor} percentual={taxaPercentual} className="resposta__taxa" />}
           {podeFechar ? (
             <button type="button" className="botao botao--primario" disabled={fase === 'enviando'} onClick={() => responder('aceite')}>
               {fase === 'enviando' ? 'Enviando…' : `Aceitar por R$\u00a0${reais(p.valor)}`}

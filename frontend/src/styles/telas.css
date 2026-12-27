@@ -433,9 +433,9 @@
 .propostas-l__item .desenho { --escala: min(var(--estrada-escala-min), calc(100cqi / var(--maior))); }
 
 .resposta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); }
-.resposta > .aviso, .resposta__pergunta, .resposta__falta { flex-basis: 100%; }
+.resposta > .aviso, .resposta__pergunta, .resposta__falta, .resposta__taxa { flex-basis: 100%; }
 .resposta__pergunta { font-weight: var(--peso-forte); }
-.resposta__falta { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
+.resposta__falta, .resposta__taxa { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); }
 /* Sozinho na linha, o Recusar alinha o texto dele com o de cima. */
 .resposta__falta + .botao--fantasma { margin-inline-start: calc(var(--esp-4) * -1); }
 .resposta__falta strong { color: var(--cor-alerta); font-weight: var(--peso-forte); }
@@ -705,9 +705,11 @@ ol.legal__itens { list-style: decimal; }
 .pagamentos-e__numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-3) var(--esp-4); }
 .pagamentos-e__a-pagar { color: var(--cor-alerta); }
 .pagamentos-e__nota { color: var(--cor-texto-secundario); font-size: var(--tam-detalhe); text-wrap: pretty; }
+.pagamentos-e__taxa { display: block; font-size: var(--tam-detalhe); white-space: normal; }
 .pagamentos-e__pagar { color: var(--cor-texto); font-weight: var(--peso-forte); }
 @media (min-width: 900px) {
   .pagamentos-e__numeros { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .pagamentos-e__taxa { white-space: nowrap; }
 }
 
 /* ---------- administrador ----------

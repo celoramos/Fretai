@@ -73,7 +73,7 @@ function Tabela({ frete, comparadas, aoMudar }: PropsDaComparacao) {
           ))}
           <tr>
             <th scope="row"><span className="visualmente-oculto">Resposta</span></th>
-            {comparadas.map((c) => <td key={c.proposta.id}><RespostaDaProposta comparada={c} aoMudar={aoMudar} /></td>)}
+            {comparadas.map((c) => <td key={c.proposta.id}><RespostaDaProposta comparada={c} taxaPercentual={frete.taxaPercentual} aoMudar={aoMudar} /></td>)}
           </tr>
         </tbody>
       </table>
@@ -97,7 +97,7 @@ function Lista({ frete, comparadas, aoMudar }: PropsDaComparacao) {
             </p>
             <p><Documentos perfil={c.perfil} /></p>
             {p.observacao && <p>Recado: {p.observacao}</p>}
-            <RespostaDaProposta comparada={c} aoMudar={aoMudar} />
+            <RespostaDaProposta comparada={c} taxaPercentual={frete.taxaPercentual} aoMudar={aoMudar} />
           </li>
         )
       })}
