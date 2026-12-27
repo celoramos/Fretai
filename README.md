@@ -85,7 +85,9 @@ Nada de segredo no código: tudo sensível vem de variável de ambiente. O model
 | `FRETAI_ARQUIVOS_PROVEDOR` | `local` ou `s3` | `local` |
 | `FRETAI_ARQUIVOS_SEGREDO` | assinatura dos links de arquivo do provedor `local` | segredo aleatório a cada subida: os links caem ao reiniciar |
 | `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET` | S3/MinIO | — |
-| `ASAAS_CHAVE`, `ASAAS_WEBHOOK_TOKEN` | PSP Asaas (sandbox), com o profile `asaas` | PSP falso |
+| `ASAAS_CHAVE`, `ASAAS_WEBHOOK_TOKEN` | PSP Asaas, com o profile `asaas` | PSP falso |
+| `ASAAS_URL`, `ASAAS_PRODUCAO_LIBERADA` | endereço da API do Asaas; fora do sandbox, a aplicação só sobe com a liberação em `true` ([como](deploy/README.md#dinheiro-de-verdade)) | o sandbox |
+| `FRETAI_TAXA_EMPRESA`, `FRETAI_TAXA_PESSOA_FISICA` | taxa do Fretaí em % do valor do frete (`2.5` = 2,5%), somada ao Pix de quem contrata | não cobra, e os Termos dizem que falta decidir |
 | `FRETAI_FAKE_WEBHOOK_TOKEN` | token do webhook do PSP falso | `fake-dev` (veja o aviso abaixo) |
 | `FRETAI_BLOQUEAR_ABAIXO_PISO` | frete de empresa abaixo do piso ANTT não publica, não recebe proposta e não fecha | `true`; com `false`, só avisa |
 | `FRETAI_EXIGIR_HABILITACAO_ANTT` | frete de empresa só fecha com motorista habilitado (RNTRC, seguros RCTR-C/RC-DC/RC-V, CNH, CRLV, categoria, enquadramento fiscal, Pix e rosto) | `true`; com `false`, o checklist só informa |
@@ -123,7 +125,7 @@ Um único serviço Spring Boot (Java 21, Spring Boot 4.2), dividido em módulos 
 flowchart LR
     subgraph Clientes
         APP[App do motorista / painel da empresa]
-        PSP_EXT[PSP: Asaas sandbox]
+        PSP_EXT[PSP: Asaas]
     end
 
     subgraph Fretai["Fretaí (Spring Boot)"]
@@ -231,6 +233,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 | POST | `/api/auth/email/link` | manda de novo o link que confirma o e-mail de quem está logado (vale 2 dias; 5 pedidos por conta na janela do limite) |
 | POST | `/api/auth/email/confirmacao` | público; confirma o e-mail com o token do link |
 | POST | `/api/conta/encerramento` | fecha a própria conta, com a senha ou o Google; 422 com o motivo se há frete, estadia ou Pix em aberto |
+| GET | `/api/taxa` | a taxa do Fretaí para quem está logado, em %, para o formulário mostrar o total antes de enviar |
 | GET | `/api/enderecos/cep/{cep}` | bairro, cidade e UF do CEP, para o formulário mostrar antes de enviar |
 
 **Cadastros**
@@ -350,9 +353,11 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 
 **Consulta externa guardada com prazo e com teto.** CEP e ponto no mapa ficam 30 dias em cache, feriados 7, CNPJ um dia (a situação cadastral muda), e cada cache tem um número máximo de entradas (Caffeine). A consulta de CNPJ é pública: sem teto, um CNPJ diferente por requisição encheria a memória.
 
-**O Asaas só sobe em sandbox.** Com o profile `asaas`, a aplicação se recusa a iniciar se a URL não for a do sandbox. No cancelamento, quem diz em que pé a cobrança está é o Asaas: a que ainda não foi paga é excluída (ele não estorna o que não recebeu), a paga é devolvida, e a que já foi devolvida numa tentativa anterior fica como está.
+**A produção do Asaas só liga com liberação.** Com o profile `asaas`, a aplicação fala com o sandbox e se recusa a iniciar com outro endereço, a não ser com `ASAAS_PRODUCAO_LIBERADA=true` e num banco sem pagamento de teste: o repasse automático mandaria Pix de verdade por um dinheiro que ninguém pagou. No cancelamento, quem diz em que pé a cobrança está é o Asaas: a que ainda não foi paga é excluída (ele não estorna o que não recebeu), a paga é devolvida, e a que já foi devolvida numa tentativa anterior fica como está.
 
 **Escrow: honestidade sobre o limite.** Nesta versão, com o Asaas, o valor fica na conta da plataforma no PSP e sai por transferência Pix. Para custódia de verdade em produção, em que a plataforma não detém o dinheiro nem contabilmente, é preciso usar subcontas com split ou a conta escrow do PSP. Isso exige contrato com o PSP e não foi implementado.
+
+**A taxa é de quem contrata, e o motorista recebe o combinado inteiro.** O percentual é gravado no frete quando ele é publicado ou editado, então mudar a configuração não muda o que já está combinado. A taxa é somada ao valor na mesma cobrança. Tirá-la do motorista poderia deixá-lo abaixo do piso da ANTT. Ela volta quando o frete é cancelado antes da saída ou quando a contestação devolve o valor inteiro; numa devolução parcial, não. A estadia não tem taxa: é indenização.
 
 **Webhooks idempotentes.** O id do evento do PSP é chave primária de `webhook_recebido` e é gravado antes de qualquer efeito. Reenvio vira no-op, e dois reenvios simultâneos esbarram na chave. O token é comparado em tempo constante. O aviso de pago só garante o frete se o valor cobrir o combinado; se não cobrir, a cobrança segue pendente e o caso vai para o log.
 
@@ -382,7 +387,7 @@ Todos exigem `Authorization: Bearer <accessToken>`, exceto os marcados como púb
 .\mvnw.cmd verify
 ```
 
-São cerca de 550 testes no Java, mais os do serviço de rosto (`python -m pytest servicos/rosto/testes`, com um motor falso) e os do front (`npm test`). Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
+São cerca de 660 testes no Java, mais os do serviço de rosto (`python -m pytest servicos/rosto/testes`, com um motor falso) e os do front (`npm test`). Os de domínio e de service usam JUnit 5 e Mockito. Os de integração sobem a aplicação inteira contra um H2 em modo PostgreSQL com as mesmas migrations, passam pela segurança de verdade (login, tokens) e simulam só as integrações externas.
 
 Os testes que precisam de PostGIS de verdade (`PostgresSchemaTest`, `BuscaPorRaioPostgisTest`) usam Testcontainers com a imagem `postgis/postgis` e são pulados quando não há Docker.
 
@@ -415,9 +420,11 @@ A saída mostra a resposta do Asaas onde a documentação não é clara. Os webh
 
 - **Tabela da ANTT:** quando sair portaria nova, trocar os coeficientes (`PUT /api/piso-antt/{tipoCarga}/{eixos}`, como administrador).
 - **Verificado só em teste local:** as integrações Asaas, WhatsApp e S3/MinIO foram escritas a partir da documentação pública e não rodaram contra os serviços reais. Para o Asaas, a conferência está pronta e falta rodar ([como](#conferir-o-asaas-no-sandbox)). A busca por raio e os avisos por proximidade só rodam com PostGIS; os testes do PostGIS são pulados sem Docker na sua máquina, mas rodam no CI.
-- **Custódia real do pagamento** (split/escrow do PSP), como descrito acima.
+- **Custódia real do pagamento** (split/escrow do PSP), como descrito acima. Depende do contrato com o Asaas; até lá, a produção dele fica bloqueada (`ASAAS_PRODUCAO_LIBERADA`).
+- **Dados da empresa, prazos de guarda e textos do advogado:** faltam em [`empresa.json`](frontend/src/empresa.json) ([o que é cada um](deploy/README.md#antes-os-dados-da-empresa)).
+- **Exclusão no fim do prazo de guarda:** o prazo que a Privacidade prometer ainda precisa ser cumprido à mão. O sistema só apaga sozinho o cadastro do rosto, quando a conta fecha.
 - Limites de tentativas (login e por IP) em memória: com mais de uma instância, trocar por Redis.
-- **Modelos de mensagem do WhatsApp:** os marcados como "template novo" em [`application.yml`](src/main/resources/application.yml) ainda precisam ser criados e aprovados no WhatsApp Manager. Até lá, esses avisos não chegam.
+- **Modelos de mensagem do WhatsApp:** precisam ser criados e aprovados no WhatsApp Manager, com os textos de [`deploy/whatsapp.md`](deploy/whatsapp.md). Até lá, os avisos não chegam.
 - **Conferência facial, antes de produção:**
   - checagem jurídica dos pesos: o EdgeFace foi treinado no WebFace260M e o RetinaFace no WIDER FACE, conjuntos com termos de pesquisa;
   - calibrar os limiares de `fretai.rosto` com fotos reais de CNH e selfies;
