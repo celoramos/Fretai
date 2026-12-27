@@ -8,11 +8,16 @@ COPY frontend/ ./
 # Vazios = sem entrar com Google e sem verificação contra robôs. Os dois são públicos: vão no JavaScript da página.
 ARG VITE_GOOGLE_CLIENT_ID=
 ARG VITE_TURNSTILE_SITE_KEY=
-RUN npm run build
+# As taxas, para os Termos do app e do site. Vazias = ainda não decididas: a página mostra o que falta.
+ARG VITE_TAXA_EMPRESA=
+ARG VITE_TAXA_PESSOA_FISICA=
 COPY site/ /fretai/site/
-COPY deploy/endereco-do-site.mjs /fretai/
+COPY deploy/endereco-do-site.mjs deploy/textos-do-site.mjs /fretai/deploy/
 ARG DOMINIO
-RUN node /fretai/endereco-do-site.mjs /fretai/site/index.html "$DOMINIO"
+# Antes do build do app: taxa ou dado da empresa errado para aqui, com a mensagem do que corrigir.
+RUN node /fretai/deploy/textos-do-site.mjs /fretai/site/index.html \
+  && node /fretai/deploy/endereco-do-site.mjs /fretai/site/index.html "$DOMINIO"
+RUN npm run build
 
 FROM caddy:2.11.9-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile

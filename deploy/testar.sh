@@ -35,6 +35,7 @@ curl_json() { pede "$1" "$2" -X POST -H 'Content-Type: application/json' --data-
 ok "preparar.sh não reescreve um .env que já existe"
 sed -i -e 's|^FRETAI_ADMIN_EMAIL=.*|FRETAI_ADMIN_EMAIL=admin@teste.local|' \
   -e "s|^FRETAI_ADMIN_SENHA=.*|FRETAI_ADMIN_SENHA='Estrada-Longa-2026'|" -e 's|^FRETAI_ADMIN_CPF=.*|FRETAI_ADMIN_CPF=52998224725|' \
+  -e 's|^FRETAI_TAXA_EMPRESA=.*|FRETAI_TAXA_EMPRESA=2.5|' -e 's|^FRETAI_TAXA_PESSOA_FISICA=.*|FRETAI_TAXA_PESSOA_FISICA=15|' \
   -e "s|^ASAAS_CHAVE=.*|ASAAS_CHAVE='\$aact_de_mentira'|" -e 's|^SMTP_HOST=.*|SMTP_HOST=smtp.invalid|' \
   -e "s|^SMTP_USUARIO=.*|SMTP_USUARIO='ninguem'|" -e "s|^SMTP_SENHA=.*|SMTP_SENHA='nada'|" \
   -e 's|^FRETAI_EMAIL_REMETENTE=.*|FRETAI_EMAIL_REMETENTE=nao-responda@teste.local|' .env
@@ -55,6 +56,10 @@ for _ in $(seq 20); do [ "$(pede "$D" / || true)" = 200 ] && break; sleep 1; don
 espera "site no ar" 200 "$(pede "$D" /)"
 grep -q "const APP = 'https://app.$D'" "$tmp/corpo" && grep -q "<meta property=\"og:image\" content=\"https://$D/compartilhar.png\">" "$tmp/corpo" || falha "endereços no site"
 ok "o site leva ao app e tem a imagem de compartilhamento"
+grep -q '2,5% em frete de empresa e 15% em frete de pessoa física' "$tmp/corpo" || falha "a taxa nos Termos do site"
+! grep -q 'Em pré-lançamento\.' "$tmp/corpo" || falha "o site no ar ainda diz que está em pré-lançamento"
+docker compose exec -T web grep -rqE 'VITE_TAXA_EMPRESA:.2\.5.' /srv/app/assets || falha "a taxa nos Termos do app"
+ok "os Termos do site e do app dizem a taxa do .env"
 espera "imagem de compartilhamento" 200 "$(pede "$D" /compartilhar.png)"
 espera "http vira https" 308 "$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $D" http://127.0.0.1/)"
 espera "www vai para o site" 301 "$(pede "www.$D" /)"
@@ -73,6 +78,10 @@ espera "cria conta" 201 "$(json '{"cpf":"11144477735","nome":"Teste da Subida","
 espera "entra" 200 "$(json '{"email":"subida@teste.local","senha":"Estrada-Longa-2026"}' "app.$D" /api/auth/login)"
 grep -i '^set-cookie:' "$tmp/cabecalhos" | grep -i 'secure' | grep -i 'httponly' | grep -qi 'samesite=strict' || falha "cookie da sessão sem Secure, HttpOnly ou SameSite"
 ok "cookie da sessão protegido"
+acesso="$(grep -oE '"accessToken":"[^"]+' "$tmp/corpo" | cut -d'"' -f4)"
+espera "a API responde a taxa" 200 "$(pede "app.$D" /api/taxa -H "Authorization: Bearer $acesso")"
+grep -qE '"percentual":15(\.0+)?[,}]' "$tmp/corpo" || { cat "$tmp/corpo" >&2; falha "a taxa do .env na API"; }
+ok "a API cobra a taxa do .env"
 espera "administrador entra" 200 "$(json '{"email":"admin@teste.local","senha":"Estrada-Longa-2026"}' "app.$D" /api/auth/login)"
 
 docker compose exec -T app sh -c 'echo documento > /dados/arquivos/teste.txt' || falha "a API não grava documentos"
