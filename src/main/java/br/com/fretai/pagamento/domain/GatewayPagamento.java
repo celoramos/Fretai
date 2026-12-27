@@ -12,12 +12,12 @@ import java.util.Optional;
  * pede a cobrança, é avisado pelo webhook e manda o PSP transferir.
  * <ul>
  *   <li>{@code FakeGatewayPagamento}: em memória, padrão em desenvolvimento e testes;</li>
- *   <li>{@code AsaasGatewayPagamento}: sandbox do Asaas, só com o profile {@code asaas}.</li>
+ *   <li>{@code AsaasGatewayPagamento}: Asaas, só com o profile {@code asaas}; sandbox, até a produção ser liberada.</li>
  * </ul>
  */
 public interface GatewayPagamento {
 
-    /** Nome curto para gravar junto do pagamento (ex.: "fake", "asaas"). */
+    /** Nome curto para gravar junto do pagamento (ex.: "fake", "asaas-sandbox"). */
     String nome();
 
     CobrancaPix criarCobrancaPix(NovaCobranca cobranca);

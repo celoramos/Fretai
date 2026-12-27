@@ -49,7 +49,8 @@ class AsaasSandboxConferencia {
         String chave = configuracao("ASAAS_CHAVE").orElseGet(() -> fail(
                 "Falta a chave do sandbox: ponha ASAAS_CHAVE=... no arquivo .env da raiz do projeto (fora do git)."));
         String url = configuracao("ASAAS_URL").orElse("https://api-sandbox.asaas.com/v3");
-        asaas = new AsaasGatewayPagamento(url, chave, "sem-webhook-aqui", Duration.ofSeconds(20),
+        // false: com a URL de produção no .env ela para aqui, sem cobrar nem transferir nada.
+        asaas = new AsaasGatewayPagamento(url, false, chave, "sem-webhook-aqui", Duration.ofSeconds(20),
                 JsonMapper.builder().build());
         sandbox = RestClients.comTimeout(url, Duration.ofSeconds(20)).defaultHeader("access_token", chave).build();
     }

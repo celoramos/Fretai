@@ -35,10 +35,31 @@ class AsaasGatewayPagamentoTest {
         servidor.close();
     }
 
-    /** O gateway só sobe com URL de sandbox. */
     private AsaasGatewayPagamento asaas() {
-        return new AsaasGatewayPagamento(servidor.url() + "/sandbox", "chave-de-teste", "token-do-webhook",
+        return asaas(servidor.url() + "/sandbox", false);
+    }
+
+    private static AsaasGatewayPagamento asaas(String url, boolean producaoLiberada) {
+        return new AsaasGatewayPagamento(url, producaoLiberada, "chave-de-teste", "token-do-webhook",
                 Duration.ofSeconds(2), JsonMapper.builder().build());
+    }
+
+    @Test
+    @DisplayName("dinheiro de verdade só com a liberação: sem ela, a aplicação não sobe e diz o que falta")
+    void producaoSoLiberada() {
+        String producao = "https://api.asaas.com/v3";
+
+        var recusa = assertThrows(IllegalStateException.class, () -> asaas(producao, false));
+
+        assertTrue(recusa.getMessage().contains("ASAAS_PRODUCAO_LIBERADA"), recusa.getMessage());
+        assertTrue(recusa.getMessage().contains(producao), recusa.getMessage());
+        assertEquals("asaas", asaas(producao, true).nome());
+    }
+
+    @Test
+    @DisplayName("o pagamento do sandbox fica marcado no banco, para nunca ser confundido com um de verdade")
+    void sandboxTemNomeProprio() {
+        assertEquals("asaas-sandbox", asaas().nome());
     }
 
     @ParameterizedTest(name = "{0}")

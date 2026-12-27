@@ -188,9 +188,11 @@ fretai:
     fake:
       # PSP de mentira (desenvolvimento): não é segredo, não vale fora da sua máquina.
       webhook-token: ${FRETAI_FAKE_WEBHOOK_TOKEN:fake-dev}
-    # Só com o profile "asaas". A URL precisa ser a do sandbox, senão a aplicação não sobe.
+    # Só com o profile "asaas". Fora do sandbox os Pix são de verdade, e a aplicação só sobe com a liberação ligada:
+    # ligue depois da conferência no sandbox e do contrato de custódia (deploy/README.md, "Dinheiro de verdade").
     asaas:
       url: ${ASAAS_URL:https://api-sandbox.asaas.com/v3}
+      producao-liberada: ${ASAAS_PRODUCAO_LIBERADA:false}
       chave: ${ASAAS_CHAVE:}
       webhook-token: ${ASAAS_WEBHOOK_TOKEN:}
   preco:

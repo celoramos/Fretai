@@ -47,7 +47,7 @@ fretai:
     token: ${FRETAI_ROSTO_TOKEN}   # o mesmo que o serviço de rosto recebe
     chave: ${FRETAI_ROSTO_CHAVE}   # base64 de 32 bytes: openssl rand -base64 32. Trocar = todos refazem o cadastro facial
   pagamento:
-    # Só com o profile "asaas" (SPRING_PROFILES_ACTIVE=asaas). A URL precisa ser a do sandbox.
+    # Só com o profile "asaas" (SPRING_PROFILES_ACTIVE=asaas). Fora do sandbox, só com producao-liberada: true.
     asaas:
       url: https://api-sandbox.asaas.com/v3
       chave: ${ASAAS_CHAVE}
