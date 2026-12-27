@@ -81,7 +81,7 @@ class FreteServiceTest {
         freteService = new FreteService(freteRepository, clienteRepository, motoristaRepository,
                 veiculoRepository, propostaRepository,
                 new PreparacaoFrete(enderecoGateway, geocodificacaoGateway, rotaGateway, calendarioService,
-                        avaliacaoPreco), garantia, new EmailConfirmado(null, false),
+                        avaliacaoPreco, new TaxaDoServico("", "15")), garantia, new EmailConfirmado(null, false),
                 contratante -> Optional.empty(), identidade,
                 new DocumentosEmDia(semDocumentos), new HabilitacaoAntt(motoristaRepository, semDocumentos, identidade, false),
                 eventos);

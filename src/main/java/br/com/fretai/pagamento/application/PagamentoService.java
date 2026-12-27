@@ -105,7 +105,7 @@ public class PagamentoService {
         Instant vencimento = Instant.now().plus(prazoCobranca);
 
         GatewayPagamento.CobrancaPix cobranca = gateway.criarCobrancaPix(new GatewayPagamento.NovaCobranca(
-                freteId.toString(), valor, LocalDate.ofInstant(vencimento, BRASILIA),
+                freteId.toString(), valor.add(frete.taxaSobre(valor)), LocalDate.ofInstant(vencimento, BRASILIA),
                 "Frete Fretaí " + freteId, pagador.nome(), pagador.documento(), pagador.email()));
         Pagamento pagamento = new Pagamento(frete, valor,
                 Objects.requireNonNullElse(frete.getAdiantamentoPercentual(), BigDecimal.ZERO), vencimento,
@@ -157,7 +157,7 @@ public class PagamentoService {
                 if (!pagamento.cobertoPor(notificacao.valor())) {
                     log.error("A cobrança {} do frete {} foi paga com {} em vez de {} e não vale como paga: conferir à mão.",
                             pagamento.getCobrancaId(), pagamento.getFrete().getId(), notificacao.valor(),
-                            pagamento.getValorTotal());
+                            pagamento.getValorCobrado());
                     return;
                 }
                 pagamento.confirmarRecebimento(Instant.now());
@@ -265,7 +265,7 @@ public class PagamentoService {
 
     private void avisarDecisao(Pagamento pagamento) {
         eventos.publishEvent(new EventosPagamento.SaldoDecidido(pagamento.getFrete().getId(),
-                pagamento.getValorSaldo(), pagamento.getValorDevolucao()));
+                pagamento.getValorSaldo(), pagamento.valorDa(Parcela.DEVOLUCAO)));
     }
 
     /**

@@ -224,6 +224,11 @@ fretai:
   frete:
     # Percentual somado ao valor oferecido quando a coleta cai em feriado nacional (13.5 = 13,5%).
     adicional-feriado-percentual: 13.5
+  taxa:
+    # Taxa do Fretaí em % do valor do frete (2.5 = 2,5%). Entra no Pix de quem contrata; o motorista recebe o
+    # combinado inteiro. Vazio = ainda não decidida: não cobra. Vale para o que for publicado depois da mudança.
+    empresa-percentual: ${FRETAI_TAXA_EMPRESA:}
+    pessoa-fisica-percentual: ${FRETAI_TAXA_PESSOA_FISICA:}
   # Conferência facial do motorista. fake (padrão) aprova sem modelo; uniface usa o serviço de servicos/rosto.
   rosto:
     provedor: ${FRETAI_ROSTO_PROVEDOR:fake}
