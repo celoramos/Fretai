@@ -46,6 +46,9 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
             """)
     List<Pagamento> recebidosNoPeriodo(UUID motoristaId, Instant de, Instant ate);
 
+    /** Algum pagamento veio de outro PSP, ou do ambiente de teste deste? */
+    boolean existsByGatewayNot(String gateway);
+
     boolean existsByFreteIdAndFinalidadeAndStatusNot(UUID freteId, Finalidade finalidade, StatusPagamento status);
 
     boolean existsByFreteIdAndFinalidadeAndStatus(UUID freteId, Finalidade finalidade, StatusPagamento status);

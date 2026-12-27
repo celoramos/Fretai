@@ -76,7 +76,10 @@ class WhatsAppCloudNotificador implements Notificador {
         }
     }
 
+    /** A Meta recusa a mensagem com quebra de linha ou espaços repetidos num parâmetro, e motivo de recusa é texto livre. */
     private static List<Map<String, String>> parametros(Mensagem m) {
-        return m.parametros().stream().map(p -> Map.of("type", "text", "text", p)).toList();
+        return m.parametros().stream()
+                .map(p -> Map.of("type", "text", "text", p.strip().replaceAll("\\s+", " ")))
+                .toList();
     }
 }

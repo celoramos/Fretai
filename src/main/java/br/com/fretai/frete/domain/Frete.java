@@ -33,6 +33,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -197,6 +198,10 @@ public class Frete {
     /** O adiantamento de quem aceita o valor do anúncio. Quem negocia combina o seu na proposta. */
     @Column(nullable = false, precision = 5, scale = 2)
     private BigDecimal adiantamentoAnunciado = BigDecimal.ZERO;
+
+    /** A taxa do Fretaí quando o frete foi publicado, em % do valor combinado. Só quem contrata paga. */
+    @Column(nullable = false, precision = 5, scale = 2)
+    private BigDecimal taxaPercentual = BigDecimal.ZERO;
 
     /** Condições da proposta aceita: é sobre isto que o pagamento é calculado. */
     @Column(precision = 12, scale = 2)
@@ -459,6 +464,17 @@ public class Frete {
         exigirAdiantamentoValido(percentual);
         exigirStatus(StatusFrete.PUBLICADO, "O adiantamento do anúncio não muda depois da primeira proposta.");
         this.adiantamentoAnunciado = percentual;
+    }
+
+    /** Mudar a configuração não muda um frete que já tem proposta: vale a taxa que quem contratou viu. */
+    public void definirTaxa(BigDecimal percentual) {
+        exigirStatus(StatusFrete.PUBLICADO, "A taxa não muda depois da primeira proposta.");
+        this.taxaPercentual = percentual;
+    }
+
+    /** A taxa em reais. Entra no Pix de quem contrata, por cima do valor; o motorista recebe o valor inteiro. */
+    public BigDecimal taxaSobre(BigDecimal valor) {
+        return valor.multiply(taxaPercentual).divide(CEM, 2, RoundingMode.HALF_UP);
     }
 
     /** Pessoa física paga sabendo que o valor fica guardado até a entrega: nada sai antes. */
@@ -760,6 +776,7 @@ public class Frete {
     public Instant getPagoEm() {return pagoEm;}
     public BigDecimal getValorAcordado() {return valorAcordado;}
     public BigDecimal getAdiantamentoAnunciado() {return adiantamentoAnunciado;}
+    public BigDecimal getTaxaPercentual() {return taxaPercentual;}
     public BigDecimal getAdiantamentoPercentual() {return adiantamentoPercentual;}
     public LocalDate getPrazoEntrega() {return prazoEntrega;}
     public BigDecimal getPisoMinimo() {return pisoMinimo;}

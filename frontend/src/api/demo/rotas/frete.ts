@@ -189,7 +189,8 @@ const rotasDoFrete: RotaDoFrete[] = [
       const existente = pagamentos.find((x) => x.freteId === f.id)
       if (existente) return json(existente)
       const total = f.valorAcordado ?? f.valorTotal ?? 0
-      const novo = { ...pagamento(f.id, total, f.adiantamentoPercentual ?? 0, 'PENDENTE'), pixCopiaECola: `00020126580014br.gov.bcb.pix0136demo-${f.id}-fretai5204000053039865406${total.toFixed(2)}5802BR6304ABCD` }
+      const pix = pagamento(f.id, total, f.adiantamentoPercentual ?? 0, 'PENDENTE')
+      const novo = { ...pix, pixCopiaECola: `00020126580014br.gov.bcb.pix0136demo-${f.id}-fretai5204000053039865406${pix.valorCobrado.toFixed(2)}5802BR6304ABCD` }
       pagamentos.push(novo)
       return json(novo, 201)
     },

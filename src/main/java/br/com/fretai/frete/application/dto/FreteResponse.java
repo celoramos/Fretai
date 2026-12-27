@@ -26,6 +26,7 @@ import java.util.UUID;
  * @param cliente contratante pessoa física (nulo nos fretes de empresa)
  * @param empresa contratante pessoa jurídica (nulo nos fretes de cliente)
  * @param veiculo caminhão escolhido no aceite (só nos fretes de empresa)
+ * @param taxaPercentual taxa do Fretaí, que entra no Pix por cima do valor; nula para quem não participa do frete
  * @param valorAcordado valor da proposta aceita; é sobre ele que o pagamento é calculado
  */
 public record FreteResponse(
@@ -63,6 +64,7 @@ public record FreteResponse(
         BigDecimal distanciaKm,
         Boolean distanciaEstimada,
         BigDecimal adiantamentoAnunciado,
+        BigDecimal taxaPercentual,
         BigDecimal valorAcordado,
         BigDecimal adiantamentoPercentual,
         LocalDate prazoEntrega,
@@ -225,6 +227,7 @@ public record FreteResponse(
                 frete.getDistanciaKm(),
                 frete.getDistanciaEstimada(),
                 frete.getAdiantamentoAnunciado(),
+                completo ? frete.getTaxaPercentual() : null,
                 completo ? frete.getValorAcordado() : null,
                 completo ? frete.getAdiantamentoPercentual() : null,
                 completo ? frete.getPrazoEntrega() : null,

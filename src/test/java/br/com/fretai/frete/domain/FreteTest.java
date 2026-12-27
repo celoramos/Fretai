@@ -127,6 +127,34 @@ class FreteTest {
     }
 
     @Nested
+    @DisplayName("Taxa do Fretaí")
+    class TaxaDoFretai {
+
+        @Test
+        @DisplayName("Sem taxa definida, nada é somado")
+        void semTaxa() {
+            assertEquals(new BigDecimal("0.00"), frete.taxaSobre(new BigDecimal("180.00")));
+        }
+
+        @Test
+        @DisplayName("É um percentual do valor, arredondado para o centavo mais próximo")
+        void arredonda() {
+            frete.definirTaxa(new BigDecimal("3.5"));
+            assertEquals(new BigDecimal("43.21"), frete.taxaSobre(new BigDecimal("1234.57")));
+        }
+
+        @Test
+        @DisplayName("Não muda depois da primeira proposta: vale a que quem contratou viu ao publicar")
+        void naoMudaDepoisDaProposta() {
+            frete.definirTaxa(new BigDecimal("3"));
+            frete.receberProposta(AUTOR);
+
+            assertThrows(IllegalStateException.class, () -> frete.definirTaxa(new BigDecimal("5")));
+            assertEquals(new BigDecimal("3"), frete.getTaxaPercentual());
+        }
+    }
+
+    @Nested
     @DisplayName("Feriado e domingo")
     class FeriadoEDomingo {
 

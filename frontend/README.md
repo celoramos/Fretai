@@ -36,6 +36,12 @@ Para testar no seu computador, a Cloudflare tem [chaves de teste](https://develo
 
 No `npm run dev`, o Vite repassa `/api` para a API, então o backend não precisa de CORS. Para apontar para outra API, defina `FRETAI_API`.
 
+### Taxa e dados da empresa
+
+Nas telas, a taxa do Fretaí vem da API. Nos Termos de uso ela entra no build, por `VITE_TAXA_EMPRESA` e `VITE_TAXA_PESSOA_FISICA`, com o mesmo valor das `FRETAI_TAXA_*` da API; o pacote em [`deploy/`](../deploy/README.md) passa os dois. No modo demo, as duas num `.env.local` mostram as telas com taxa.
+
+Razão social, contato, prazos e foro vêm de `src/empresa.json` ([o que é cada campo](../deploy/README.md#antes-os-dados-da-empresa)). O `src/lacunas.ts` monta essas frases para o app e para o site.
+
 ### Publicar
 
 O build põe uma Content-Security-Policy na página: só rodam os scripts do app, o do Google e o da Cloudflare (a verificação contra robôs). Um serviço novo de fora (mapa, métricas) precisa entrar na lista de `vite.config.ts`. O que não funciona em `<meta>` é cabeçalho da hospedagem:
@@ -64,11 +70,11 @@ O pacote em [`deploy/`](../deploy/README.md) já põe esses cabeçalhos e repass
 | Motorista · Calculadora (conta no aparelho, com a volta vazio; piso ANTT opcional) | `POST /api/calculadora/frete` |
 | Motorista · Perfil (contato, chave Pix com o tipo, veículos por tamanho e dados de caminhão, base por CEP e raio, feriado, documentos, tema e sair) | `GET`/`PUT /api/motoristas/{id}`, `PUT /chave-pix`, `PUT /base`, `PATCH /preferencias`, `POST`/`PUT`/`DELETE /api/motoristas/{id}/veiculos`, `GET /api/motoristas/{id}/perfil` |
 | Empresa · Fretes (precisa de você, filtros por situação) | `GET /api/fretes/empresa/{empresaId}`, `GET /api/fretes/{id}/pagamento` |
-| Empresa · Publicar e editar frete (editar só antes da primeira proposta) | `POST /api/fretes/empresa/{empresaId}`, `PUT /api/fretes/{id}`, `GET /api/calendario/verificacao` |
+| Empresa · Publicar e editar frete (editar só antes da primeira proposta) | `POST /api/fretes/empresa/{empresaId}`, `PUT /api/fretes/{id}`, `GET /api/calendario/verificacao`, `GET /api/taxa` |
 | Empresa · Frete (comparador de propostas, Pix, entrega com canhoto e contestação, avaliar o motorista, histórico, cancelar) | `GET /api/fretes/{id}/propostas`, `POST /api/propostas/{id}/aceite`, `/recusa`, `POST /api/fretes/{id}/pagamento`, `GET /api/fretes/{id}/canhoto`, `POST /canhoto/contestacao`, `/avaliacoes`, `/cancelamento`, `GET /api/motoristas/{id}/perfil` |
 | Documentos do motorista (enviar CNH, CRLV e comprovantes; quem contratou abre por link temporário; o motorista vê quem abriu e o motivo de uma recusa) | `POST`/`GET /api/fretes/{id}/documentos` (multipart), `POST /api/documentos/{id}/link`, `GET /api/documentos/{id}/acessos` |
 | Cliente · Início (atalhos do que levar, frete em andamento, anteriores que abrem com a nota dada e "Pedir de novo") | `GET /api/auth/eu`, `GET /api/fretes/cliente/{clienteId}`, `/propostas`, `/pagamento`, `/avaliacoes` |
-| Cliente · Pedir frete (dois passos no celular, uma página no computador; CEP com bairro e cidade, tipo, peso em faixas, até 5 fotos, tamanho do veículo) | `POST /api/fretes`, `POST /api/fretes/{id}/fotos`, `GET /api/enderecos/cep/{cep}`, `GET /api/calendario/verificacao` |
+| Cliente · Pedir frete (dois passos no celular, uma página no computador; CEP com bairro e cidade, tipo, peso em faixas, até 5 fotos, tamanho do veículo) | `POST /api/fretes`, `POST /api/fretes/{id}/fotos`, `GET /api/enderecos/cep/{cep}`, `GET /api/calendario/verificacao`, `GET /api/taxa` |
 | Cliente · Frete antes do Pix (procurando, propostas, aceitou; Pix com QR e copia e cola; cancelar com motivo) | `GET /api/fretes/{id}/propostas`, `POST /api/propostas/{id}/aceite`, `/recusa`, `POST`/`GET /api/fretes/{id}/pagamento`, `/cancelamento`, `GET /api/motoristas/{id}/perfil` |
 | Cliente · Acompanhar (etapas, WhatsApp do motorista, canhoto e contestação, nota, cancelar antes da saída) | `GET /api/fretes/{id}/eventos`, `/contato`, `/canhoto`, `POST /canhoto/contestacao`, `/avaliacoes`, `/cancelamento` |
 | Cliente · Meus dados (nome e celular; o e-mail aparece e não muda por ali), pelo menu da conta | `GET`/`PUT /api/clientes/{id}`, `GET /api/auth/eu` |
@@ -88,7 +94,7 @@ Formulário preenchido pergunta antes de sair, seja por link do app, voltar do n
 npm test
 ```
 
-As contas que não dependem de tela ficam em módulos sem React e têm teste em `testes/`: o que já caiu para o motorista e o "recebido no mês" (`src/recebimentos.ts`), a conta da calculadora (`src/calculo.ts`), o link do WhatsApp (`src/whatsapp.ts`) e os formatos de telefone, peso, valor e contagem (`src/formato.ts`). Roda com o `node --test`, sem dependência nova; o Node executa o TypeScript direto, então precisa do Node 22.18 ou mais novo.
+As contas que não dependem de tela ficam em módulos sem React e têm teste em `testes/`: o que já caiu para o motorista e o "recebido no mês" (`src/recebimentos.ts`), a conta da calculadora (`src/calculo.ts`), o link do WhatsApp (`src/whatsapp.ts`), a taxa (`src/taxa.ts`), os dados da empresa nos Termos e na Privacidade (`src/lacunas.ts`) e os formatos de telefone, peso, valor e contagem (`src/formato.ts`). Roda com o `node --test`, sem dependência nova; o Node executa o TypeScript direto, então precisa do Node 22.18 ou mais novo.
 
 ## Design
 

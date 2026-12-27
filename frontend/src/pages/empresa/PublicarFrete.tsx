@@ -8,6 +8,7 @@ import { SairSemSalvar } from '../../components/SairSemSalvar'
 import { Aviso, ErroCarga, Esqueleto } from '../../components/ui'
 import { CaixaRostoNaSaida } from '../../components/RostoNaSaida'
 import { useSessao } from '../../sessao'
+import { useTaxa } from '../../useTaxa'
 import { useTitulo } from '../../useTitulo'
 import { FimDoFormulario, GrupoCaminhao, GrupoCarga, GrupoPontas, GrupoQuando, GrupoValor } from './publicar/Grupos'
 import { assinatura, CAMPOS_DESENHADOS, pedidoDe, RASCUNHO_VAZIO, rascunhoDe, type Rascunho } from './publicar/rascunho'
@@ -109,6 +110,7 @@ function FormularioFrete({ inicial, enviar, rotuloEnviar, rotuloEnviando, cancel
   const formulario = useRef<HTMLFormElement>(null)
   const { conta } = useSessao()
   const previa = usePrevia(conta?.empresaId, r)
+  const taxa = useTaxa()
 
   // Mudou alguma coisa desde que abriu: sair por link, voltar, fechar a aba ou recarregar pergunta antes.
   const alterado = assinatura(r) !== base
@@ -166,7 +168,7 @@ function FormularioFrete({ inicial, enviar, rotuloEnviar, rotuloEnviando, cancel
           <GrupoValor r={r} muda={muda} erro={erro} />
         </div>
         <div className="publicar__resumo">
-          <Resumo r={r} estado={previa} adicionalPercentual={diaAtual?.adicionalPercentual} />
+          <Resumo r={r} estado={previa} adicionalPercentual={diaAtual?.adicionalPercentual} taxa={taxa} />
           {previa.fase === 'pronta' && previa.previa.distanciaKm != null && <p className="campo__ajuda">Conta feita pelo CEP. O número do endereço pode mudar a distância em pouca coisa.</p>}
           <FimDoFormulario problema={problema} soltos={soltos} enviando={enviando} rotuloEnviar={rotuloEnviar} rotuloEnviando={rotuloEnviando} cancelarPara={cancelarPara} />
         </div>

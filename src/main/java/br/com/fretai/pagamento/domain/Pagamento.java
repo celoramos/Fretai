@@ -78,8 +78,13 @@ public class Pagamento {
     @Column(name = "chave_pix_destino", length = 400)
     private String chavePixDestino;
 
+    /** O valor do frete, que vai para o motorista em adiantamento e saldo. No Pix entra também a {@link #taxa}. */
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valorTotal;
+
+    /** A taxa do Fretaí, paga por quem contrata no mesmo Pix. A estadia não tem. */
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal taxa;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valorAdiantamento;
@@ -148,6 +153,7 @@ public class Pagamento {
         this.motorista = Objects.requireNonNull(frete.getMotorista(), "O frete ainda não tem motorista.");
         this.chavePixDestino = motorista.getChavePix();
         this.valorTotal = valorTotal;
+        this.taxa = frete.taxaSobre(valorTotal);
         this.valorAdiantamento = valorTotal.multiply(adiantamentoPercentual).divide(CEM, 2, RoundingMode.HALF_UP);
         this.valorSaldo = valorTotal.subtract(valorAdiantamento);
         this.valorDevolucao = BigDecimal.ZERO;
@@ -165,12 +171,18 @@ public class Pagamento {
                                       GatewayPagamento.CobrancaPix cobranca) {
         Pagamento pagamento = new Pagamento(frete, valor, BigDecimal.ZERO, vencimento, gateway, cobranca);
         pagamento.finalidade = Finalidade.ESTADIA;
+        pagamento.taxa = BigDecimal.ZERO;
         return pagamento;
+    }
+
+    /** O que quem contratou paga no Pix. */
+    public BigDecimal getValorCobrado() {
+        return valorTotal.add(taxa);
     }
 
     /** O que caiu no PSP cobre a cobrança? Sem o valor não dá para saber, e nada é garantido por suposição. */
     public boolean cobertoPor(BigDecimal valorPago) {
-        return valorPago != null && valorPago.compareTo(valorTotal) >= 0;
+        return valorPago != null && valorPago.compareTo(getValorCobrado()) >= 0;
     }
 
     /** Webhook do PSP: o Pix caiu. */
@@ -184,7 +196,8 @@ public class Pagamento {
         return switch (parcela) {
             case ADIANTAMENTO -> valorAdiantamento;
             case SALDO -> valorSaldo;
-            case DEVOLUCAO -> valorDevolucao;
+            // Se o frete volta inteiro, a taxa volta junto.
+            case DEVOLUCAO -> devolveTudo() ? getValorCobrado() : valorDevolucao;
             case ESTADIA -> valorTotal;
         };
     }
@@ -264,7 +277,8 @@ public class Pagamento {
         this.valorSaldo = parteDoMotorista;
         this.saldoBloqueado = false;
         frete.anotar(quem, "Contestação procedente. Do saldo, " + reais(valorSaldo) + " para o motorista e "
-                + reais(valorDevolucao) + " de volta para quem contratou.");
+                + reais(valorDevolucao) + " de volta para quem contratou."
+                + (devolveTudo() && taxa.signum() > 0 ? " A taxa do Fretaí, de " + reais(taxa) + ", também volta." : ""));
     }
 
     public void registrarDevolucao() {
@@ -274,7 +288,7 @@ public class Pagamento {
         this.devolvidoEm = Instant.now();
     }
 
-    /** Sem adiantamento e sem nada para o motorista, a devolução é a cobrança inteira. */
+    /** Sem adiantamento e sem nada para o motorista, a devolução é a cobrança inteira, com a taxa. */
     public boolean devolveTudo() {
         return valorDevolucao.compareTo(valorTotal) == 0;
     }
@@ -389,6 +403,7 @@ public class Pagamento {
         return chavePixDestino != null ? chavePixDestino : motorista.getChavePix();
     }
     public BigDecimal getValorTotal() {return valorTotal;}
+    public BigDecimal getTaxa() {return taxa;}
     public BigDecimal getValorAdiantamento() {return valorAdiantamento;}
     public BigDecimal getValorSaldo() {return valorSaldo;}
     public BigDecimal getValorDevolucao() {return valorDevolucao;}

@@ -12,6 +12,8 @@ services:
         DOMINIO: ${DOMINIO:?rode ./preparar.sh}
         VITE_GOOGLE_CLIENT_ID: ${FRETAI_GOOGLE_CLIENT_ID:-}
         VITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+        VITE_TAXA_EMPRESA: ${FRETAI_TAXA_EMPRESA:-}
+        VITE_TAXA_PESSOA_FISICA: ${FRETAI_TAXA_PESSOA_FISICA:-}
     restart: unless-stopped
     depends_on:
       app:
@@ -52,6 +54,10 @@ services:
       FRETAI_ADMIN_EMAIL: ${FRETAI_ADMIN_EMAIL:?preencha no .env}
       FRETAI_ADMIN_SENHA: ${FRETAI_ADMIN_SENHA:?preencha no .env}
       FRETAI_ADMIN_CPF: ${FRETAI_ADMIN_CPF:?preencha no .env}
+      FRETAI_TAXA_EMPRESA: ${FRETAI_TAXA_EMPRESA:-}
+      FRETAI_TAXA_PESSOA_FISICA: ${FRETAI_TAXA_PESSOA_FISICA:-}
+      ASAAS_URL: ${ASAAS_URL:-https://api-sandbox.asaas.com/v3}
+      ASAAS_PRODUCAO_LIBERADA: ${ASAAS_PRODUCAO_LIBERADA:-false}
       ASAAS_CHAVE: ${ASAAS_CHAVE:?preencha no .env}
       ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:?rode ./preparar.sh}
       FRETAI_EMAIL_HABILITADO: "true"

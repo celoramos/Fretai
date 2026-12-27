@@ -14,9 +14,10 @@ import { ev, eventos, fretes, iso, pagamentos, perfisMotorista, registrar } from
 function dividirSaldo(pg: Pagamento, f: Frete, parte: number) {
   if (!(parte >= 0 && parte <= pg.valorSaldo)) return problema(422, 'Não deu para continuar', `O saldo guardado é de R$ ${reaisCentavos(pg.valorSaldo)}: não dá para mandar mais que isso ao motorista.`)
   const devolucao = Math.round((pg.valorSaldo - parte) * 100) / 100
-  Object.assign(pg, { valorSaldo: parte, valorDevolucao: devolucao, devolvidoEm: devolucao > 0 ? iso(0) : null })
+  const comATaxa = devolucao === pg.valorTotal && pg.taxa > 0
+  Object.assign(pg, { valorSaldo: parte, valorDevolucao: comATaxa ? pg.valorCobrado : devolucao, devolvidoEm: devolucao > 0 ? iso(0) : null })
   ;(eventos[f.id] ??= []).push({ ...ev(f.status, f.status, 'ADMIN', 0),
-    observacao: `Contestação procedente. Do saldo, R$ ${reaisCentavos(parte)} para o motorista e R$ ${reaisCentavos(devolucao)} de volta para quem contratou.` })
+    observacao: `Contestação procedente. Do saldo, R$ ${reaisCentavos(parte)} para o motorista e R$ ${reaisCentavos(devolucao)} de volta para quem contratou.${comATaxa ? ` A taxa do Fretaí, de R$ ${reaisCentavos(pg.taxa)}, também volta.` : ''}` })
   return null
 }
 

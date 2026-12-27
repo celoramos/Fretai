@@ -31,8 +31,9 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Asaas (https://docs.asaas.com), SOMENTE SANDBOX. Ativado pelo profile
- * {@code asaas}; a aplicação não sobe se a URL não for a do sandbox.
+ * Asaas (https://docs.asaas.com). Ativado pelo profile {@code asaas}. Fala com
+ * o sandbox; qualquer outro endereço movimenta dinheiro de verdade, e aí a
+ * aplicação só sobe com {@code ASAAS_PRODUCAO_LIBERADA=true}.
  *
  * Retenção: nesta versão o valor cai na conta Asaas da plataforma e sai por
  * transferência Pix ao motorista. Para custódia de verdade em produção (o
@@ -51,6 +52,10 @@ class AsaasGatewayPagamento implements GatewayPagamento {
     static final String CABECALHO_TOKEN = "asaas-access-token";
     /** O estorno do Asaas não tem id nem campo de referência: ela vai no fim da descrição, que volta nas consultas. */
     static final String DESCRICAO_DA_DEVOLUCAO = "Devolução de parte do frete. Fretaí ";
+    static final String PRODUCAO = "asaas";
+    /** Gravado em cada pagamento: é o que separa o dinheiro de teste do de verdade ({@link BancoSemDinheiroDeTeste}). */
+    static final String SANDBOX = "asaas-sandbox";
+
     /** Status da cobrança no Asaas: ainda não paga (a vencida continua pagável). */
     private static final Set<String> ABERTA = Set.of("PENDING", "OVERDUE");
     private static final Set<String> JA_DEVOLVIDA = Set.of("REFUNDED", "REFUND_REQUESTED", "REFUND_IN_PROGRESS");
@@ -64,6 +69,7 @@ class AsaasGatewayPagamento implements GatewayPagamento {
     /** O relógio do Asaas pode estar atrás do nosso, e perto da meia-noite isso muda o dia da transferência. */
     private static final Duration FOLGA_DO_RELOGIO = Duration.ofHours(1);
 
+    private final String nome;
     private final RestClient api;
     private final JsonMapper json;
     private final byte[] tokenWebhook;
@@ -71,12 +77,17 @@ class AsaasGatewayPagamento implements GatewayPagamento {
     private final Map<String, String> clientes = new ConcurrentHashMap<>();
 
     AsaasGatewayPagamento(@Value("${fretai.pagamento.asaas.url}") String url,
+                          @Value("${fretai.pagamento.asaas.producao-liberada}") boolean producaoLiberada,
                           @Value("${fretai.pagamento.asaas.chave}") String chave,
                           @Value("${fretai.pagamento.asaas.webhook-token}") String tokenWebhook,
                           @Value("${fretai.pagamento.asaas.timeout:10s}") Duration timeout,
                           JsonMapper json) {
-        if (!url.contains("sandbox")) {
-            throw new IllegalStateException("O Fretaí só integra com o SANDBOX do Asaas. URL recebida: " + url);
+        this.nome = url.contains("sandbox") ? SANDBOX : PRODUCAO;
+        if (nome.equals(SANDBOX)) {
+            log.warn("Asaas no SANDBOX ({}): nenhum Pix daqui vale dinheiro.", url);
+        } else if (!producaoLiberada) {
+            throw new IllegalStateException("O endereço do Asaas não é o do sandbox (" + url + "): os Pix seriam de verdade. "
+                    + "Depois da conferência no sandbox e do contrato de custódia, defina ASAAS_PRODUCAO_LIBERADA=true.");
         }
         if (chave.isBlank() || tokenWebhook.isBlank()) {
             throw new IllegalStateException("Defina ASAAS_CHAVE e ASAAS_WEBHOOK_TOKEN para usar o profile asaas.");
@@ -88,7 +99,7 @@ class AsaasGatewayPagamento implements GatewayPagamento {
 
     @Override
     public String nome() {
-        return "asaas";
+        return nome;
     }
 
     @Override

@@ -2,6 +2,7 @@
 import { precoNoDia, verificarData } from './calendario.ts'
 import { estadia } from './estadia.ts'
 import { dia, iso } from './relogio.ts'
+import { comTaxa, TAXAS } from '../../taxa.ts'
 import type { CobrancaEstadia, Endereco, EventoFrete, Frete, Pagamento, PerfilEmpresa, PerfilMotorista, Proposta, StatusFrete, Veiculo } from '../tipos'
 
 export const E1 = 'e1000000-0000-0000-0000-000000000001'
@@ -94,7 +95,8 @@ export function frete(parcial: Partial<Frete> & Pick<Frete, 'id' | 'coleta' | 'e
     valor: null, valorACombinar: false,
     veiculosAceitos: ['CARRETA', 'CARRETA_LS'], carroceriasAceitas: ['SIDER', 'BAU'], exigeRastreador: true,
     complemento: false, exigirRostoNaSaida: false, publicadoPorAgenciador: false, dataColeta, feriado, nomeFeriado,
-    domingo, distanciaKm: null, distanciaEstimada: false, adiantamentoAnunciado: 0, valorAcordado: null, adiantamentoPercentual: null,
+    domingo, distanciaKm: null, distanciaEstimada: false, adiantamentoAnunciado: 0,
+    taxaPercentual: (parcial.cliente ? TAXAS.pessoaFisica : TAXAS.empresa) ?? 0, valorAcordado: null, adiantamentoPercentual: null,
     prazoEntrega: null, preco: null, motivoCancelamento: null, criadoEm: iso(-1), aceitoEm: null, concluidoEm: null,
     pagoEm: null, ...parcial, ...precoNoDia(parcial.valor ?? null, feriado),
   }
@@ -297,8 +299,9 @@ export function cobrancaDaEstadia(freteId: string, valor: number): CobrancaEstad
 
 export function pagamento(freteId: string, total: number, adiant: number, status: Pagamento['status']): Pagamento {
   const adiantamento = Math.round(total * adiant) / 100
+  const soma = comTaxa(total, fretes.find((f) => f.id === freteId)?.taxaPercentual)
   return {
-    id: `pg-${freteId}`, freteId, status, valorTotal: total, valorAdiantamento: adiantamento, valorSaldo: total - adiantamento, valorDevolucao: 0,
+    id: `pg-${freteId}`, freteId, status, valorTotal: total, taxa: soma?.taxa ?? 0, valorCobrado: soma?.total ?? total, valorAdiantamento: adiantamento, valorSaldo: total - adiantamento, valorDevolucao: 0,
     gateway: 'FAKE', cobrancaId: `cob_${freteId}`, pixCopiaECola: null, pixQrCodeBase64: null, vencimento: iso(1),
     pagoEm: status === 'PENDENTE' ? null : iso(-1.5), adiantamentoLiberadoEm: ['ADIANTAMENTO_LIBERADO', 'LIBERADO'].includes(status) ? iso(-1) : null,
     saldoLiberavelApos: null, saldoBloqueado: false, saldoLiberadoEm: status === 'LIBERADO' ? iso(-7) : null, devolvidoEm: null, estornadoEm: null,

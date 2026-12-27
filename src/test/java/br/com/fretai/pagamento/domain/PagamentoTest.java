@@ -42,6 +42,63 @@ class PagamentoTest {
     }
 
     @Test
+    @DisplayName("Sem taxa, o Pix é o valor do frete")
+    void semTaxa() {
+        assertEquals(0, BigDecimal.ZERO.compareTo(pagamento.getTaxa()));
+        assertEquals(new BigDecimal("10000.00"), pagamento.getValorCobrado());
+    }
+
+    @Test
+    @DisplayName("A taxa entra no Pix de quem contrata e não sai da parte do motorista")
+    void taxaSomadaNoPix() {
+        Pagamento comTaxa = comTaxa("40");
+
+        assertEquals(new BigDecimal("300.00"), comTaxa.getTaxa());
+        assertEquals(new BigDecimal("10300.00"), comTaxa.getValorCobrado());
+        assertEquals(new BigDecimal("10000.00"), comTaxa.getValorAdiantamento().add(comTaxa.getValorSaldo()));
+        assertFalse(comTaxa.cobertoPor(new BigDecimal("10299.99")), "falta um centavo da taxa");
+        assertTrue(comTaxa.cobertoPor(new BigDecimal("10300.00")));
+    }
+
+    @Test
+    @DisplayName("Se nada fica com o motorista, a taxa volta junto; se uma parte fica, a taxa não volta")
+    void taxaNaDevolucao() {
+        Autor admin = new Autor(UUID.randomUUID(), Papel.ADMIN);
+        Pagamento tudo = comTaxa("0");
+        tudo.bloquearSaldo();
+        tudo.dividirSaldo(BigDecimal.ZERO, admin);
+        assertTrue(tudo.devolveTudo());
+        assertEquals(new BigDecimal("10300.00"), tudo.valorDa(Parcela.DEVOLUCAO));
+
+        Pagamento parte = comTaxa("0");
+        parte.bloquearSaldo();
+        parte.dividirSaldo(new BigDecimal("4000.00"), admin);
+        assertFalse(parte.devolveTudo());
+        assertEquals(new BigDecimal("6000.00"), parte.valorDa(Parcela.DEVOLUCAO));
+    }
+
+    @Test
+    @DisplayName("A estadia não tem taxa: o Pix é o que vai para o motorista")
+    void estadiaSemTaxa() {
+        Pagamento estadia = Pagamento.daEstadia(comTaxa("0").getFrete(), new BigDecimal("300.00"),
+                Instant.now().plus(Duration.ofDays(2)), "fake", new GatewayPagamento.CobrancaPix("cob-3", "copia", "qr"));
+
+        assertEquals(new BigDecimal("300.00"), estadia.getValorCobrado());
+    }
+
+    /** O mesmo frete de R$ 10.000,00, publicado com 3% de taxa. */
+    private static Pagamento comTaxa(String adiantamento) {
+        Motorista motorista = Fixtures.motorista(CategoriaVeiculo.CAMINHAO);
+        ReflectionTestUtils.setField(motorista, "id", UUID.randomUUID());
+        Frete frete = Fixtures.fretePendente();
+        frete.definirTaxa(new BigDecimal("3"));
+        frete.aceitarPeloValorAnunciado(motorista, null, new Autor(motorista.getId(), Papel.MOTORISTA));
+        return new Pagamento(frete, new BigDecimal("10000.00"), new BigDecimal(adiantamento),
+                Instant.now().plus(Duration.ofDays(2)), "fake",
+                new GatewayPagamento.CobrancaPix("cob-taxa", "copia", "qr"));
+    }
+
+    @Test
     @DisplayName("PENDENTE → RETIDO → ADIANTAMENTO_LIBERADO → LIBERADO, só depois da janela")
     void fluxo() {
         pagamento.confirmarRecebimento(Instant.now());

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import type { Frete, PerfilMotorista, Proposta } from '../../../api/tipos'
 import type { Recurso } from '../../../api/useRecurso'
+import { LinhaDaTaxa } from '../../../components/LinhaDaTaxa'
 import { reais } from '../../../formato'
+import { comTaxa } from '../../../taxa'
 import { Motorista } from './Motorista'
 
 const primeiro = (nome: string) => nome.split(' ')[0]
@@ -56,13 +58,15 @@ function Procurando() {
 
 function MotoristaAceitou({ frete, quem, perfil, ocupado, pagar }: { frete: Frete; quem: NonNullable<Frete['motorista']>; perfil?: PerfilMotorista; ocupado: string | null; pagar: () => void }) {
   const valor = frete.valorAcordado ?? frete.valorTotal ?? frete.valor
+  const noPix = comTaxa(valor, frete.taxaPercentual)?.total ?? valor
   return (
     <section className="frete-c__cartao" aria-labelledby="t-achou">
       <span className="frete-c__estado frete-c__estado--garantido"><span className="andamento__ponto" aria-hidden="true" />Motorista encontrado</span>
       <h2 id="t-achou">{primeiro(quem.nome)} aceitou {valor != null ? `seus ${brl(valor)}` : 'o frete'}</h2>
       <Motorista nome={quem.nome} perfil={perfil} veiculo={frete.veiculo} documentos />
+      <LinhaDaTaxa valor={valor} percentual={frete.taxaPercentual} className="frete-c__texto" />
       <button type="button" className="botao botao--primario botao--largo" onClick={pagar} disabled={ocupado === 'pagar'}>
-        {ocupado === 'pagar' ? 'Gerando o Pix…' : `Pagar ${valor != null ? brl(valor) : ''} com Pix`}
+        {ocupado === 'pagar' ? 'Gerando o Pix…' : `Pagar ${noPix != null ? brl(noPix) : ''} com Pix`}
       </button>
       <p className="frete-c__texto frete-c__texto--menor">O dinheiro fica guardado até a entrega. {primeiro(quem.nome)} só sai para a coleta quando vê o pagamento garantido.</p>
     </section>
@@ -78,14 +82,14 @@ function PropostasDeOutroValor({ frete, perfis, propostasEstado, propostas, ocup
       <p className="frete-c__texto">{frete.valorTotal != null ? `Ninguém aceitou ${brl(frete.valorTotal)} ainda.` : 'Ninguém aceitou ainda.'} Você pode fechar com uma proposta ou esperar.</p>
       {propostasEstado.fase === 'pronto' && propostas.length === 0 && <p className="frete-c__texto">Você recusou todas. Novas propostas aparecem aqui.</p>}
       <div className="frete-c__lista">
-        {propostas.map((p) => <PropostaDeOutroValor key={p.id} p={p} perfil={perfis[p.motorista.id]} ocupado={ocupado} aceitar={aceitar} recusar={recusar} />)}
+        {propostas.map((p) => <PropostaDeOutroValor key={p.id} p={p} taxaPercentual={frete.taxaPercentual} perfil={perfis[p.motorista.id]} ocupado={ocupado} aceitar={aceitar} recusar={recusar} />)}
       </div>
     </section>
   )
 }
 
-function PropostaDeOutroValor({ p, perfil, ocupado, aceitar, recusar }: {
-  p: Proposta; perfil?: PerfilMotorista; ocupado: string | null; aceitar: (p: Proposta) => void; recusar: (p: Proposta) => void
+function PropostaDeOutroValor({ p, taxaPercentual, perfil, ocupado, aceitar, recusar }: {
+  p: Proposta; taxaPercentual: number | null; perfil?: PerfilMotorista; ocupado: string | null; aceitar: (p: Proposta) => void; recusar: (p: Proposta) => void
 }) {
   return (
     <article className="proposta-c">
@@ -94,6 +98,7 @@ function PropostaDeOutroValor({ p, perfil, ocupado, aceitar, recusar }: {
         <strong className="proposta-c__valor">{brl(p.valor)}</strong>
       </div>
       {p.observacao && <p className="frete-c__texto frete-c__texto--menor">{p.observacao}</p>}
+      <LinhaDaTaxa valor={p.valor} percentual={taxaPercentual} className="frete-c__texto frete-c__texto--menor" />
       <div className="proposta-c__acoes">
         <button type="button" className="botao botao--primario" onClick={() => aceitar(p)} disabled={ocupado != null}>
           {ocupado === `aceitar-${p.id}` ? 'Aceitando…' : `Aceitar ${brl(p.valor)}`}

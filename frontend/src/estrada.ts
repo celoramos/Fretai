@@ -72,16 +72,22 @@ function estadoDaEntrega(status: StatusFrete, p: Pagamento, visao: Visao, agora:
 
 const voltou = (em: string | null, visao: Visao) => `Voltou para ${visao === 'motorista' ? 'quem pagou' : 'você'}${em ? ` em ${quando(em)}` : ''}`
 
+/** O que voltou para quem pagou, com a taxa do Fretaí se o frete voltou inteiro. O motorista vê só o frete, que é dele. */
+function devolvido(p: Pagamento, visao: Visao) {
+  const total = p.status === 'ESTORNADO' ? p.valorCobrado : p.valorDevolucao
+  return visao === 'motorista' ? Math.min(total, p.valorTotal) : total
+}
+
 /** As partes do dinheiro embaixo da estrada. Somam sempre o total do frete; vazio enquanto ninguém fechou. */
 export function dinheiroDaEstrada(frete: Pick<Frete, 'status' | 'valorAcordado'>, p: Pagamento | null, visao: Visao, agora: number): Parte[] {
   if (!p) return frete.status === 'ACEITO' && frete.valorAcordado != null ? [{ nome: 'Valor fechado', valor: frete.valorAcordado, ...ESPERANDO }] : []
-  if (p.status === 'ESTORNADO') return [{ nome: 'Pix devolvido', valor: p.valorTotal, icone: 'certo', tom: 'neutro', texto: voltou(p.estornadoEm, visao) }]
+  if (p.status === 'ESTORNADO') return [{ nome: 'Pix devolvido', valor: devolvido(p, visao), icone: 'certo', tom: 'neutro', texto: voltou(p.estornadoEm, visao) }]
   if (frete.status === 'CANCELADO') return []
   const partes: Parte[] = []
   if (p.valorAdiantamento > 0) partes.push({ nome: 'Na saída', valor: p.valorAdiantamento, ...estadoDaSaida(frete.status, p, visao) })
   if (p.valorSaldo > 0) partes.push({ nome: 'Na entrega', valor: p.valorSaldo, ...estadoDaEntrega(frete.status, p, visao, agora) })
   if (p.valorDevolucao > 0) {
-    partes.push({ nome: 'Devolvido', valor: p.valorDevolucao, icone: p.devolvidoEm ? 'certo' : 'espera', tom: 'neutro',
+    partes.push({ nome: 'Devolvido', valor: devolvido(p, visao), icone: p.devolvidoEm ? 'certo' : 'espera', tom: 'neutro',
       texto: p.devolvidoEm ? voltou(p.devolvidoEm, visao) : visao === 'motorista' ? 'Voltando para quem pagou' : 'Voltando para você' })
   }
   return partes

@@ -5,6 +5,7 @@ import { pendenciaDaConta, REGIOES } from '../regras'
 import { json, problema } from '../resposta'
 import type { Autenticado, Rota } from '../roteador'
 import { E1, M1, U_ADMIN, U_CLIENTE, U_EMPRESA } from '../semente'
+import { TAXAS } from '../../../taxa'
 
 /** Pedir, publicar, propor e aceitar esperam o e-mail confirmado, como na API. */
 const PEDE_EMAIL = /^\/api\/(fretes|fretes\/empresa\/[^/]+|fretes\/[^/]+\/(propostas|aceite)|propostas\/[^/]+\/aceite)$/
@@ -46,6 +47,10 @@ export const rotasDaConta: Rota<Autenticado>[] = [
       const [, cidade, uf] = REGIOES.find(([r]) => r.test(cep)) ?? REGIOES[0]
       return json({ cep, logradouro: null, bairro: 'Centro', cidade, uf })
     },
+  },
+  {
+    metodo: 'GET', caminho: '/api/taxa',
+    responder: ({ token }) => json({ percentual: { EMPRESA: TAXAS.empresa, CLIENTE: TAXAS.pessoaFisica, MOTORISTA: 0, ADMIN: 0 }[papelDo(token)] ?? 0 }),
   },
   {
     metodo: 'GET', caminho: '/api/auth/eu',

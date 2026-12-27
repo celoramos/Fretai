@@ -10,6 +10,7 @@ import br.com.fretai.frete.application.OcorrenciaService;
 import br.com.fretai.frete.application.dto.ResolverOcorrenciaRequest;
 import br.com.fretai.pagamento.application.PagamentoService;
 import br.com.fretai.pagamento.domain.GatewayPagamento;
+import br.com.fretai.pagamento.domain.PagamentoRepository;
 import br.com.fretai.pagamento.domain.WebhookRecebidoRepository;
 import br.com.fretai.pagamento.infra.FakeGatewayPagamento;
 import br.com.fretai.rota.domain.Rota;
@@ -74,6 +75,7 @@ class PagamentoIntegrationTest {
     @Autowired private PagamentoService pagamentoService;
     @Autowired private OcorrenciaService ocorrenciaService;
     @Autowired private WebhookRecebidoRepository webhooks;
+    @Autowired private PagamentoRepository pagamentos;
     @Autowired private JdbcTemplate jdbc;
 
     @MockitoBean private EnderecoGateway enderecoGateway;
@@ -139,6 +141,9 @@ class PagamentoIntegrationTest {
                 .andReturn().getResponse().getContentAsString(), "$.id");
         mvc.perform(post("/api/fretes/{id}/pagamento", freteId).with(empresa)).andExpect(status().isConflict());
         String cobrancaId = cobrancaDoPsp(freteId);
+        // O pagamento guarda de que PSP veio: é o que impede a produção de subir com dinheiro de teste no banco.
+        assertTrue(pagamentos.existsByGatewayNot("asaas"));
+        assertFalse(pagamentos.existsByGatewayNot("fake"));
 
         // Webhook sem token: 401 e nada muda.
         mvc.perform(post("/api/webhooks/pagamentos").contentType(MediaType.APPLICATION_JSON)

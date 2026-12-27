@@ -9,6 +9,7 @@ import { Valor } from '../../components/Dinheiro'
 import { Etiqueta, ErroCarga, Esqueleto, Km, Vazio } from '../../components/ui'
 import { dataCurta, dataHora, reaisCentavos, type Tom } from '../../formato'
 import { useSessao } from '../../sessao'
+import { comTaxa } from '../../taxa'
 import { useTitulo } from '../../useTitulo'
 
 /** O mesmo status, dito do lado de quem pagou: o motorista lê "aguardando o Pix", a empresa lê "Pix a pagar". */
@@ -83,7 +84,12 @@ function somarEstadia({ frete, estadia }: Linha) {
   return { pago: estadia.valor, garantia: estadia.status === 'RETIDO' ? estadia.valor : 0, aPagar: 0 }
 }
 
-const valorDoFrete = ({ frete, pagamento }: Linha) => pagamento?.valorTotal ?? frete.valorAcordado ?? frete.valorTotal
+/** O que o Pix cobra ou cobrou, com a taxa do Fretaí: é o número que a empresa vê no extrato do banco. */
+function valorDoPix({ frete, pagamento }: Linha) {
+  if (pagamento) return pagamento.valorCobrado
+  const valor = frete.valorAcordado ?? frete.valorTotal
+  return comTaxa(valor, frete.taxaPercentual)?.total ?? valor
+}
 
 /** Os totais do resumo: o que já foi pago, o que está em garantia, o que falta pagar e o que voltou. */
 function somar(linhas: Linha[]) {
@@ -98,12 +104,12 @@ function somar(linhas: Linha[]) {
     garantia += estadia.garantia
     aPagar += estadia.aPagar
     if (!temFrete(linha)) continue
-    if (!p || p.status === 'PENDENTE') aPagar += valorDoFrete(linha) ?? 0
-    else if (p.status === 'ESTORNADO') devolvido += p.valorTotal
+    if (!p || p.status === 'PENDENTE') aPagar += valorDoPix(linha) ?? 0
+    else if (p.status === 'ESTORNADO') devolvido += p.valorCobrado
     else {
       // O que uma contestação mandou devolver fica em garantia até voltar de fato.
       const voltou = p.devolvidoEm ? p.valorDevolucao : 0
-      pago += p.valorTotal - voltou
+      pago += p.valorCobrado - voltou
       devolvido += voltou
       garantia += p.valorDevolucao - voltou
       if (p.status === 'RETIDO') garantia += p.valorAdiantamento + p.valorSaldo
@@ -173,8 +179,9 @@ function resumoDaLinha(linha: Linha) {
   const p = linha.pagamento
   return {
     // Contestação que devolveu tudo, num frete sem adiantamento: nada foi para o motorista.
-    situacao: SITUACAO[p && p.valorDevolucao === p.valorTotal ? 'ESTORNADO' : p?.status ?? 'SEM_PIX'],
-    valor: valorDoFrete(linha),
+    situacao: SITUACAO[p && p.valorDevolucao >= p.valorTotal ? 'ESTORNADO' : p?.status ?? 'SEM_PIX'],
+    valor: valorDoPix(linha),
+    taxa: linha.pagamento?.taxa ?? comTaxa(linha.frete.valorAcordado, linha.frete.taxaPercentual)?.taxa ?? 0,
     aPagar: !p || p.status === 'PENDENTE',
   }
 }
@@ -199,7 +206,7 @@ function LinhaDaEstadia({ linha: { frete: f, estadia: e } }: { linha: Linha }) {
 
 function LinhaDoPagamento({ linha }: { linha: Linha }) {
   const { frete: f, pagamento: p } = linha
-  const { situacao, valor, aPagar } = resumoDaLinha(linha)
+  const { situacao, valor, taxa, aPagar } = resumoDaLinha(linha)
   return (
     <tr>
       <td>
@@ -211,7 +218,10 @@ function LinhaDoPagamento({ linha }: { linha: Linha }) {
         </div>
       </td>
       <td className="tabela__data">{p?.pagoEm ? dataCurta(p.pagoEm) : '—'}</td>
-      <td className="tabela__num">{valor != null ? `R$ ${reaisCentavos(valor)}` : '—'}</td>
+      <td className="tabela__num">
+        {valor != null ? `R$ ${reaisCentavos(valor)}` : '—'}
+        {taxa > 0 && <span className="tabela__sub pagamentos-e__taxa">com taxa de&nbsp;R$&nbsp;{reaisCentavos(taxa)}</span>}
+      </td>
       <td><Etiqueta tom={situacao.tom}>{situacao.rotulo}</Etiqueta></td>
       <td className="tabela__sub">{aPagar ? <Link to={`/empresa/fretes/${f.id}?aba=pagamento`} className="pagamentos-e__pagar">Pagar o Pix</Link> : repasse(linha)}</td>
     </tr>

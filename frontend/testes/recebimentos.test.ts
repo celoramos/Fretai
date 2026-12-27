@@ -9,7 +9,7 @@ const dia = (ano: number, mes: number, d: number) => new Date(ano, mes - 1, d, 1
 function pagamento(status: StatusPagamento, total: number, adiantamento: number,
   datas: { adiantamento?: string; saldo?: string } = {}, freteId = 'f1', devolucao = 0): Pagamento {
   return {
-    id: `pg-${freteId}`, freteId, status, valorTotal: total, valorAdiantamento: adiantamento, valorSaldo: total - adiantamento - devolucao,
+    id: `pg-${freteId}`, freteId, status, valorTotal: total, taxa: 0, valorCobrado: total, valorAdiantamento: adiantamento, valorSaldo: total - adiantamento - devolucao,
     valorDevolucao: devolucao,
     gateway: 'FAKE', cobrancaId: `cob_${freteId}`, pixCopiaECola: null, pixQrCodeBase64: null, vencimento: dia(2026, 12, 1),
     pagoEm: status === 'PENDENTE' ? null : dia(2026, 10, 20), adiantamentoLiberadoEm: datas.adiantamento ?? null,

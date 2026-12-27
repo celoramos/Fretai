@@ -1,24 +1,29 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Marca } from '../components/Marca'
+import empresa from '../empresa.json'
+import { lacunas } from '../lacunas'
+import { TAXAS } from '../taxa'
 import { useTitulo } from '../useTitulo'
 
 /*
  * Privacidade e termos. Escritos a partir do que o código faz (campos do cadastro, migrações do
- * banco, serviços chamados pelo back-end). O que ninguém respondeu ainda aparece na página como
- * lacuna, em vez de ser inventado: razão social, contato, prazos de guarda, taxa.
+ * banco, serviços chamados pelo back-end). O que só quem opera o Fretaí sabe (razão social, contato,
+ * prazos de guarda, foro) vem de empresa.json, e a taxa, da configuração. Vazio aparece na página como
+ * lacuna, em vez de ser inventado. O site (site/index.html) tem o mesmo texto: mudou aqui, mude lá.
  * Não é parecer jurídico: um advogado precisa revisar antes de publicar.
+ * Cada página tem a sua data: os termos prometem que ela muda quando o texto deles muda, não o da outra.
  */
 
-/** Cada página tem a sua data: os termos prometem que ela muda quando o texto deles muda, não o da outra. */
-const PRIVACIDADE_ATUALIZADA_EM = '24 de dezembro de 2026'
-const TERMOS_ATUALIZADOS_EM = '24 de dezembro de 2026'
+const DADOS = lacunas(empresa, TAXAS)
 
-/** Fato que falta. Fica visível de propósito: a página não está pronta sem ele. */
-function Lacuna({ children }: { children: ReactNode }) {
+/** Um fato que só quem opera o Fretaí sabe. Enquanto falta, fica visível de propósito: a página não está pronta sem ele. */
+function Dado({ nome }: { nome: keyof typeof DADOS }) {
+  const { texto, falta } = DADOS[nome]
+  if (texto) return texto.map((t) => <p key={t}>{t}</p>)
   return (
     <p className="legal__lacuna">
-      <strong>Falta preencher:</strong> {children} Esta página não está completa sem isso.
+      <strong>Falta preencher:</strong> {falta} Esta página não está completa sem isso.
     </p>
   )
 }
@@ -33,9 +38,11 @@ function Pagina({ titulo, atualizadaEm, children }: { titulo: string; atualizada
       <main className="legal__texto" id="conteudo">
         <h1>{titulo}</h1>
         <p className="legal__data">Atualizada em {atualizadaEm}.</p>
-        <p className="legal__rascunho">
-          Rascunho escrito a partir do que o sistema faz hoje. Ainda precisa da revisão de um advogado.
-        </p>
+        {!empresa.revisadoPorAdvogado && (
+          <p className="legal__rascunho">
+            Rascunho escrito a partir do que o sistema faz hoje. Ainda precisa da revisão de um advogado.
+          </p>
+        )}
         {children}
       </main>
       <footer className="legal__rodape">
@@ -49,11 +56,11 @@ function Pagina({ titulo, atualizadaEm, children }: { titulo: string; atualizada
 
 export function Privacidade() {
   return (
-    <Pagina titulo="Privacidade" atualizadaEm={PRIVACIDADE_ATUALIZADA_EM}>
+    <Pagina titulo="Privacidade" atualizadaEm={empresa.privacidadeAtualizadaEm}>
       <section>
         <h2>Quem cuida dos seus dados</h2>
-        <Lacuna>o nome da empresa que opera o Fretaí (razão social), o CNPJ e o endereço.</Lacuna>
-        <Lacuna>o e-mail para pedidos sobre seus dados e o nome do encarregado (DPO).</Lacuna>
+        <Dado nome="quem" />
+        <Dado nome="contato" />
       </section>
 
       <section>
@@ -146,7 +153,7 @@ export function Privacidade() {
       <section>
         <h2>Por quanto tempo</h2>
         <p>Você fica conectado por até 30 dias sem precisar entrar de novo. Ao sair, essa conexão é cancelada.</p>
-        <Lacuna>por quanto tempo a conta, os fretes, os pagamentos, os documentos e as fotos do canhoto ficam guardados depois que o frete acaba ou a conta é fechada.</Lacuna>
+        <Dado nome="guarda" />
       </section>
 
       <section>
@@ -183,7 +190,7 @@ export function Privacidade() {
           celular no Perfil e a empresa muda o nome fantasia e o telefone em Empresa.
         </p>
         <p>Você também pode reclamar na Autoridade Nacional de Proteção de Dados (ANPD).</p>
-        <Lacuna>o canal para fazer esses pedidos e em quantos dias a resposta chega.</Lacuna>
+        <Dado nome="pedidos" />
       </section>
     </Pagina>
   )
@@ -206,7 +213,7 @@ function QuemMaisRecebe() {
         <li><strong>Have I Been Pwned</strong>: um pedaço de 5 letras do código embaralhado da sua senha nova, para saber se ela já vazou. A senha não sai daqui.</li>
         <li><strong>Serviço de e-mail</strong>: seu e-mail, para mandar o link que confirma o cadastro e o de senha nova, quando o envio estiver ligado.</li>
       </ul>
-      <Lacuna>onde o sistema fica hospedado, qual empresa guarda os arquivos e qual manda os e-mails.</Lacuna>
+      <Dado nome="hospedagem" />
       <p>A gente não vende seus dados e não usa seus dados para treinar inteligência artificial.</p>
     </section>
   )
@@ -214,31 +221,32 @@ function QuemMaisRecebe() {
 
 export function Termos() {
   return (
-    <Pagina titulo="Termos de uso" atualizadaEm={TERMOS_ATUALIZADOS_EM}>
+    <Pagina titulo="Termos de uso" atualizadaEm={empresa.termosAtualizadosEm}>
       <section>
         <h2>Quem oferece o serviço</h2>
-        <Lacuna>o nome da empresa que opera o Fretaí (razão social), o CNPJ e o endereço.</Lacuna>
+        <Dado nome="quem" />
       </section>
 
       <section>
         <h2>O que o Fretaí faz</h2>
         <p>
-          Liga empresas que têm carga a motoristas que levam. A empresa publica o frete, o motorista aceita ou faz uma
-          proposta, e a empresa escolhe. O Fretaí não transporta nada: quem transporta é o motorista.
+          Liga quem tem carga, empresa ou pessoa física, a motoristas que levam. Quem contrata publica o frete, o
+          motorista aceita ou faz uma proposta, e quem contrata escolhe. O Fretaí não transporta nada: quem transporta é o
+          motorista.
         </p>
       </section>
 
       <section>
         <h2>Como o dinheiro anda</h2>
         <ol className="legal__itens">
-          <li>No aceite, a empresa paga o frete por Pix. O dinheiro fica guardado, e o motorista vê que está garantido antes de carregar.</li>
+          <li>No aceite, quem contrata paga o frete por Pix. O dinheiro fica guardado, e o motorista vê que está garantido antes de carregar.</li>
           <li>O adiantamento combinado é liberado quando o motorista sai com a carga.</li>
           <li>O saldo é liberado com o canhoto: foto, assinatura de quem recebeu e GPS a até 500 m do destino. Se o mapa não tem o número do endereço, a margem é maior.</li>
           <li>Quem recebeu e quem contratou têm um prazo para contestar a entrega. Contestação ou ocorrência aberta segura o saldo até a análise.</li>
           <li>Passou de 5 h parado na coleta ou na entrega, conta a estadia da Lei 11.442/2007. É um Pix separado, que quem contratou gera e paga depois da entrega, e o valor inteiro vai para o motorista. Se quem contratou cancela com o motorista já parado na coleta, a espera até ali também é paga. Quem deve estadia não publica outro frete até pagar.</li>
         </ol>
         <p>Frete de empresa mostra o piso mínimo da ANTT para a rota. Abaixo do piso, ele não é publicado, não recebe proposta e não fecha.</p>
-        <Lacuna>se o Fretaí cobra alguma taxa, de quem e quanto.</Lacuna>
+        <Dado nome="taxa" />
       </section>
 
       <section>
@@ -246,7 +254,7 @@ export function Termos() {
         <ul className="legal__itens">
           <li>Dar dados verdadeiros e manter a conta só sua. Não passe sua senha para ninguém.</li>
           <li>Motorista: ter CNH e documento do veículo válidos e levar a carga como combinado.</li>
-          <li>Empresa: descrever a carga como ela é e pagar no aceite.</li>
+          <li>Quem contrata: descrever a carga como ela é e pagar no aceite.</li>
           <li>Os dois: avaliar com honestidade. A reputação é o que dá confiança para o outro lado.</li>
         </ul>
         <p>Antes do primeiro frete, a gente confere duas coisas: o e-mail, pelo link que mandamos no cadastro, e, na conta de empresa, se o CNPJ é mesmo dela. Até lá, a conta entra e olha, mas não pede, não publica e não fecha frete.</p>
@@ -262,14 +270,14 @@ export function Termos() {
 
       <section>
         <h2>Limites</h2>
-        <Lacuna>até onde vai a responsabilidade do Fretaí por carga, atraso e dano. Esta parte precisa ser escrita por um advogado.</Lacuna>
+        <Dado nome="responsabilidade" />
       </section>
 
       <section>
         <h2>Mudanças e lei</h2>
         <p>Quando estes termos mudarem, a data no topo muda.</p>
-        <Lacuna>como quem já tem conta fica sabendo de uma mudança.</Lacuna>
-        <Lacuna>a cidade do foro.</Lacuna>
+        <Dado nome="mudanca" />
+        <Dado nome="foro" />
         <p>Vale a lei brasileira.</p>
       </section>
     </Pagina>

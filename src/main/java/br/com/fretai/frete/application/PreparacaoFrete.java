@@ -29,15 +29,17 @@ public class PreparacaoFrete {
     private final RotaGateway rotaGateway;
     private final CalendarioService calendarioService;
     private final AvaliacaoPrecoFrete avaliacaoPreco;
+    private final TaxaDoServico taxa;
 
     public PreparacaoFrete(EnderecoGateway enderecoGateway, GeocodificacaoGateway geocodificacaoGateway,
                            RotaGateway rotaGateway, CalendarioService calendarioService,
-                           AvaliacaoPrecoFrete avaliacaoPreco) {
+                           AvaliacaoPrecoFrete avaliacaoPreco, TaxaDoServico taxa) {
         this.enderecoGateway = enderecoGateway;
         this.geocodificacaoGateway = geocodificacaoGateway;
         this.rotaGateway = rotaGateway;
         this.calendarioService = calendarioService;
         this.avaliacaoPreco = avaliacaoPreco;
+        this.taxa = taxa;
     }
 
     public EnderecoFrete montarEndereco(EnderecoRequest request) {
@@ -69,8 +71,9 @@ public class PreparacaoFrete {
         avaliacaoPreco.avaliar(frete);
     }
 
-    /** Distância (se as duas pontas estão no mapa), adicional de feriado e avaliação do preço. */
+    /** Distância (se as duas pontas estão no mapa), adicional de feriado, taxa e avaliação do preço. */
     public void completar(Frete frete, LocalDate dataColeta) {
+        frete.definirTaxa(taxa.de(frete));
         Optional<Coordenadas> origem = frete.getPontoColeta().getCoordenadas();
         Optional<Coordenadas> destino = frete.getPontoEntrega().getCoordenadas();
         if (origem.isPresent() && destino.isPresent()

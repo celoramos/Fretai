@@ -108,6 +108,8 @@ export interface Frete {
   distanciaEstimada: boolean | null
   /** Quanto sai na partida para quem aceita o anúncio, em %. Quem negocia combina o seu na proposta. */
   adiantamentoAnunciado: number
+  /** A taxa do Fretaí, em %, que quem contrata paga por cima do valor. É a do dia em que o frete foi publicado. */
+  taxaPercentual: number | null
   valorAcordado: number | null
   adiantamentoPercentual: number | null
   prazoEntrega: string | null
@@ -184,11 +186,16 @@ export interface Pagamento {
   id: string
   freteId: string
   status: StatusPagamento
+  /** O frete: é todo do motorista, a não ser o que uma contestação devolver. */
   valorTotal: number
+  taxa: number
+  /** O que o Pix cobra: o frete mais a taxa do Fretaí. */
+  valorCobrado: number
   valorAdiantamento: number
   /** O que ainda vai (ou foi) para o motorista: diminui se uma contestação procedente dividir o saldo. */
   valorSaldo: number
-  /** A parte do saldo que volta para quem pagou. Total = adiantamento + saldo + devolução. */
+  /** A parte do saldo que volta para quem pagou. Total = adiantamento + saldo + devolução; se o frete volta inteiro, a
+   *  devolução vem com a taxa. */
   valorDevolucao: number
   gateway: string
   cobrancaId: string | null
